@@ -3,6 +3,8 @@ import b64 from './data/body.b64.js';
 import { loadBody, solveBody } from './mesh.js';
 import { Stage } from './stage.js';
 import * as C from './calc.js';
+import { readSheet } from './ocr.js';
+import { foundNames } from './sheet.js';
 import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark } from './state.js';
 
 const PALS = {
@@ -101,6 +103,8 @@ export function renderBody() {
 export function formBody() {
   const m = S.me, has = ready();
   $('#bodyForm').innerHTML = `<form class="card" id="fb" novalidate><h2>${has ? '입력값 바꾸기' : '인바디 정보 입력'}</h2><p class="sub">인바디 결과지에 있는 숫자를 그대로 옮기세요. 입력값은 이 기기에만 저장돼요.</p>
+  <div class="photo"><button type="button" class="btn2 cam" id="bPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>결과지 사진으로 채우기</button><input type="file" id="bFile" accept="image/*" hidden>
+  <p class="sub">사진은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 처음 한 번은 글자 인식 자료(약 5MB)를 받아요.</p><div id="bOcr" role="status" aria-live="polite"></div></div>
   <div class="grid" style="margin-top:12px"><div class="wide"><span class="lab">성별</span>${choice('bSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>
   ${field('age', '만 나이', '세', m.age)}${field('cm', '키', 'cm', m.cm)}${field('kg', '체중', 'kg', m.kg)}${field('pbf', '체지방률', '%', m.pbf)}${field('smm', '골격근량 (선택)', 'kg', m.smm, 'wide')}</div>
   <h3 class="part">부위별 값 (선택)</h3><p class="sub">부위별 근육분석, 부위별 체지방분석에서 kg으로 적힌 값이에요.</p>
@@ -110,6 +114,8 @@ export function formBody() {
   onChoice('bSex', v => { sex = v; if (!ready()) { S.me.sex = v; drawBody() } });
   const top = () => scrollTo({ top: 0, behavior: 'smooth' });
   $('#bSample')?.addEventListener('click', () => { S.me = structuredClone(SAMPLE); save(); refresh(); toast('예시 값이에요. 아래에서 내 값으로 바꾸세요'); top() });
+  $('#bPhoto').onclick = () => $('#bFile').click();
+  $('#bFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) fromPhoto(f) };
   $('#fb').addEventListener('submit', e => {
     e.preventDefault();
     const o = { sex, seg: { lean: {}, fat: {} } }, bad = [];
@@ -159,3 +165,27 @@ export function initBody(onSave) {
 }
 // 저장된 값을 모두 지웠을 때 색칠 방식도 처음으로
 export function resetMode() { mode = 'look'; $('#cmp').checked = $('#boost').checked = false; for (const x of $('#paint').children) x.setAttribute('aria-pressed', x.dataset.v === 'look') }
+
+/* 결과지 사진으로 입력칸 채우기. 계산은 사용자가 확인하고 버튼을 눌렀을 때만 한다 */
+async function fromPhoto(file) {
+  const box = $('#bOcr'), btn = $('#bPhoto');
+  btn.disabled = true;
+  box.innerHTML = '<div class="note ocrbox"><span id="bOcrT">사진을 준비하는 중</span><div class="prog"><i id="bOcrP"></i></div></div>';
+  let r;
+  try {
+    r = await readSheet(file, (t, p) => { const a = $('#bOcrT'), b = $('#bOcrP'); if (a) a.textContent = `${t} ${Math.round(p * 100)}%`; if (b) b.style.width = `${Math.round(p * 100)}%` });
+  } catch (err) {
+    box.innerHTML = `<p class="err">${err.message === 'load' ? '글자 인식 프로그램을 받지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.' : '사진을 열지 못했어요. 다른 사진으로 해 주세요.'}</p>`;
+    btn.disabled = false; return;
+  }
+  btn.disabled = false;
+  const names = foundNames(r);
+  if (!names.length) { box.innerHTML = '<p class="note warn">값을 찾지 못했어요. 결과지가 화면에 꽉 차게, 그림자 없이 밝고 반듯하게 다시 찍어 주세요. 아래에 직접 넣어도 돼요.</p>'; return }
+  $('#fb').querySelectorAll('.got').forEach(x => x.classList.remove('got'));
+  const put = (id, v) => { const e = $('#' + id); if (!e) return; e.value = String(v); mark(id, false); e.closest('.in')?.classList.add('got') };
+  for (const k of ['age', 'cm', 'kg', 'pbf', 'smm']) if (r[k] != null) put(k, r[k]);
+  for (const t of ['lean', 'fat']) for (const k in r.seg[t]) put(`${t}-${k}`, r.seg[t][k]);
+  if (r.sex) $(`#bSex [data-v="${r.sex}"]`)?.click();
+  const miss = [['age', '나이'], ['cm', '키'], ['kg', '체중'], ['pbf', '체지방률']].filter(([k]) => r[k] == null && !val(k)).map(x => x[1]);
+  box.innerHTML = `<div class="note">사진에서 ${josa(names.join(', '), '을', '를')} 찾아 넣었어요. 색이 칠해진 칸이 결과지와 같은지 꼭 확인한 뒤 아래 버튼을 눌러 주세요.${miss.length ? ` <b>${josa(miss.join(', '), '은', '는')}</b> 찾지 못했어요. 직접 넣어 주세요.` : ''}</div>`;
+}

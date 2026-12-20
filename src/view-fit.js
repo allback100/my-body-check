@@ -36,6 +36,15 @@ function askProfile(el) {
   });
 }
 
+/* 체력 순위 고리: 내가 앞선 사람의 비율만큼 채운다 */
+const ring = c => { const r = 52, L = 2 * Math.PI * r, f = (101 - c) / 100;
+  return `<svg class="ring" viewBox="0 0 128 128" role="img" aria-label="100명 중 ${c}등"><circle cx="64" cy="64" r="${r}" class="rt"/><circle cx="64" cy="64" r="${r}" class="rv" stroke-dasharray="${(L * f).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 64 64)"/><text x="64" y="66" class="r1">${c}<tspan class="r2">등</tspan></text><text x="64" y="88" class="r3">/ 100명</text></svg>` };
+const ICON = {
+  upper: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7.5v9M18 7.5v9M21 10v4M6 12h12"/></svg>',
+  lower: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l-1 7 3 4-2 7M15 3l1 7-3 4 2 7"/></svg>',
+  cardio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M4 12h4l2-3 3 6 2-3h5"/></svg>',
+};
+
 export function renderFit() {
   const el = $('#p-fit'), m = S.me, g = S.fit.group;
   if (m.age == null || m.kg == null || m.age < 14) return askProfile(el);
@@ -44,8 +53,8 @@ export function renderFit() {
   let h = `<div><div class="card"><span class="lab">비교할 집단</span>${choice('gSel', [['general', '일반'], ['athlete', '운동선수']], g, '비교할 집단')}<p class="sub" style="margin-top:8px">${g === 'general' ? '체력 검사를 받은 일반 성인과 비교해요.' : '근력은 파워리프팅 대회에 나간 선수, 심폐는 꾸준히 훈련하는 러너와 사이클 선수와 비교해요. 국가대표만 모은 집단은 아니에요.'}</p></div>`;
   if (o) {
     const c = o.rank, other = C.overall(items.map(i => rankFit(i, g === 'general' ? 'athlete' : 'general'))), miss = C.CATS.filter(([k]) => !o.cats.some(x => x.k === k)).map(x => x[1]);
-    h += `<div class="card"><h2>내 체력 순위</h2><div class="crowd">${crowd(c, `100명 중 ${c}등`)}<div><p class="big">${c}등<small>/ 100명</small></p><p style="margin-top:8px">${people} 100명 중 순위예요.${c < 100 ? ` ${100 - c}명보다 앞서요.` : ''}</p></div></div>
-    <div class="cats">${o.cats.map(x => `<div class="cat"><span>${x.name}</span><div class="tr"><i style="left:${C.clamp(x.pct, 3, 97)}%"></i></div><b>${x.rank}등</b></div>`).join('')}</div>
+    h += `<div class="card rankc"><h2>내 체력 순위</h2><div class="rhero">${ring(c)}<div class="rtxt"><span class="pill">상위 ${c}%</span><p class="who">${people} 100명 중</p><p class="ahead">${c < 100 ? `<b>${100 - c}명</b>보다 앞서요` : '가장 뒤예요. 기록을 더 넣어 보세요'}</p></div></div>
+    <div class="tiles">${o.cats.map(x => `<div class="tile t-${x.k}">${ICON[x.k]}<span class="tn">${x.name}</span><b>${x.rank}<small>등</small></b><div class="tbar" aria-hidden="true"><i style="width:${C.clamp(101 - x.rank, 4, 100)}%"></i></div><span class="tc">기록 ${x.n}개</span></div>`).join('')}</div>
     <p class="sub" style="margin-top:10px">${g === 'general' ? '운동선수와' : '일반인과'} 비교하면 ${other.rank}등이에요.${miss.length ? ` ${miss.join(', ')} 기록을 더하면 순위가 더 정확해져요.` : ''}</p>
     ${m.age < 20 ? '<p class="note">심폐 기준 자료가 20세부터라서 심폐는 20대와 비교했어요. 근력은 10대 기준이에요.</p>' : m.age >= 70 ? '<p class="note">이 나이대는 기준 자료의 사람 수가 적어서 오차가 커요.</p>' : ''}</div>`;
   } else h += '<div class="card"><h2>아직 기록이 없어요</h2><p class="sub">헬스장에서 드는 무게나 달린 시간을 하나만 넣어도 순위가 나와요.</p></div>';

@@ -9,7 +9,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 const HOME = 'https://allback100.github.io/my-body-check/';
-const LIGHT = '#dfe6ea';
+const LIGHT = '#1d5c80'; // 웹의 위쪽 띠 색과 같게(처음 켤 때)
 
 // 웹의 화면색(theme-color)이 바뀌면 앱의 위쪽 막대 색도 맞춘다
 const WATCH_THEME = `(function(){
@@ -40,6 +40,7 @@ function Main() {
   const web = useRef(null);
   const back = useRef(false);
   const [color, setColor] = useState(LIGHT);
+  // 카메라 권한을 막아 두어야 사진 고르기 창에 카메라가 같이 나온다(app.json blockedPermissions)
   const [offline, setOffline] = useState(false); // 인터넷이 없으면 저장해 둔 화면으로 연다
   const [failed, setFailed] = useState(false);
   const [key, setKey] = useState(0);
