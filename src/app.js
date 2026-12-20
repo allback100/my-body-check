@@ -1,0 +1,51 @@
+// 화면 전환과 '기준' 화면
+import { $, n1, SEX, S, save, reset, toast } from './state.js';
+import { initBody, renderBody, formBody, drawBody, resizeStage, stageOn, resetMode } from './view-body.js';
+import { initFit, renderFit } from './view-fit.js';
+import { renderGrow, growChart, resetGrow } from './view-grow.js';
+
+function renderInfo() {
+  const a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  $('#p-info').innerHTML = `<div class="card info"><h2>순위는 이렇게 계산해요</h2>
+  <h3>100명 중 등수</h3><p>기준 자료에서 내 값보다 앞선 사람의 비율을 100명으로 바꾼 값이에요. 실제로 100명을 줄 세운 결과는 아니에요.</p>
+  <h3>3D 몸</h3><p>키를 맞춘 다음, 체중과 체지방률로 계산한 부피와 같아질 때까지 체형을 맞춰요. 얼굴, 골격, 자세는 실제와 달라요.</p>
+  <h3>근육과 지방</h3><p>2022~2023년 국민건강영양조사에서 인바디로 잰 한국인 10,140명의 나이대별 중간값과 비교해요. 부위별 평균은 전체 중간값을 인바디의 부위별 비율로 나눠 추정했어요. 그래서 결과지에 있는 표준 대비 %와 다를 수 있어요. 몸통 근육에는 장기 무게도 들어 있어요.</p>
+  <h3>근력</h3><p>무게와 횟수로 한 번에 들 수 있는 최대 무게를 추정해요. 일반 벤치프레스는 미국 쿠퍼연구소 기준표, 운동선수는 파워리프팅 대회 최고 기록을 써요. 나머지 기구는 여기서 환산한 추정값이에요. 기구 회사마다 무게감이 달라서 오차가 커요.</p>
+  <h3>심폐 지구력</h3><p>거리, 시간, 힘든 정도로 심폐 점수를 추정해요. 심폐 점수는 1분 동안 몸무게 1kg당 쓸 수 있는 산소의 양(최대산소섭취량, ml)이에요. 일반은 미국 성인 검사 22,379건, 운동선수는 꾸준히 훈련하는 러너와 사이클 선수 5,260명의 자료예요. 전력으로 달린 기록일수록 정확해요.</p>
+  <h3>성장</h3><p>질병관리청 2017 소아청소년 성장도표로 계산해요.</p>
+  <p class="note">건강 상태를 진단하는 앱이 아니에요. 몸에 이상이 있거나 아이 성장이 걱정되면 병원에서 확인하세요.</p></div>
+  <div class="card info"><h2>자료 출처</h2><ul>
+  <li>${a('https://knhanes.kdca.go.kr/knhanes/grtcht/main.do', '질병관리청·대한소아청소년과학회, 2017 소아청소년 성장도표')} (출처표시, 상업적 이용금지)</li>
+  <li>${a('https://www.mdpi.com/2072-6643/18/8/1170', '한국인 제지방지수·체지방지수 기준값, Nutrients 2026')}</li>
+  <li>${a('https://doi.org/10.1038/s41430-025-01664-4', '인바디 770 부위별 측정 연구, Eur J Clin Nutr 2025')}</li>
+  <li>${a('https://doi.org/10.1371/journal.pone.0174180', '부위별 근육·지방의 분포, PLoS ONE 2017')}</li>
+  <li>${a('https://doi.org/10.1016/j.mayocp.2021.08.020', 'FRIEND 심폐체력 기준, Mayo Clin Proc 2022')}</li>
+  <li>${a('https://doi.org/10.1371/journal.pone.0280897', '지구력 선수 5,260명 심폐 검사, PLoS ONE 2023')}</li>
+  <li>쿠퍼연구소 벤치프레스 기준표 (미국운동협회 ACE 배포 자료)</li>
+  <li>${a('https://www.openpowerlifting.org', 'OpenPowerlifting')} 공개 대회 기록</li>
+  <li>${a('https://github.com/makehumancommunity/makehuman', 'MakeHuman')} 인체 3D 모델 (CC0)</li></ul></div>
+  <div class="card info"><h2>내 정보</h2><p>입력한 값은 이 기기의 브라우저에만 저장되고 어디로도 보내지 않아요.</p><div class="btns"><button class="btn2" id="wipe">입력한 값 모두 지우기</button></div>
+  <p class="sub" style="margin-top:14px">화면 정보: 폭 ${innerWidth}px, 배율 ${n1(devicePixelRatio, 2)}, 3D ${stageOn() ? '켜짐' : '꺼짐'}</p></div>`;
+  let sure = false;
+  $('#wipe').onclick = e => {
+    const b = e.target;
+    if (!sure) { sure = true; b.textContent = '한 번 더 누르면 모두 지워요'; setTimeout(() => { sure = false; b.textContent = '입력한 값 모두 지우기' }, 4000); return }
+    reset('info'); resetGrow(); resetMode(); all(); toast('모두 지웠어요');
+  };
+}
+
+function go(p) {
+  S.tab = p;
+  for (const b of document.querySelectorAll('.tabs button')) { const on = b.dataset.p === p; b.setAttribute('aria-selected', on); $('#p-' + b.dataset.p).hidden = !on }
+  const m = S.me;
+  $('#who').textContent = (p === 'body' || p === 'fit') && m.age != null && m.kg != null ? `${SEX[m.sex]} ${m.age}세, ${n1(m.kg)}kg` : '';
+  ({ body: resizeStage, fit: renderFit, grow: renderGrow, info: renderInfo })[p]();
+}
+function all() { renderBody(); formBody(); drawBody(); go(S.tab) }
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { go(b.dataset.p); save(); scrollTo(0, 0) });
+let rz;
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'grow') growChart() }, 150) });
+initFit(all);
+initBody(all);
+all();

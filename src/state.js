@@ -1,0 +1,82 @@
+// 저장 상태와 여러 화면이 같이 쓰는 작은 도구
+import * as C from './calc.js';
+
+const KEY = 'my-body-check-v1';
+export const $ = s => document.querySelector(s);
+export const n1 = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('ko-KR', { maximumFractionDigits: d });
+export const SEX = { M: '남성', F: '여성' };
+// 받침에 맞는 조사
+export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 44032; return w + (c >= 0 && c % 28 ? a : b) };
+export const ageBand = a => a < 20 ? '10대' : a >= 80 ? '80대 이상' : Math.floor(a / 10) * 10 + '대';
+
+/* 읽을 때 값을 검사하고, 잘못된 값은 버린다 */
+export const num = (v, a, b) => { if (v === '' || v == null) return null; const n = Number(v); return Number.isFinite(n) && n >= a && n <= b ? n : null };
+export const LIM = { age: [10, 100, '나이'], cm: [90, 230, '키'], kg: [15, 300, '체중'], pbf: [3, 65, '체지방률'], smm: [4, 80, '골격근량'] };
+export const SEGLIM = { lean: { arm: [.2, 10], trunk: [4, 60], leg: [1, 25] }, fat: { arm: [.05, 15], trunk: [.1, 60], leg: [.1, 25] } };
+export const DATE = /^\d{4}-\d\d-\d\d$/;
+
+export function cleanFit(i) {
+  if (!i) return null;
+  if (i.k === 'lift' && Object.hasOwn(C.LIFTS, i.ex)) {
+    const r = { k: 'lift', ex: i.ex, kg: num(i.kg, 1, 600), reps: num(i.reps, 1, 50), sets: num(i.sets, 1, 20), spare: C.SPARE.some(s => s[0] === i.spare) ? i.spare : '1' };
+    return r.kg && r.reps && r.sets ? r : null;
+  }
+  if (i.k === 'cardio' && Object.hasOwn(C.CARDIO, i.type)) {
+    const r = { k: 'cardio', type: i.type, km: num(i.km, .2, 300), min: num(i.min, 1, 1000), inc: num(i.inc, 0, 30) || 0, watts: num(i.watts, 10, 600), effort: C.EFFORT.some(s => s[0] === i.effort) ? i.effort : '2' };
+    return r.min && (r.km || (r.type === 'bikein' && r.watts)) ? r : null;
+  }
+  if (i.k === 'pushup') { const r = { k: 'pushup', reps: num(i.reps, 0, 200) }; return r.reps != null ? r : null }
+  return null;
+}
+export function clean(s) {
+  const o = {
+    tab: 'body', me: { sex: 'M', age: null, cm: null, kg: null, pbf: null, smm: null, seg: { lean: {}, fat: {} } },
+    fit: { group: 'general', items: [] }, grow: { sex: 'M', birth: '', by: 'months', items: [] },
+  };
+  if (!s || typeof s !== 'object') return o;
+  if (['body', 'fit', 'grow', 'info'].includes(s.tab)) o.tab = s.tab;
+  const m = s.me || {};
+  if (m.sex === 'F') o.me.sex = 'F';
+  for (const k in LIM) o.me[k] = num(m[k], LIM[k][0], LIM[k][1]);
+  for (const t of ['lean', 'fat']) for (const [k, , p] of C.SEGS) { const v = num(m.seg?.[t]?.[k], ...SEGLIM[t][p]); if (v != null) o.me.seg[t][k] = v }
+  const f = s.fit || {};
+  if (f.group === 'athlete') o.fit.group = 'athlete';
+  for (const i of Array.isArray(f.items) ? f.items.slice(0, 60) : []) { const r = cleanFit(i); if (r) o.fit.items.push(r) }
+  const g = s.grow || {};
+  if (g.sex === 'F') o.grow.sex = 'F';
+  if (DATE.test(g.birth)) o.grow.birth = g.birth;
+  if (g.by === 'date') o.grow.by = 'date';
+  for (const i of Array.isArray(g.items) ? g.items.slice(0, 240) : []) {
+    const r = { m: num(i?.m, 0, 227), cm: num(i?.cm, 30, 220), kg: num(i?.kg, 1, 200) };
+    if (r.m != null && (r.cm || r.kg)) o.grow.items.push(r);
+  }
+  o.grow.items.sort((a, b) => a.m - b.m);
+  return o;
+}
+
+const read = () => { try { return clean(JSON.parse(localStorage.getItem(KEY))) } catch { return clean() } };
+export const S = read();
+export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { toast('저장 공간이 막혀 있어서 앱을 닫으면 입력값이 사라져요') } }
+export function reset(tab) { Object.assign(S, clean({ tab })); save() }
+export const ready = () => { const m = S.me; return m.age != null && m.cm != null && m.kg != null && m.pbf != null };
+
+let tt;
+export function toast(t) { const e = $('#toast'); e.textContent = t; clearTimeout(tt); tt = setTimeout(() => e.textContent = '', 2600) }
+
+/* 입력 부품 */
+export const field = (id, label, unit, v, x = '') => `<label class="f ${x}"><span>${label}</span><div class="in u"><input id="${id}" inputmode="decimal" autocomplete="off" value="${v ?? ''}"><em>${unit}</em></div></label>`;
+export const select = (id, label, opts, v, x = '') => `<label class="f ${x}"><span>${label}</span><select id="${id}">${opts.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+export const choice = (id, opts, v, label) => `<div class="choice" id="${id}" role="group" aria-label="${label}">${opts.map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
+export const onChoice = (id, f) => $('#' + id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); f(b.dataset.v) });
+export const val = id => $('#' + id).value.trim().replace(',', '.');
+export function mark(id, bad) { const e = $('#' + id); (e.closest('.in') || e).classList.toggle('bad', bad); e.setAttribute('aria-invalid', bad) }
+
+/* 100명 점판: 왼쪽 위가 1등. 회색은 나보다 앞, 남색은 내 뒤 */
+export function crowd(rank, label) {
+  let s = '';
+  for (let i = 0; i < 100; i++) {
+    const x = i % 10 * 20 + 10, y = (i / 10 | 0) * 20 + 10, r = i + 1;
+    s += r === rank ? `<circle cx="${x}" cy="${y}" r="9" fill="#e0621f"/>` : `<circle cx="${x}" cy="${y}" r="6" fill="${r < rank ? '#c4ccd1' : '#27333f'}"/>`;
+  }
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}">${s}</svg>`;
+}

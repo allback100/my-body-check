@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<!--
+3D: three.js (MIT)
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Body model: MakeHuman base mesh (CC0)
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#dfe6ea">
+<meta name="description" content="인바디 정보로 내 몸을 3D로 보고, 부위별 근육·지방과 체력 순위, 아이 성장 순위를 확인하는 앱">
+<title>내몸체크</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2327333f'/%3E%3Ccircle cx='32' cy='16' r='7' fill='%23fff'/%3E%3Cpath d='M20 28h24l-4 14h-2l-2 14h-8l-2-14h-2z' fill='%23fff'/%3E%3Cpath d='M20 28h6l-2 14z' fill='%23f47230'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top"><h1>내몸체크</h1><p id="who"></p></header>
+<main>
+<section id="p-body" class="page" role="tabpanel" aria-labelledby="t-body">
+  <div class="stage" id="stage">
+    <div class="stage-load" id="stageLoad">3D 몸을 만드는 중</div>
+    <p class="stage-cap" id="stageCap"></p>
+    <div id="tags" aria-hidden="true"></div>
+    <div class="views" id="views" role="group" aria-label="보는 방향">
+      <button data-v="0">앞</button><button data-v="1.5708">오른쪽</button><button data-v="3.1416">뒤</button><button data-v="-1.5708">왼쪽</button>
+    </div>
+  </div>
+  <div class="stage-opt"><div class="seg paint" id="paint" role="group" aria-label="색칠 방식">
+      <button data-v="look" aria-pressed="true">모습</button><button data-v="lean" aria-pressed="false">근육</button><button data-v="fat" aria-pressed="false">지방</button>
+  </div><label class="check"><input type="checkbox" id="cmp"><span>같은 키의 평균 몸과 나란히</span></label><label class="check"><input type="checkbox" id="boost"><span>부위 차이 3배로 키워 보기</span></label></div>
+  <div id="bodyOut"></div>
+  <div id="bodyForm"></div>
+</section>
+<section id="p-fit" class="page" role="tabpanel" aria-labelledby="t-fit" hidden></section>
+<section id="p-grow" class="page" role="tabpanel" aria-labelledby="t-grow" hidden></section>
+<section id="p-info" class="page" role="tabpanel" aria-labelledby="t-info" hidden></section>
+</main>
+<nav class="tabs" role="tablist" aria-label="화면">
+  <button role="tab" id="t-body" aria-controls="p-body" data-p="body">내 몸</button>
+  <button role="tab" id="t-fit" aria-controls="p-fit" data-p="fit">체력</button>
+  <button role="tab" id="t-grow" aria-controls="p-grow" data-p="grow">성장</button>
+  <button role="tab" id="t-info" aria-controls="p-info" data-p="info">기준</button>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>이 앱은 자바스크립트가 켜져 있어야 열려요.</noscript>
+<script>/*JS*/</script>
+</body>
+</html>
