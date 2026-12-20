@@ -62,6 +62,7 @@ export const ready = () => { const m = S.me; return m.age != null && m.cm != nul
 
 let tt;
 export function toast(t) { const e = $('#toast'); e.textContent = t; clearTimeout(tt); tt = setTimeout(() => e.textContent = '', 2600) }
+if (typeof window !== 'undefined') window.appToast = toast; // 안드로이드 앱이 알림을 띄울 때 쓴다
 
 /* 입력 부품 */
 export const field = (id, label, unit, v, x = '') => `<label class="f ${x}"><span>${label}</span><div class="in u"><input id="${id}" inputmode="decimal" autocomplete="off" value="${v ?? ''}"><em>${unit}</em></div></label>`;

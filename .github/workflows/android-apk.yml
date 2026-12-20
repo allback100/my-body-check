@@ -1,0 +1,80 @@
+# 내몸체크 안드로이드 APK 만들기
+# android-app 폴더가 바뀌어 올라오거나 Actions 화면에서 "Run workflow"를 누르면 APK를 만든다.
+# Expo 계정이나 토큰 없이 Actions 안에서 직접 빌드한다.
+# 완성된 APK는 Releases에 올라가고, 휴대폰에서 아래 주소로 바로 받을 수 있다.
+#   https://github.com/allback100/my-body-check/releases/latest/download/my-body-check.apk
+name: Android APK
+
+on:
+  push:
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: 패키지 설치
+        run: npm ci --no-audit --no-fund
+
+      - name: 안드로이드 프로젝트 만들기
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: npx expo prebuild -p android --no-install
+
+      - name: APK 빌드
+        working-directory: android-app/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: 파일 이름 정리
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/my-body-check.apk
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: my-body-check-apk-${{ github.run_number }}
+          path: android-app/out/my-body-check.apk
+          retention-days: 14
+
+      # main 에서 만들었거나 직접 실행했을 때만 Releases에 올린다(휴대폰에서 받기 쉬운 곳)
+      - name: Releases에 올리기
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-${{ github.run_number }}"
+          gh release create "$tag" out/my-body-check.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "내몸체크 안드로이드 앱 (빌드 ${{ github.run_number }})" \
+            --notes "휴대폰에서 my-body-check.apk 를 눌러 받은 뒤 설치하세요. 처음 한 번은 '출처를 알 수 없는 앱 설치'를 허용해야 해요." \
+            --latest

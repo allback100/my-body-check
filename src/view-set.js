@@ -25,7 +25,7 @@ const SOURCES = `<ul>
   <li>${link('https://www.openpowerlifting.org', 'OpenPowerlifting')} 공개 대회 기록</li>
   <li>${link('https://github.com/makehumancommunity/makehuman', 'MakeHuman')} 인체 3D 모델 (CC0)</li></ul>`;
 
-const device = () => `화면 정보: 폭 ${innerWidth}px, 배율 ${n1(devicePixelRatio, 2)}, 기본 글자 ${n1(parseFloat(getComputedStyle(document.documentElement).fontSize))}px, ${A.get().shown === 'dark' ? '어둡게' : '밝게'}, 3D ${stageOn() ? '켜짐' : '꺼짐'}`;
+const device = () => `화면 정보: 폭 ${innerWidth}px, 배율 ${n1(devicePixelRatio, 2)}, 기본 글자 ${n1(parseFloat(getComputedStyle(document.documentElement).fontSize))}px, ${A.get().shown === 'dark' ? '어둡게' : '밝게'}, 3D ${stageOn() ? '켜짐' : '꺼짐'}, ${window.ReactNativeWebView ? '앱' : '브라우저'}`;
 export const showDevice = () => { const e = $('#device'); if (e) e.textContent = device() };
 
 /* 백업 파일 */
@@ -39,9 +39,12 @@ export function readBackup(text) {
 function backup() {
   if (!summary(S)) return toast('저장할 기록이 아직 없어요');
   const d = new Date(), day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const text = JSON.stringify({ app: 'my-body-check', version: 1, data: S }, null, 1), name = `내몸체크-백업-${day}.json`;
+  // 안드로이드 앱 안에서는 다운로드가 안 되므로 앱에 넘겨 휴대폰의 공유 창으로 저장한다
+  if (window.ReactNativeWebView) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'backup', name, text })); return toast('저장할 곳을 골라 주세요') }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'my-body-check', version: 1, data: S }, null, 1)], { type: 'application/json' }));
-  a.download = `내몸체크-백업-${day}.json`; document.body.append(a); a.click(); a.remove();
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   toast('백업 파일을 만들었어요. 다운로드 폴더를 확인하세요');
 }
