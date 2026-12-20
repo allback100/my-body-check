@@ -29,12 +29,13 @@ Body model: MakeHuman base mesh (CC0)
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#dfe6ea">
 <meta name="description" content="인바디 정보로 내 몸을 3D로 보고, 부위별 근육·지방과 체력 순위, 아이 성장 순위를 확인하는 앱">
 <title>내몸체크</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2327333f'/%3E%3Ccircle cx='32' cy='16' r='7' fill='%23fff'/%3E%3Cpath d='M20 28h24l-4 14h-2l-2 14h-8l-2-14h-2z' fill='%23fff'/%3E%3Cpath d='M20 28h6l-2 14z' fill='%23f47230'/%3E%3C/svg%3E">
 <style>/*CSS*/</style>
+<script>/*HEAD*/</script>
 </head>
 <body>
 <header class="top"><h1>내몸체크</h1><p id="who"></p></header>
@@ -62,7 +63,7 @@ Body model: MakeHuman base mesh (CC0)
   <button role="tab" id="t-body" aria-controls="p-body" data-p="body">내 몸</button>
   <button role="tab" id="t-fit" aria-controls="p-fit" data-p="fit">체력</button>
   <button role="tab" id="t-grow" aria-controls="p-grow" data-p="grow">성장</button>
-  <button role="tab" id="t-info" aria-controls="p-info" data-p="info">기준</button>
+  <button role="tab" id="t-info" aria-controls="p-info" data-p="info">설정</button>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>이 앱은 자바스크립트가 켜져 있어야 열려요.</noscript>

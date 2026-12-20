@@ -68,22 +68,22 @@ export function growChart() {
   const lo = metric === 'bmi' ? 24 : 0;
   let a = Math.max(lo, Math.min(...pts.map(p => p.m)) - 9), b = Math.min(227, Math.max(...pts.map(p => p.m)) + 9);
   if (b - a < 24) { b = Math.min(227, a + 24); a = Math.max(lo, b - 24) }
-  const W = Math.max(280, Math.min(520, el.clientWidth || 340)), H = 250, L = 34, R = 50, T = 12, D = 26;
+  const W = Math.max(220, Math.min(520, el.clientWidth || 340)), fk = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, H = 250, L = 34 * fk, R = 46 * fk + 4, T = 12, D = 26 * fk;
   const ms = Array.from({ length: 41 }, (_, i) => a + (b - a) * i / 40);
   const curves = [[3, -1.881], [25, -.674], [50, 0], [75, .674], [97, 1.881]].map(([p, z]) => [p, ms.map(m => C.lmsX(C.lmsAt(metric, sex, m), z))]);
   let y0 = Math.min(...curves[0][1], ...pts.map(p => p.v)), y1 = Math.max(...curves[4][1], ...pts.map(p => p.v));
   const pad = (y1 - y0) * .05; y0 -= pad; y1 += pad;
   const X = m => L + (m - a) / (b - a) * (W - L - R), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - D);
-  const sy = [1, 2, 5, 10, 20, 50].find(s => (y1 - y0) / s <= 6) || 50, sx = [1, 3, 6, 12, 24, 36, 48].find(s => (b - a) / s <= 6) || 48;
+  const sy = [1, 2, 5, 10, 20, 50].find(s => (y1 - y0) / s <= 6) || 50, sx = [1, 3, 6, 12, 24, 36, 48].find(s => (b - a) / s <= Math.min(6, (W - L - R) / (40 * fk))) || 48;
   const [big, small] = metric === 'height' ? ['큰', '작은'] : metric === 'weight' ? ['무거운', '가벼운'] : ['높은', '낮은'];
-  // 선 끝 이름표가 겹치면 위아래로 똑같이 밀어서 12px 간격을 만든다
+  // 선 끝 이름표가 겹치면 위아래로 똑같이 밀어서 한 줄 간격을 만든다
   const ends = curves.map(([, v]) => Y(v[40]));
-  for (let k = 0; k < 40; k++) for (let i = 1; i < 5; i++) { const d = 12 - (ends[i - 1] - ends[i]); if (d > 0) { ends[i - 1] += d / 2; ends[i] -= d / 2 } }
+  for (let k = 0; k < 40; k++) for (let i = 1; i < 5; i++) { const d = 12 * fk - (ends[i - 1] - ends[i]); if (d > 0) { ends[i - 1] += d / 2; ends[i] -= d / 2 } }
   let g = '';
-  for (let v = Math.ceil(y0 / sy) * sy; v <= y1; v += sy) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e8edf0"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let v = Math.ceil(y0 / sy) * sy; v <= y1; v += sy) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--soft)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
   for (let m = Math.ceil(a / sx) * sx; m <= b; m += sx) g += `<text x="${X(m)}" y="${H - 8}" text-anchor="middle">${b <= 36 || sx < 12 ? m + '개월' : m / 12 + '세'}</text>`;
-  for (const [n, [p, v]] of curves.entries()) g += `<path d="M${v.map((q, i) => `${X(ms[i]).toFixed(1)} ${Y(q).toFixed(1)}`).join('L')}" fill="none" stroke="${p === 50 ? '#56646f' : '#b3bec5'}" stroke-width="${p === 50 ? 2 : 1.5}"/><text x="${W - R + 5}" y="${ends[n] + 4}">${p === 50 ? '50등' : 100 - p + '등'}</text>`;
-  g += `<path d="M${pts.map(p => `${X(p.m)} ${Y(p.v)}`).join('L')}" fill="none" stroke="#e0621f" stroke-width="2"/>` + pts.map(p => `<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="${p.i === picked ? 7 : 5}" fill="#e0621f" stroke="#fff" stroke-width="2"/>`).join('');
+  for (const [n, [p, v]] of curves.entries()) g += `<path d="M${v.map((q, i) => `${X(ms[i]).toFixed(1)} ${Y(q).toFixed(1)}`).join('L')}" fill="none" stroke="${p === 50 ? 'var(--ink2)' : 'var(--curve)'}" stroke-width="${p === 50 ? 2 : 1.5}"/><text x="${W - R + 5}" y="${ends[n] + 4}">${p === 50 ? '50등' : 100 - p + '등'}</text>`;
+  g += `<path d="M${pts.map(p => `${X(p.m)} ${Y(p.v)}`).join('L')}" fill="none" stroke="var(--me)" stroke-width="2"/>` + pts.map(p => `<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="${p.i === picked ? 7 : 5}" fill="var(--me)" stroke="var(--card)" stroke-width="2"/>`).join('');
   const name = { height: '키', weight: '몸무게', bmi: 'BMI' }[metric], unit = { height: 'cm', weight: 'kg', bmi: '' }[metric];
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${name} 성장 곡선. 주황색이 아이 기록">${g}</svg><div class="tip" hidden></div><p class="sub">주황색이 아이 기록이에요. 위쪽 선일수록 ${big} 아이, 아래쪽 선일수록 ${small} 아이예요. 점을 누르면 등수가 보여요.</p>`;
   const tip = el.querySelector('.tip'), svg = el.querySelector('svg');

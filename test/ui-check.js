@@ -1,7 +1,7 @@
 // 화면 검사. 개발 서버(node tools/serve.mjs)를 켠 브라우저 콘솔에서:
-//   const t = await import('/test/ui-check.js'); await t.matrix(); await t.monkey(300)
-// 폭 × 폰 글꼴 배율 × 화면 조합에서 가로 넘침, 글자 잘림, 작은 터치 영역을 찾는다.
-const KEY = 'my-body-check-v1', W = ms => new Promise(r => setTimeout(r, ms));
+//   const t = await import('/test/ui-check.js'); await t.matrix(); await t.settings(); await t.monkey(300)
+// 폭 × 글자 크기 설정 × 화면색 × 화면 조합에서 가로 넘침, 글자 잘림, 작은 터치 영역, 흐린 글자를 찾는다.
+const KEY = 'my-body-check-v1', SKEY = 'my-body-check-settings-v1', W = ms => new Promise(r => setTimeout(r, ms));
 
 export const SAMPLES = {
   empty: null,
@@ -28,11 +28,11 @@ async function open(width, height = 780) {
   return { f, d: f.contentDocument, w: f.contentWindow, errs };
 }
 
-// 안드로이드 글꼴 배율은 모든 글자 크기에 곱해진다
-function zoom(d, w, k) {
-  if (k === 1) return;
-  const all = [...d.body.querySelectorAll('*')].filter(e => !e.closest('svg') && !e.dataset.z), s = all.map(e => parseFloat(w.getComputedStyle(e).fontSize));
-  all.forEach((e, i) => { e.style.fontSize = s[i] * k + 'px'; e.dataset.z = 1 });
+// 글자와 배경의 명암비
+const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4 }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2] };
+function contrast(w, e) {
+  let b = null; for (let p = e; p && !b; p = p.parentElement) { const c = w.getComputedStyle(p), g = c.backgroundColor; if (c.backgroundImage !== 'none') return 99; if (!/, 0\)$/.test(g) && g !== 'transparent') b = g }
+  const x = lum(w.getComputedStyle(e).color), y = lum(b || 'rgb(255,255,255)'); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
 }
 
 function inspect(d, w, width) {
@@ -44,6 +44,7 @@ function inspect(d, w, width) {
     if ((r.right > width + 1 || r.left < -1) && !e.closest('.scroll')) out.push('화면 밖 ' + name(e) + ` ${r.left | 0}~${r.right | 0}`);
     const own = [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
     if (own && e.scrollWidth > e.clientWidth + 1 && w.getComputedStyle(e).display !== 'inline') out.push(`글자 넘침 ${name(e)} ${e.scrollWidth}>${e.clientWidth}`);
+    if (own) { const c = contrast(w, e); if (c < 4.5) out.push(`흐린 글자 ${c.toFixed(1)} ${name(e)}`) }
     if (['BUTTON', 'SELECT', 'SUMMARY'].includes(e.tagName) || (e.tagName === 'INPUT' && e.type !== 'checkbox')) {
       if (r.height < 34 || r.width < 34) out.push(`작은 터치 ${name(e)} ${r.width | 0}×${r.height | 0}`);
       if (e.tagName === 'BUTTON' && own) { const g = d.createRange(); g.selectNodeContents(e); const n = new Set([...g.getClientRects()].map(q => Math.round(q.top))).size; if (n > 1 && e.offsetWidth < width * .6) out.push(`두 줄 버튼 ${name(e)}`) }
@@ -52,35 +53,32 @@ function inspect(d, w, width) {
   return out;
 }
 
-export async function matrix(widths = [320, 360, 390, 412, 768, 1280], zooms = [.9, 1, 1.15], samples = Object.keys(SAMPLES)) {
-  const keep = localStorage.getItem(KEY), bad = {}; let n = 0;
-  for (const s of samples) for (const width of widths) {
+export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = ['s', 'm', 'l', 'xl'], themes = ['light', 'dark'], samples = Object.keys(SAMPLES)) {
+  const keep = [KEY, SKEY].map(k => [k, localStorage.getItem(k)]), bad = {}; let n = 0;
+  for (const s of samples) for (const width of widths) for (const text of texts) for (const theme of themes) {
     if (SAMPLES[s]) localStorage.setItem(KEY, JSON.stringify(SAMPLES[s])); else localStorage.removeItem(KEY);
-    for (const k of zooms) {
-      const { f, d, w, errs } = await open(width);
-      for (const p of ['body', 'fit', 'grow', 'info']) {
-        d.querySelector('#t-' + p).click(); await W(30);
-        d.querySelectorAll('details').forEach(x => { x.open = true });
-        zoom(d, w, k);
-        if (p === 'body') { await W(60) }
-        n++;
-        for (const b of inspect(d, w, width)) (bad[b] ||= []).push(`${s}/${width}/${k}/${p}`);
-      }
-      for (const e of errs) (bad['오류 ' + e] ||= []).push(`${s}/${width}/${k}`);
-      f.remove();
+    localStorage.setItem(SKEY, JSON.stringify({ text, theme }));
+    const { f, d, w, errs } = await open(width), at = `${s}/${width}/${text}/${theme}`;
+    for (const p of ['body', 'fit', 'grow', 'info']) {
+      d.querySelector('#t-' + p).click(); await W(20);
+      d.querySelectorAll('details').forEach(x => { x.open = true });
+      n++;
+      for (const b of inspect(d, w, width)) (bad[b] ||= []).push(at + '/' + p);
     }
+    for (const e of errs) (bad['오류 ' + e] ||= []).push(at);
+    f.remove();
   }
-  keep == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, keep);
+  for (const [k, v] of keep) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
   return { 조합: n, 문제: Object.entries(bad).map(([k, v]) => `${k} ×${v.length} (${v[0]})`) };
 }
 
 // 무작위로 누르고 넣는다
 export async function monkey(steps = 300, width = 390) {
-  const keep = localStorage.getItem(KEY); localStorage.setItem(KEY, JSON.stringify(SAMPLES.full));
+  const keep = [KEY, SKEY].map(k => [k, localStorage.getItem(k)]); localStorage.setItem(KEY, JSON.stringify(SAMPLES.full));
   const { f, d, w, errs } = await open(width), pick = a => a[Math.random() * a.length | 0], used = new Set(), over = new Set();
   const vals = ['', '0', '1', '12', '35', '60', '87', '128', '174', '9999', '-3', '24.5', '3,4', 'abc', '2019-03-20', '2026-12-01'];
   for (let i = 0; i < steps; i++) {
-    const el = pick([...d.querySelectorAll('button,input,select,summary')].filter(e => e.offsetParent || e.closest('.tabs')));
+    const el = pick([...d.querySelectorAll('button,input,select,summary')].filter(e => (e.offsetParent || e.closest('.tabs')) && !['save', 'load', 'file'].includes(e.id))); // 파일 창이 뜨는 버튼은 뺀다
     used.add(el.tagName + (el.id || el.dataset.p || el.dataset.v || el.textContent.slice(0, 12)));
     if (el.tagName === 'SELECT') { el.selectedIndex = Math.random() * el.options.length | 0; el.dispatchEvent(new w.Event('change', { bubbles: true })) }
     else if (el.tagName === 'INPUT' && el.type !== 'checkbox') { el.value = pick(vals); el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })) }
@@ -89,6 +87,45 @@ export async function monkey(steps = 300, width = 390) {
     const t = d.body.innerText; if (/NaN|undefined|Infinity|\[object/.test(t)) errs.push(`이상한 글자: ${t.match(/.{0,20}(NaN|undefined|Infinity|\[object).{0,20}/)[0]}`);
     if (d.documentElement.scrollWidth > width) over.add(d.querySelector('[aria-selected=true]').id);
   }
-  f.remove(); keep == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, keep);
+  f.remove(); for (const [k, v] of keep) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
   return { 누름: steps, '서로 다른 요소': used.size, 오류: [...new Set(errs)], 넘침: [...over] };
+}
+
+// 설정: 저장, 망가진 값, 시작 화면, 백업과 불러오기, 지우기
+export async function settings() {
+  const keep = [KEY, SKEY].map(k => [k, localStorage.getItem(k)]), out = [], ok = (n, v) => out.push(`${v ? '통과' : '실패'} ${n}`);
+  const run = async (data, set, fn) => {
+    data == null ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, JSON.stringify(data));
+    set == null ? localStorage.removeItem(SKEY) : localStorage.setItem(SKEY, typeof set === 'string' ? set : JSON.stringify(set));
+    const { f, d, w, errs } = await open(390); await fn(d, w); if (errs.length) ok('오류 ' + errs[0], false); f.remove();
+  };
+  const click = (d, s) => d.querySelector(s).click();
+  await run(SAMPLES.full, null, async (d, w) => {
+    ok('처음에는 기기 설정과 보통 크기', w.AppSettings.get().theme === 'device' && w.AppSettings.get().text === 'm');
+    click(d, '#t-info'); click(d, '#s-theme [data-v=dark]'); click(d, '#s-text [data-v=l]'); click(d, '#s-start [data-v=fit]');
+    ok('고르면 바로 적용', d.documentElement.dataset.theme === 'dark' && d.documentElement.style.getPropertyValue('--fs') === '1.15' && d.querySelector('#s-theme [data-v=dark]').getAttribute('aria-pressed') === 'true');
+    const s = JSON.parse(localStorage.getItem(SKEY)); ok('저장됨', s.theme === 'dark' && s.text === 'l' && s.start === 'fit');
+  });
+  await run({ ...SAMPLES.full, tab: 'grow' }, { theme: 'dark', text: 'l', start: 'fit' }, async d => ok('다시 열면 유지, 시작 화면은 체력', d.documentElement.dataset.theme === 'dark' && !d.querySelector('#p-fit').hidden));
+  await run({ ...SAMPLES.full, tab: 'grow' }, { start: 'last' }, async d => ok('마지막 화면으로 시작', !d.querySelector('#p-grow').hidden));
+  for (const bad of ['{oops', '{"theme":"pink","text":9,"start":[]}', 'null', '[]']) await run(null, bad, async (d, w) => ok('망가진 설정 ' + bad, JSON.stringify([w.AppSettings.get().theme, w.AppSettings.get().text, w.AppSettings.get().start]) === '["device","m","last"]'));
+  // 백업한 내용을 빈 앱에서 불러온다
+  let text;
+  await run(SAMPLES.full, null, async (d, w) => {
+    const real = w.URL.createObjectURL; let blob; w.URL.createObjectURL = b => { blob = b; return real.call(w.URL, b) };
+    w.HTMLAnchorElement.prototype.click = function () { if (!this.download) ok('내려받기 이름', false) };
+    click(d, '#t-info'); click(d, '#save'); text = blob && await blob.text(); ok('백업 파일 만들기', !!text && JSON.parse(text).app === 'my-body-check');
+  });
+  const give = async (d, w, t) => { const x = new w.DataTransfer(); x.items.add(new w.File([t], 'a.json')); const i = d.querySelector('#file'); i.files = x.files; i.dispatchEvent(new w.Event('change')); await W(120) };
+  await run(null, { theme: 'dark' }, async (d, w) => {
+    click(d, '#t-info');
+    for (const t of ['안녕', '{}', '{"app":"my-body-check","data":{}}', '{"app":"other","data":{"me":{"cm":170}}}']) { await give(d, w, t); ok('잘못된 파일 거절 ' + t.slice(0, 30), !!d.querySelector('#ask .err') && !d.querySelector('#yes')) }
+    await give(d, w, text); click(d, '#no'); ok('취소하면 그대로', d.querySelector('#ask').textContent === '' && !localStorage.getItem(KEY)?.includes('62.5'));
+    await give(d, w, text); click(d, '#yes'); await W(60); const s = JSON.parse(localStorage.getItem(KEY));
+    ok('불러오기', s.me.cm === 174 && s.fit.items.length === 5 && s.grow.items.length === 3 && s.me.seg.lean.tr === 26.2);
+    click(d, '#wipe'); ok('한 번 누르면 안 지움', JSON.parse(localStorage.getItem(KEY)).me.cm === 174);
+    click(d, '#wipe'); ok('두 번 누르면 기록만 지움', JSON.parse(localStorage.getItem(KEY)).me.cm === null && w.AppSettings.get().theme === 'dark');
+  });
+  for (const [k, v] of keep) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+  return out;
 }

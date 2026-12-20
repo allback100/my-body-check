@@ -2,7 +2,7 @@
 import{Scene,PerspectiveCamera,WebGLRenderer,BufferGeometry,BufferAttribute,Mesh,MeshStandardMaterial,MeshBasicMaterial,HemisphereLight,DirectionalLight,Group,CircleGeometry,SphereGeometry,CanvasTexture,Color,SRGBColorSpace,Vector3,ACESFilmicToneMapping}from'three';
 import{lowerArms,clamp,normals}from'./mesh.js';
 
-const SKIN=new Color('#c69c82'),WEAR=new Color('#27333f'),HAIR=new Color('#2b2421'),EYE=new Color('#efeae4');
+const SKIN=new Color('#c69c82'),WEAR={light:new Color('#27333f'),dark:new Color('#586873')},HAIR=new Color('#2b2421'),EYE=new Color('#efeae4');
 const lin=h=>new Color(h);
 
 export class Stage{
@@ -23,6 +23,8 @@ export class Stage{
     this.bind();new ResizeObserver(()=>this.size()).observe(el);this.size();
     const loop=()=>{this.raf=requestAnimationFrame(loop);const d=this.toYaw-this.yaw;if(Math.abs(d)>.002){this.yaw+=d*.16;this.dirty=true}else this.yaw=this.toYaw;if(this.dirty){this.dirty=false;this.draw()}};loop();
   }
+  // 어두운 배경에서는 옷을 밝게 해서 몸의 윤곽이 보이게 한다
+  theme(t){this.wearColor=WEAR[t];this.shadow.color.set(t==='dark'?'#000':'#fff')}
   size(){const w=this.el.clientWidth,h=this.el.clientHeight;if(!w||!h)return;this.r.setSize(w,h,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();this.dirty=true}
   bind(){
     const c=this.r.domElement,pt=new Map();let pinch=0;c.style.touchAction='pan-y';
@@ -53,7 +55,7 @@ export class Stage{
     for(let i=0;i<N;i++){tmp.copy(SKIN).lerp(HAIR,cover.hair[i]);
       if(pc){let r=0,g=0,b=0,s=0;for(let k=0;k<6;k++){const w=C[i*6+k]**2;r+=pc[k].r*w;g+=pc[k].g*w;b+=pc[k].b*w;s+=w}tmp.setRGB(r/s,g/s,b/s).lerp(HAIR,cover.hair[i])}
       col.set([tmp.r,tmp.g,tmp.b],i*3)}
-    const wc=new Float32Array(N*3);for(let i=0;i<N;i++){if(pc)tmp.setRGB(col[i*3]*.78,col[i*3+1]*.78,col[i*3+2]*.78);else tmp.copy(WEAR);wc.set([tmp.r,tmp.g,tmp.b],i*3)}
+    const wc=new Float32Array(N*3);for(let i=0;i<N;i++){if(pc)tmp.setRGB(col[i*3]*.78,col[i*3+1]*.78,col[i*3+2]*.78);else tmp.copy(this.wearColor||WEAR.light);wc.set([tmp.r,tmp.g,tmp.b],i*3)}
     const flat=c=>{const a=new Float32Array(N*3);for(let i=0;i<N;i++)a.set([c.r,c.g,c.b],i*3);return a};
     const geo=(index,color,cut)=>{const g=new BufferGeometry();g.setAttribute('position',new BufferAttribute(P,3));g.setAttribute('color',new BufferAttribute(color,3));g.setAttribute('cut',new BufferAttribute(cut,1));g.setIndex(new BufferAttribute(index,1));g.computeVertexNormals();return g};
     const on=new Float32Array(N).fill(1);

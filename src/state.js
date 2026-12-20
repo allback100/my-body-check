@@ -71,12 +71,12 @@ export const onChoice = (id, f) => $('#' + id).addEventListener('click', e => { 
 export const val = id => $('#' + id).value.trim().replace(',', '.');
 export function mark(id, bad) { const e = $('#' + id); (e.closest('.in') || e).classList.toggle('bad', bad); e.setAttribute('aria-invalid', bad) }
 
-/* 100명 점판: 왼쪽 위가 1등. 회색은 나보다 앞, 남색은 내 뒤 */
+/* 100명 점판: 왼쪽 위가 1등. 흐린 점은 나보다 앞, 진한 점은 내 뒤 */
 export function crowd(rank, label) {
   let s = '';
   for (let i = 0; i < 100; i++) {
     const x = i % 10 * 20 + 10, y = (i / 10 | 0) * 20 + 10, r = i + 1;
-    s += r === rank ? `<circle cx="${x}" cy="${y}" r="9" fill="#e0621f"/>` : `<circle cx="${x}" cy="${y}" r="6" fill="${r < rank ? '#c4ccd1' : '#27333f'}"/>`;
+    s += r === rank ? `<circle cx="${x}" cy="${y}" r="9" fill="var(--me)"/>` : `<circle cx="${x}" cy="${y}" r="6" fill="${r < rank ? 'var(--ahead)' : 'var(--behind)'}"/>`;
   }
   return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}">${s}</svg>`;
 }

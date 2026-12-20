@@ -5,7 +5,11 @@ import { Stage } from './stage.js';
 import * as C from './calc.js';
 import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark } from './state.js';
 
-const PAL = { '-2': '#1b64be', '-1': '#84b9f3', 0: '#c4ccd1', 1: '#f9b48d', 2: '#e0621f' };
+const PALS = {
+  light: { '-2': '#1b64be', '-1': '#84b9f3', 0: '#c4ccd1', 1: '#f9b48d', 2: '#e0621f' },
+  dark: { '-2': '#3b86e0', '-1': '#9cc7f5', 0: '#c4ccd1', 1: '#f9bd9b', 2: '#ee7230' },
+};
+let PAL = PALS.light;
 const SAMPLE = { sex: 'M', age: 35, cm: 174, kg: 78, pbf: 24, smm: 33.1, seg: { lean: { la: 3.0, ra: 3.5, tr: 26.1, ll: 8.6, rl: 9.0 }, fat: { la: 1.3, ra: 1.2, tr: 10.4, ll: 2.7, rl: 2.6 } } };
 let stage, B, mode = 'look', refresh = () => {};
 export const stageOn = () => !!stage;
@@ -15,6 +19,8 @@ const hasSeg = t => C.SEGS.some(([k]) => S.me.seg[t][k]);
 
 export function drawBody() {
   if (!stage) return;
+  const { shown } = window.AppSettings.get();
+  PAL = PALS[shown]; stage.theme(shown);
   const known = ready(), m = known ? S.me : { sex: S.me.sex, age: 35, ...(S.me.sex === 'F' ? { cm: 161, kg: 57, pbf: 29 } : { cm: 174, kg: 72, pbf: 22 }) };
   const r = C.body(m), minor = m.age < 18, female = m.sex === 'F', top = m.cm / 10;
   const whole = mode === 'lean' ? r.lean : r.fatty;
@@ -74,6 +80,7 @@ export function renderBody() {
   const el = $('#bodyOut'), m = S.me, has = ready();
   $('#p-body').classList.toggle('empty', !has);
   if (!has) { el.innerHTML = ''; return }
+  PAL = PALS[window.AppSettings.get().shown];
   const r = C.body(m), kid = m.age < 19;
   let h = `<div class="card"><p class="sub">남이 보는 내 몸</p><p class="lead">${headline(r)}</p><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교한 결과예요. 등수는 양이 많은 사람부터 세요.</p>
   <dl class="stats"><div><dt>제지방량 (지방을 뺀 무게)</dt><dd><b>${r.lean.rank}등</b><small>${n1(r.ffm)}kg, 같은 키 평균 ${n1(r.lean.avg)}kg</small></dd></div>
