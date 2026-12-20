@@ -47,7 +47,8 @@ function inspect(d, w, width) {
     if (own) { const c = contrast(w, e); if (c < 4.5) out.push(`흐린 글자 ${c.toFixed(1)} ${name(e)}`) }
     if (['BUTTON', 'SELECT', 'SUMMARY'].includes(e.tagName) || (e.tagName === 'INPUT' && e.type !== 'checkbox')) {
       if (r.height < 34 || r.width < 34) out.push(`작은 터치 ${name(e)} ${r.width | 0}×${r.height | 0}`);
-      if (e.tagName === 'BUTTON' && own) { const g = d.createRange(); g.selectNodeContents(e); const n = new Set([...g.getClientRects()].map(q => Math.round(q.top))).size; if (n > 1 && e.offsetWidth < width * .6) out.push(`두 줄 버튼 ${name(e)}`) }
+      if (e.tagName === 'BUTTON' && own) { const g = d.createRange(), tx = e.querySelector('svg') && [...e.childNodes].filter(c => c.nodeType === 3 && c.textContent.trim()); // 아이콘 위에 글자를 둔 탭은 글자만 잰다
+        if (tx?.length) { g.setStartBefore(tx[0]); g.setEndAfter(tx.at(-1)) } else g.selectNodeContents(e); const n = new Set([...g.getClientRects()].map(q => Math.round(q.top))).size; if (n > 1 && e.offsetWidth < width * .6) out.push(`두 줄 버튼 ${name(e)}`) }
     }
   }
   return out;
