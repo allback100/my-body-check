@@ -12,7 +12,7 @@ for(const[k,n]of Object.entries(groups)){for(const f of F[n].slice().flat().sort
 const joint=n=>{const s=new Set(F['joint-'+n].flat());const c=[0,0,0];for(const i of s)V[i].forEach((v,k)=>c[k]+=v/s.size);return c};
 const J={};for(const k of Object.keys(F))if(k.startsWith('joint-')){const n=k.slice(6);J[n]=[...new Set(F[k].flat())]}
 // 관절 큐브 정점도 포함(목표 적용 후 관절 위치 계산용)
-const wantJ=['l-shoulder','r-shoulder','l-elbow','r-elbow','l-hand','r-hand','l-upper-leg','r-upper-leg','l-knee','r-knee','l-ankle','r-ankle','neck','pelvis','l-clavicle','r-clavicle','head'];
+const wantJ=['l-shoulder','r-shoulder','l-elbow','r-elbow','l-hand','r-hand','l-upper-leg','r-upper-leg','l-knee','r-knee','l-ankle','r-ankle','neck','pelvis','l-clavicle','r-clavicle','head','head-2','jaw','mouth','l-eye','r-eye'];
 const joints={};for(const n of wantJ){if(!J[n]){console.log('no joint',n);continue}joints[n]=J[n].map(add)}
 const N=keep.length;
 const Q=1000; // 0.1mm (원본 단위 dm)

@@ -27,13 +27,14 @@ function isDark(hex) {
   return r * 0.299 + g * 0.587 + b * 0.114 < 128;
 }
 
-async function shareBackup(name, text) {
-  const safe = String(name || 'backup.json').replace(/[\\/:*?"<>|]/g, '_');
+// 웹에서 받은 내용을 파일로 만들어 공유 창을 연다(백업 파일, 겹쳐 본 사진)
+async function shareFile(name, data, { mimeType, base64, title }) {
+  const safe = String(name || 'file').replace(/[\\/:*?"<>|]/g, '_');
   const file = new File(Paths.cache, safe);
   if (file.exists) file.delete();
   file.create();
-  await file.write(String(text));
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: '백업 파일 저장하기' });
+  await file.write(String(data), base64 ? { encoding: 'base64' } : undefined);
+  await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: title });
 }
 
 function Main() {
@@ -57,8 +58,12 @@ function Main() {
     let m; try { m = JSON.parse(e.nativeEvent.data) } catch { return }
     if (m?.type === 'theme' && typeof m.color === 'string') setColor(m.color);
     if (m?.type === 'backup') {
-      try { await shareBackup(m.name, m.text) }
+      try { await shareFile(m.name || 'backup.json', m.text, { mimeType: 'application/json', title: '백업 파일 저장하기' }) }
       catch { web.current?.injectJavaScript(`window.appToast&&appToast('백업 파일을 저장하지 못했어요');true;`) }
+    }
+    if (m?.type === 'image' && typeof m.data === 'string') {
+      try { await shareFile(m.name || 'photo.jpg', m.data.replace(/^data:[^,]*,/, ''), { mimeType: 'image/jpeg', base64: true, title: '사진 저장하기' }) }
+      catch { web.current?.injectJavaScript(`window.appToast&&appToast('사진을 저장하지 못했어요');true;`) }
     }
   }, []);
 

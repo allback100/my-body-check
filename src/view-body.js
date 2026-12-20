@@ -5,6 +5,7 @@ import { Stage } from './stage.js';
 import * as C from './calc.js';
 import { readSheet } from './ocr.js';
 import { foundNames } from './sheet.js';
+import { openMix } from './view-mix.js';
 import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark } from './state.js';
 
 const PALS = {
@@ -23,19 +24,24 @@ export function drawBody() {
   if (!stage) return;
   const { shown } = window.AppSettings.get();
   PAL = PALS[shown]; stage.theme(shown);
-  const known = ready(), m = known ? S.me : { sex: S.me.sex, age: 35, ...(S.me.sex === 'F' ? { cm: 161, kg: 57, pbf: 29 } : { cm: 174, kg: 72, pbf: 22 }) };
-  const r = C.body(m), minor = m.age < 18, female = m.sex === 'F', top = m.cm / 10;
-  const whole = mode === 'lean' ? r.lean : r.fatty;
+  const known = ready(), m = shownBody();
+  const r = C.body(m), whole = mode === 'lean' ? r.lean : r.fatty;
   const paint = mode !== 'look' && known ? ['tr', 'la', 'ra', 'll', 'rl'].map(k => PAL[(r.seg[k][mode] || whole).level]).concat(0) : null;
-  const list = [{ P: solveBody(B, C.bodyShape(m, r, $('#boost').checked ? 3 : 1)).P, minor, female, arms: r.bmi > 30 ? 22 : 31, top, paint }];
-  if ($('#cmp').checked) {
-    const e = r.expect, avg = { sex: m.sex, age: m.age, cm: m.cm, kg: e.kg, fatPct: e.fat / e.kg * 100, muscleZ: 0 };
-    list.unshift({ P: solveBody(B, avg).P, minor, female, arms: 31, top, paint: paint && [...Array(5).fill(PAL[0]), 0] });
-  }
+  const [me, avg] = shapes(m, r, $('#boost').checked ? 3 : 1), top = me.top;
+  const list = [{ ...me, paint }];
+  if ($('#cmp').checked) list.unshift({ ...avg(), paint: paint && [...Array(5).fill(PAL[0]), 0] });
   stage.set(list);
   putTags(known ? r : null, top, list.length);
   $('#stageCap').textContent = known ? '' : '입력 전이라 평균 체형이에요';
 }
+
+// 내 몸과 같은 키 평균 몸(평균은 필요할 때만 계산)
+function shapes(m, r, boost = 1) {
+  const minor = m.age < 18, female = m.sex === 'F', top = m.cm / 10, e = r.expect;
+  const me = { P: solveBody(B, C.bodyShape(m, r, boost)).P, minor, female, arms: r.bmi > 30 ? 22 : 31, top };
+  return [me, () => ({ P: solveBody(B, { sex: m.sex, age: m.age, cm: m.cm, kg: e.kg, fatPct: e.fat / e.kg * 100, muscleZ: 0 }).P, minor, female, avg: true, arms: 31, top })];
+}
+const shownBody = () => ready() ? S.me : { sex: S.me.sex, age: 35, ...(S.me.sex === 'F' ? { cm: 161, kg: 57, pbf: 29 } : { cm: 174, kg: 72, pbf: 22 }) };
 
 let tagList = [];
 function putTags(r, H, count) {
@@ -156,6 +162,13 @@ export function initBody(onSave) {
     if (mode !== 'look' && !hasSeg(mode)) toast('부위별 값이 없어서 몸 전체 기준으로 칠했어요');
   };
   $('#cmp').onchange = drawBody;
+  $('#mixOpen').onclick = () => { if (!stage) { toast('3D 몸을 준비하는 중이에요. 잠시 뒤에 눌러 주세요'); return } $('#mixFile').click() };
+  $('#mixFile').onchange = e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const m = shownBody(), r = C.body(m), [me, avg] = shapes(m, r);
+    openMix(f, B, ready() ? [me, avg()] : [me], $('#mixOpen'));
+    if (!ready()) toast('입력 전이라 평균 체형으로 겹쳐 보여요');
+  };
   $('#boost').onchange = e => { drawBody(); if (e.target.checked && !(ready() && (hasSeg('lean') || hasSeg('fat')))) toast('부위별 값을 넣으면 차이가 보여요') };
   // 화면이 먼저 뜬 다음 3D 를 준비한다
   setTimeout(async () => {
