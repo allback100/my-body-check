@@ -16,6 +16,8 @@ function go(p) {
 function all() { renderBody(); formBody(); drawBody(); go(S.tab) }
 
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { go(b.dataset.p); save(); scrollTo(0, 0) });
+// 위쪽 앱 이름을 누르면 처음 화면(내 몸)의 맨 위로
+$('#home').onclick = () => { go('body'); save(); scrollTo({ top: 0, behavior: 'smooth' }) };
 let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'grow') growChart(); if (S.tab === 'body') histChart(); showDevice() }, 150) });
 addEventListener('settingschange', () => { renderBody(); drawBody(); growChart(); showDevice() });

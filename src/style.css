@@ -156,6 +156,9 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .top{background:var(--hero);color:#fff;align-items:center;max-width:none;padding-left:max(16px,calc(50% - 544px));padding-right:max(16px,calc(50% - 544px))}
 .top h1{display:flex;align-items:center;gap:8px;font-size:var(--t-l);letter-spacing:-.03em}
 .top h1 svg{width:1.6rem;height:1.6rem;flex:none}
+.top h1{flex:none}.top p{min-width:0;text-align:right}
+.top .home{white-space:nowrap;display:flex;align-items:center;gap:8px;min-height:44px;margin:-6px -8px;padding:0 8px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer}
+.top .home:active{background:#ffffff1f}
 .top p{color:#d6e8f3;font-weight:600}
 .stage{background:var(--sky)}
 .stage:after{content:"";position:absolute;left:50%;bottom:52px;width:min(60%,320px);height:26px;transform:translateX(-50%);background:radial-gradient(closest-side,#1d5c8026,transparent);pointer-events:none}
