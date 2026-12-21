@@ -2,11 +2,12 @@
 import b64 from './data/body.b64.js';
 import { loadBody, solveBody } from './mesh.js';
 import { Stage } from './stage.js';
+import { faceCard, bindFace, faceTone } from './face.js';
 import * as C from './calc.js';
 import { readSheet } from './ocr.js';
 import { foundNames } from './sheet.js';
 import { openMix } from './view-mix.js';
-import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark, today, DATE, putHist } from './state.js';
+import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark, today, DATE, putHist, dateField, dateVal, bindDate } from './state.js';
 import { renderHist, bindHist, initHist } from './view-hist.js';
 import { ico, ill } from './img.js';
 
@@ -32,6 +33,7 @@ export function drawBody() {
   const [me, avg] = shapes(m, r, $('#boost').checked ? 3 : 1), top = me.top;
   const list = [{ ...me, paint }];
   if ($('#cmp').checked) list.unshift({ ...avg(), paint: paint && [...Array(5).fill(PAL[0]), 0] });
+  stage.setTone(faceTone());
   stage.set(list);
   putTags(known ? r : null, top, list.length);
   $('#stageCap').textContent = $('#cmp').checked ? '' : known ? '내 값으로 계산한 추정 체형이에요' : '입력 전이라 평균 체형이에요';
@@ -105,7 +107,7 @@ export function renderBody() {
     const what = !r.hasLean && !r.hasFat ? '근육과 지방' : !r.hasLean ? '근육' : '지방';
     h += `<div class="card"><h2>부위별 ${what}도 비교해 보세요</h2><p class="sub">인바디 결과지의 ${!r.hasLean ? '부위별 근육분석' : ''}${!r.hasLean && !r.hasFat ? '과 ' : ''}${!r.hasFat ? '부위별 체지방분석' : ''}에 적힌 kg 값을 넣으면, 팔·다리·몸통이 평균보다 많은지 적은지 알려드려요.</p></div>`;
   }
-  el.innerHTML = h + renderHist(); bindHist();
+  el.innerHTML = h + renderHist() + faceCard(); bindHist(); bindFace(refresh);
 }
 
 export function formBody() {
@@ -114,10 +116,11 @@ export function formBody() {
   <div class="photo"><button type="button" class="btn2 cam" id="bPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>결과지 사진으로 채우기</button><input type="file" id="bFile" accept="image/*" hidden>
   <p class="sub">사진은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 처음 한 번은 글자 인식 자료(약 5MB)를 받아요.</p><div id="bOcr" role="status" aria-live="polite"></div></div>
   <div class="grid" style="margin-top:12px"><div class="wide"><span class="lab">성별</span>${choice('bSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>
-  ${field('age', '만 나이', '세', m.age)}${field('cm', '키', 'cm', m.cm)}${field('kg', '체중', 'kg', m.kg)}${field('pbf', '체지방률', '%', m.pbf)}${field('smm', '골격근량 (선택)', 'kg', m.smm, 'wide')}<label class="f wide"><span>잰 날짜</span><div class="in"><input type="date" id="bDay" value="${today()}" max="${today()}"></div></label></div>
+  ${field('age', '만 나이', '세', m.age)}${field('cm', '키', 'cm', m.cm)}${field('kg', '체중', 'kg', m.kg)}${field('pbf', '체지방률', '%', m.pbf)}${field('smm', '골격근량 (선택)', 'kg', m.smm, 'wide')}${dateField('bDay', '인바디를 잰 날', today(), { minY: new Date().getFullYear() - 10, maxY: new Date().getFullYear(), x: 'wide' })}</div>
   <h3 class="part">부위별 값 (선택)</h3><p class="sub">부위별 근육분석, 부위별 체지방분석에서 kg으로 적힌 값이에요.</p>
   <div class="segtable"><span></span><span class="h">근육</span><span class="h">지방</span>${C.SEGS.map(([k, n]) => `<b>${n}</b>${['lean', 'fat'].map(t => `<div class="in u"><input id="${t}-${k}" inputmode="decimal" autocomplete="off" aria-label="${n} ${t === 'lean' ? '근육' : '지방'} kg" value="${m.seg[t][k] ?? ''}"><em>kg</em></div>`).join('')}`).join('')}</div>
   <p class="err" id="bErr" role="alert"></p><button class="btn">${has ? '다시 계산하기' : '내 몸 보기'}</button>${has ? '' : '<div class="btns"><button type="button" class="btn2" id="bSample">예시로 먼저 보기</button></div>'}</form>`;
+  bindDate('bDay');
   let sex = m.sex;
   onChoice('bSex', v => { sex = v; if (!ready()) { S.me.sex = v; drawBody() } });
   const top = () => scrollTo({ top: 0, behavior: 'smooth' });
@@ -137,7 +140,7 @@ export function formBody() {
       mark(id, wrong);
       if (wrong) bad.push([id, `${n} ${t === 'lean' ? '근육은' : '지방은'} ${a}~${b}kg 사이로 넣어 주세요.`]); else if (v != null) o.seg[t][k] = v;
     }
-    const day = $('#bDay').value;
+    const day = dateVal('bDay');
     if (!DATE.test(day) || day > today() || day < '2000-01-01') bad.push(['bDay', '잰 날짜를 오늘이나 그 전 날짜로 골라 주세요.']);
     if (!bad.length) {
       const fat = o.kg * o.pbf / 100, sum = t => Object.values(o.seg[t]).reduce((a, b) => a + b, 0), bmi = o.kg / (o.cm / 100) ** 2;

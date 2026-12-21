@@ -33,6 +33,8 @@ export class Stage{
     this.bind();this.ro=new ResizeObserver(()=>this.size());this.ro.observe(el);this.size();
     const loop=()=>{this.raf=requestAnimationFrame(loop);const d=this.toYaw-this.yaw;if(Math.abs(d)>.002){this.yaw+=d*.16;this.dirty=true}else this.yaw=this.toYaw;if(this.dirty){this.dirty=false;this.draw()}};loop();
   }
+  // 등록한 얼굴 사진에서 읽은 피부색·머리색(없으면 기본값)
+  setTone(t){this.tone=t?{skin:t.skin?new Color(t.skin):null,hair:t.hair?new Color(t.hair):null}:null;this.hairMat.color.copy(this.tone?.hair||HAIR);this.dirty=true}
   // 옷 경계는 화소마다 원래(기본) 메시 좌표로 계산해서 목선·소매·바짓단이 매끈하다.
   // 피부는 옷 안쪽 깊은 곳만 숨기고(겹치는 띠를 남겨 틈이 없게), 옷은 바깥쪽을 숨긴다
   mats(minor){
@@ -50,7 +52,8 @@ return f;}
     const mat=new MeshPhysicalMaterial({vertexColors:true,roughness:.58,metalness:0,sheen:.35,sheenRoughness:.55,sheenColor:new Color('#ff9a85'),specularIntensity:.45});
     // 옷: 천처럼 거칠고 결이 있는 반사
     const wear=new MeshPhysicalMaterial({vertexColors:true,roughness:.9,metalness:0,sheen:.3,sheenRoughness:.8,sheenColor:new Color('#dfe6ec'),specularIntensity:.2});
-    mat.onBeforeCompile=h=>cut(h,'coverF()>.4');
+    // 피부결: 아주 작은 얼룩과 혈색 차이를 더해 매끈한 플라스틱처럼 보이지 않게 한다
+    mat.onBeforeCompile=h=>{cut(h,'coverF()>.4');h.fragmentShader=h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat sn=sin(vB.x*23.+sin(vB.y*17.))*sin(vB.y*29.+vB.z*13.)*sin(vB.z*31.+vB.x*11.);float sn2=sin(vB.x*91.+vB.y*7.)*sin(vB.y*83.+vB.z*5.)*sin(vB.z*97.);diffuseColor.rgb*=1.+.035*sn+.02*sn2;diffuseColor.r*=1.+.02*sn;')};
     // 윗옷/아래옷 경계도 화소 단위로 또렷하게
     wear.onBeforeCompile=h=>{cut(h,'coverF()<0.');h.vertexShader='attribute vec3 col2;attribute float low;varying vec3 vCol2;varying float vLow;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCol2=col2;vLow=low;');
       h.fragmentShader='varying vec3 vCol2;varying float vLow;\n'+h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat lw=vArm>.5?0.:clamp(('+waist.toFixed(4)+'-vB.y)*40.+.5,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vCol2,smoothstep(.45,.55,lw));')};
@@ -106,13 +109,13 @@ return f;}
     const n=hit?null:normals(B,P),bodyIdx=idx.subarray(parts.body[0],parts.body[0]+parts.body[1]);
     const ao=hit?.ao??blur(occlusion(P,n,N,[{pos:P,idx:bodyIdx},{pos:hr.pos,idx:hr.idx}]),idx,2);
     if(!hit){this._k.set(ck,{hr,ao});if(this._k.size>6)this._k.delete(this._k.keys().next().value)}
-    const col=new Float32Array(N*3),C=region.color,tmp=new Color();
-    const pcol=paint&&paint.map(h=>h?lin(h).multiplyScalar(.55):SKIN);
+    const SK=this.tone?.skin||SKIN,HR=this.tone?.hair||HAIR,col=new Float32Array(N*3),C=region.color,tmp=new Color();
+    const pcol=paint&&paint.map(h=>h?lin(h).multiplyScalar(.55):SK);
     const sh=a=>.42+.58*a**1.3;
-    for(let i=0;i<N;i++){tmp.copy(SKIN);
+    for(let i=0;i<N;i++){tmp.copy(SK);
       if(pcol){let r=0,g=0,b=0,s=0;for(let k=0;k<6;k++){const w=C[i*6+k]**2;r+=pcol[k].r*w;g+=pcol[k].g*w;b+=pcol[k].b*w;s+=w}tmp.setRGB(r/s,g/s,b/s)}
       if(fc.cheek[i])tmp.lerp(BLUSH,fc.cheek[i]*.22);if(fc.lip[i])tmp.lerp(LIP,fc.lip[i]*.5);if(fc.brow[i])tmp.lerp(BROW,fc.brow[i]*.9);
-      tmp.lerp(HAIR,cover.hair[i]);const s=sh(ao[i]);col.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
+      tmp.lerp(HR,cover.hair[i]);const s=sh(ao[i]);col.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
     const fit=OUTFIT[avg?'avg':(minor?(female?'girl':'boy'):(female?'woman':'man'))].map(lin);if(this.dark)fit[1].lerp(new Color('#7d8a96'),.4);
     const wc=new Float32Array(N*3),wc2=new Float32Array(N*3);for(let i=0;i<N;i++){const s=sh(ao[i]);if(pcol)tmp.setRGB(col[i*3]/s,col[i*3+1]/s,col[i*3+2]/s);else tmp.copy(fit[0]);wc.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3);if(!pcol)tmp.copy(fit[1]);wc2.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
     const geo=(index,color,more={})=>{const g=new BufferGeometry();for(const k in more)g.setAttribute(k,new BufferAttribute(...more[k]));g.setAttribute('position',new BufferAttribute(P,3));g.setAttribute('color',new BufferAttribute(color,3));g.setAttribute('bpos',new BufferAttribute(B.base,3));g.setAttribute('armw',new BufferAttribute(cover.arm,1));g.setIndex(new BufferAttribute(index,1));g.computeVertexNormals();return g};

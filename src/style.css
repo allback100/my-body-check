@@ -269,3 +269,62 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .note .hi{height:1.6em;width:auto;vertical-align:-.45em;margin-right:6px}
 .illrow .ill.wide{width:min(38%,170px)}
 .ver{display:flex;align-items:center;gap:10px;font-weight:700}.ver img{width:2.4rem;height:2.4rem;border-radius:22%}
+/* 날짜 입력 */
+.dt>label{display:block}
+.dt .in input::placeholder{color:var(--ink2);opacity:.8}
+.dt-sel{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:8px;margin-top:8px}
+.dt-sel select{width:100%;height:var(--h-btn);border:1px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);padding:0 8px;font-size:max(1rem,16px)}
+.dt-sel select:focus{border-color:var(--navy);box-shadow:0 0 0 3px var(--tint);outline:0}
+/* 아이 성장 결과 */
+.gv{margin:4px 0 0;font-weight:700;font-size:var(--t-m)}
+.gv span{font-weight:600;color:var(--ink2);font-size:var(--t-s)}
+.gv.ok{color:#1d7a46}.gv.mid{color:#8a5a00}.gv.far{color:var(--warn)}
+:root[data-theme=dark] .gv.ok{color:#7fd6a1}:root[data-theme=dark] .gv.mid{color:#f0c36a}
+.rec .gv{font-size:var(--t-s);margin:2px 0 0}
+.dotnote{margin-top:10px}
+.gms{display:grid;gap:18px;margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.gm-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.gm-v{font-size:var(--t-l);font-weight:800;font-variant-numeric:tabular-nums;color:var(--navy)}
+.gm-bar{position:relative;height:14px;margin:10px 0 4px;border-radius:7px;background:linear-gradient(90deg,#f0c9b4 0 3%,#f6e6b0 3% 15%,#bfe3cc 15% 85%,#f6e6b0 85% 97%,#f0c9b4 97% 100%)}
+.gm-bar i{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--me);border:3px solid var(--card);box-shadow:0 1px 4px #0004}
+.gm-scale{display:flex;justify-content:space-between;gap:6px;font-size:var(--t-s);color:var(--ink2)}
+.gm-t{margin:6px 0 0}
+/* 체력 기록 상세 */
+.rec{grid-template-columns:1fr auto auto}
+.rec-d{grid-column:1/-1;margin-top:2px}
+.rec-d summary{cursor:pointer;color:var(--link);font-weight:700;font-size:var(--t-s);min-height:36px;display:flex;align-items:center}
+.fd{margin-top:8px}
+.fd-t{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:var(--t-m)}
+.fd-t span{font-weight:800;color:var(--navy);font-size:var(--t-l)}
+.fd-v{margin:6px 0 10px}
+.fd-s{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:8px 0}
+.fd-s dt{font-size:var(--t-s);color:var(--ink2)}
+.fd-s dd{font-weight:700;font-variant-numeric:tabular-nums}
+.fd h4{margin:14px 0 6px;font-size:var(--t);font-weight:800}
+.fd-g{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fd-g li{display:grid;gap:2px;padding:9px 12px;border-radius:12px;background:var(--soft);font-size:var(--t-s)}
+.fd-g li b{font-size:var(--t)}
+.fd-g li.done{background:#d9f0e1;color:#14532d}
+:root[data-theme=dark] .fd-g li.done{background:#163b27;color:#a7e6c0}
+.fresh .btn2{margin-top:12px;width:100%}
+.fresh{border:2px solid var(--navy)}
+:root:is([data-text=l],[data-text=xl]) .fd-s{grid-template-columns:1fr}
+@media(max-width:345px){.fd-s{grid-template-columns:1fr}}
+/* 내 얼굴 */
+.top .ava{width:2.1rem;height:2.1rem;flex:none;border-radius:50%;object-fit:cover;border:2px solid #fff9;margin-left:auto}
+.top .ava[hidden]{display:none}
+.facec .facerow{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.facec h2{margin:0 0 2px}.facec .facerow>div{min-width:0}
+.facepic{width:64px;height:64px;flex:none;border-radius:50%;object-fit:cover;border:2px solid #aab6bf;background:#e9eef2}
+.facepic.none{display:block}
+.fpick{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}
+.fpick .fp-in{background:var(--card,#fff);color:var(--ink,#1c2630);border-radius:16px;padding:16px;width:min(100%,560px);max-height:100%;overflow:auto}
+.fp-area{margin:10px 0;display:flex;justify-content:center;background:#0001;border-radius:10px;overflow:hidden}
+.fp-area canvas{display:block;max-width:100%;height:auto;cursor:crosshair}
+.fpick .btns{display:flex;gap:8px;margin-top:10px}.fpick .btns>*{flex:1}
+/* 등수 그림: 줄 세우기 */
+.lookp{margin:4px 0 10px}
+.lineup svg{display:block;width:100%;height:auto;max-height:190px}
+.lineup .lu-me{font-size:8px;font-weight:800;fill:var(--ink)}
+.lineup .lu-e{font-size:6.5px;fill:var(--ink2)}
+.lub{margin-top:6px}

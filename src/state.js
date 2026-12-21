@@ -32,7 +32,7 @@ export function clean(s) {
   const o = {
     tab: 'body', me: { sex: 'M', age: null, cm: null, kg: null, pbf: null, smm: null, seg: { lean: {}, fat: {} } },
     fit: { group: 'general', items: [] }, grow: { sex: 'M', birth: '', by: 'months', items: [] },
-    hist: [], bk: '',
+    hist: [], bk: '', face: '', tone: null,
   };
   if (!s || typeof s !== 'object') return o;
   if (['body', 'fit', 'grow', 'info'].includes(s.tab)) o.tab = s.tab;
@@ -57,6 +57,8 @@ export function clean(s) {
   for (const i of Array.isArray(s.hist) ? s.hist.slice(-300) : []) { const r = cleanMe(i); if (r && DATE.test(i?.d) && !seen.has(i.d)) { seen.add(i.d); o.hist.push({ d: i.d, ...r }) } }
   o.hist.sort((a, b) => a.d < b.d ? -1 : 1);
   if (DATE.test(s.bk)) o.bk = s.bk;
+  if (typeof s.face === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.face) && s.face.length < 40000) o.face = s.face;
+  if (o.face && s.tone && typeof s.tone === 'object') { const t = {}; for (const k of ['skin', 'hair']) if (/^#[0-9a-f]{6}$/.test(s.tone[k])) t[k] = s.tone[k]; if (t.skin || t.hair) o.tone = t }
   return o;
 }
 // 내 몸 값 하나를 검사한다. 필수 값이 빠지면 null
@@ -89,6 +91,34 @@ export const select = (id, label, opts, v, x = '') => `<label class="f ${x}"><sp
 export const choice = (id, opts, v, label) => `<div class="choice" id="${id}" role="group" aria-label="${label}">${opts.map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
 export const onChoice = (id, f) => $('#' + id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); f(b.dataset.v) });
 export const val = id => $('#' + id).value.trim().replace(',', '.');
+
+/* 날짜 입력: 숫자로 바로 쓰거나, 년·월·일을 골라서 넣는다. 둘은 서로 맞춰진다 */
+export function parseDate(t) {
+  const m = String(t ?? '').trim().match(/^(\d{4})\D?(\d{1,2})\D?(\d{1,2})$/); if (!m) return '';
+  const [y, mo, d] = [+m[1], +m[2], +m[3]], dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+  return `${m[1]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+const dots = iso => iso.replaceAll('-', '.');
+// minY~maxY 년도 목록(최근 년도가 위). 값이 없으면 빈칸
+export const dateField = (id, label, iso, { minY, maxY, x = '' } = {}) => {
+  const [y, mo, d] = iso ? iso.split('-').map(Number) : [0, 0, 0], ys = [];
+  for (let i = maxY; i >= minY; i--) ys.push(i);
+  const opt = (arr, cur, unit, what) => `<option value="">${what}</option>` + arr.map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${v}${unit}</option>`).join('');
+  return `<div class="f dt ${x}" id="${id}-box" data-min="${minY}" data-max="${maxY}"><label for="${id}"><span>${label}</span></label>
+  <div class="in"><input id="${id}" inputmode="numeric" autocomplete="off" placeholder="직접 쓰기 예: 2019.03.20" value="${iso ? dots(iso) : ''}"></div>
+  <div class="dt-sel"><select id="${id}-y" aria-label="${label} 년도">${opt(ys, y, '년', '년')}</select><select id="${id}-m" aria-label="${label} 월">${opt(Array.from({ length: 12 }, (_, i) => i + 1), mo, '월', '월')}</select><select id="${id}-d" aria-label="${label} 일">${opt(Array.from({ length: 31 }, (_, i) => i + 1), d, '일', '일')}</select></div></div>`;
+};
+export const dateVal = id => parseDate($('#' + id).value);
+export function bindDate(id) {
+  const t = $('#' + id), Y = $('#' + id + '-y'), M = $('#' + id + '-m'), D = $('#' + id + '-d');
+  const days = () => { const y = +Y.value || 2000, m = +M.value || 1, n = new Date(y, m, 0).getDate(); for (const o of D.options) o.hidden = o.disabled = +o.value > n && o.value !== ''; if (+D.value > n) D.value = String(n) };
+  const fromText = () => { const iso = parseDate(t.value); if (iso) { const [y, m, d] = iso.split('-').map(Number); Y.value = String(y); if (!Y.value) { Y.add(new Option(y + '년', y), 1); Y.value = String(y) } M.value = String(m); days(); D.value = String(d); t.value = dots(iso) } mark(id, false) };
+  const fromSel = () => { days(); if (Y.value && M.value && D.value) t.value = `${Y.value}.${String(M.value).padStart(2, '0')}.${String(D.value).padStart(2, '0')}`; mark(id, false) };
+  t.addEventListener('change', fromText); t.addEventListener('blur', fromText);
+  for (const e of [Y, M, D]) e.addEventListener('change', fromSel);
+  days();
+}
 export function mark(id, bad) { const e = $('#' + id); (e.closest('.in') || e).classList.toggle('bad', bad); e.setAttribute('aria-invalid', bad) }
 
 /* 100명 점판: 왼쪽 위가 1등. 흐린 점은 나보다 앞, 진한 점은 내 뒤 */

@@ -1,6 +1,7 @@
 // '내 사진과 겹쳐 보기': 고른 사진 위에 3D 몸을 겹쳐 체형을 견주어 본다.
 // 사진은 이 화면이 열려 있는 동안 메모리에서만 쓰고, 저장하거나 어디로 보내지 않는다(사용자가 '저장하기'을 누를 때만 파일로 만든다).
 import { Stage } from './stage.js';
+import { faceTone } from './face.js';
 import { $, toast, saveFile } from './state.js';
 
 let st = null, photo = null, box = null, opener = null, items = [], who = 0, onKey = null, onPop = null, ro = null;
@@ -33,7 +34,7 @@ function build(B) {
   <p class="sub">사진은 이 화면에서만 써요. 기기에 남기거나 어디로 보내지 않아요.</p></div>`;
   document.body.append(box); document.documentElement.classList.add('mixing');
   $('#mixImg').src = photo.toDataURL('image/jpeg', .92);
-  st = new Stage($('#mix3d'), B, { free: true }); st.theme('light');
+  st = new Stage($('#mix3d'), B, { free: true }); st.theme('light'); st.setTone(faceTone());
   st.onmove = () => { $('#mixZ').value = Math.round(st.zoom * 100); $('#mixHint')?.remove() };
   who = 0; show(); layout(); reset();
   ro = new ResizeObserver(layout); ro.observe($('#mixArea'));

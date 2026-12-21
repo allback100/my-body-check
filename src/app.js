@@ -5,11 +5,12 @@ import { initFit, renderFit } from './view-fit.js';
 import { renderGrow, growChart, resetGrow } from './view-grow.js';
 import { initSet, renderSet, showDevice } from './view-set.js';
 import { histChart } from './view-hist.js';
+import { avatar } from './face.js';
 
 function go(p) {
   S.tab = p;
   for (const b of document.querySelectorAll('.tabs button')) { const on = b.dataset.p === p; b.setAttribute('aria-selected', on); $('#p-' + b.dataset.p).hidden = !on }
-  const m = S.me;
+  const m = S.me; avatar();
   $('#who').textContent = (p === 'body' || p === 'fit') && m.age != null && m.kg != null ? `${SEX[m.sex]} ${m.age}세, ${n1(m.kg)}kg` : '';
   ({ body: () => { renderBody(); resizeStage() }, fit: renderFit, grow: renderGrow, info: renderSet })[p]();
 }
