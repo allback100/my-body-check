@@ -1,5 +1,6 @@
 // '체력' 화면: 운동 기록 입력, 100명 중 순위, 일반/운동선수 비교
 import * as C from './calc.js';
+import { ill } from './img.js';
 import { $, n1, SEX, S, save, toast, josa, ageBand, num, field, select, choice, onChoice, val, mark, crowd, cleanFit } from './state.js';
 
 let kind = 'lift', lastEx = 'bench', lastType = 'treadmill', refresh = () => {};
@@ -24,7 +25,7 @@ function describe(i, r) {
 
 function askProfile(el) {
   const m = S.me, young = m.age != null && m.age < 14;
-  el.innerHTML = `<form class="card" id="fp" novalidate><h2>누구와 비교할까요?</h2><p class="sub">${young ? '체력 순위는 만 14세부터 볼 수 있어요.' : '같은 성별과 나이대 사람들과 비교하려면 세 가지가 필요해요.'}</p><div class="grid" style="margin-top:12px"><div class="wide">${choice('pSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>${field('pAge', '만 나이', '세', m.age)}${field('pKg', '체중', 'kg', m.kg)}</div><p class="err" id="pErr" role="alert"></p><button class="btn">다음</button></form>`;
+  el.innerHTML = `<form class="card" id="fp" novalidate><div class="illrow"><div><h2>누구와 비교할까요?</h2><p class="sub">${young ? '체력 순위는 만 14세부터 볼 수 있어요.' : '같은 성별과 나이대 사람들과 비교하려면 세 가지가 필요해요.'}</p></div>${ill('gear', 'wide')}</div><div class="grid" style="margin-top:12px"><div class="wide">${choice('pSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>${field('pAge', '만 나이', '세', m.age)}${field('pKg', '체중', 'kg', m.kg)}</div><p class="err" id="pErr" role="alert"></p><button class="btn">다음</button></form>`;
   let sex = m.sex;
   onChoice('pSex', v => { sex = v });
   $('#fp').addEventListener('submit', e => {
@@ -57,7 +58,7 @@ export function renderFit() {
     <div class="tiles">${o.cats.map(x => `<div class="tile t-${x.k}">${ICON[x.k]}<span class="tn">${x.name}</span><b>${x.rank}<small>등</small></b><div class="tbar" aria-hidden="true"><i style="width:${C.clamp(101 - x.rank, 4, 100)}%"></i></div><span class="tc">기록 ${x.n}개</span></div>`).join('')}</div>
     <p class="sub" style="margin-top:10px">${g === 'general' ? '운동선수와' : '일반인과'} 비교하면 ${other.rank}등이에요.${miss.length ? ` ${miss.join(', ')} 기록을 더하면 순위가 더 정확해져요.` : ''}</p>
     ${m.age < 20 ? '<p class="note">심폐 기준 자료가 20세부터라서 심폐는 20대와 비교했어요. 근력은 10대 기준이에요.</p>' : m.age >= 70 ? '<p class="note">이 나이대는 기준 자료의 사람 수가 적어서 오차가 커요.</p>' : ''}</div>`;
-  } else h += '<div class="card"><h2>아직 기록이 없어요</h2><p class="sub">헬스장에서 드는 무게나 달린 시간을 하나만 넣어도 순위가 나와요.</p></div>';
+  } else h += `<div class="card"><div class="illrow"><div><h2>아직 기록이 없어요</h2><p class="sub">헬스장에서 드는 무게나 달린 시간을 하나만 넣어도 순위가 나와요.</p></div>${ill('gear', 'wide')}</div></div>`;
   h += `</div><div><form class="card" id="ff" novalidate><h2>운동 기록 추가</h2><div style="margin-top:10px">${choice('fKind', [['lift', '근력 기구'], ['cardio', '유산소'], ['pushup', '팔굽혀펴기']], kind, '운동 종류')}</div><div id="fFields"></div><p class="err" id="fErr" role="alert"></p><button class="btn">기록 추가</button></form>`;
   if (o) h += `<div class="card"><h2>기록별 순위</h2>${items.map((i, n) => { const [a, b] = describe(i, res[n]); return `<div class="rec"><div><b>${a}</b><p>${b}</p></div><div class="n">${res[n].rank}등<small>${res[n].real ? '측정 기준' : '추정 기준'}</small></div><button class="x" data-del="${n}" aria-label="${a} 기록 지우기">×</button></div>` }).join('')}<p class="sub">측정 기준은 그 운동을 직접 잰 자료와 비교한 순위예요. 추정 기준은 비슷한 운동의 자료에서 환산했거나 전력이 아닌 기록이라 오차가 더 커요.</p></div>`;
   el.innerHTML = h + '</div>';

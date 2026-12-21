@@ -44,7 +44,7 @@ main{max-width:1120px;margin:auto}
 .check{display:inline-flex;align-items:center;gap:8px;min-height:var(--h-chip);font-size:var(--t)}
 .check input{width:1.25rem;height:1.25rem;accent-color:var(--navy);margin:0;flex:none}
 .card{background:var(--card);border-radius:var(--r);padding:18px 16px;margin:0 0 12px}
-.card>h2{font-size:var(--t-m);font-weight:800;letter-spacing:-.01em;margin-bottom:4px}
+.card>h2,.illrow h2{font-size:var(--t-m);font-weight:800;letter-spacing:-.01em;margin-bottom:4px}
 .sub{font-size:var(--t-s);color:var(--ink2)}
 .lead{font-size:var(--t-l);font-weight:800;line-height:1.35;letter-spacing:-.02em;margin:2px 0 6px;text-wrap:balance}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 16px;margin-top:14px}
@@ -161,8 +161,8 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .stage:after{content:"";position:absolute;left:50%;bottom:52px;width:min(60%,320px);height:26px;transform:translateX(-50%);background:radial-gradient(closest-side,#1d5c8026,transparent);pointer-events:none}
 .views button{box-shadow:0 1px 3px #12324a1f;color:var(--ink)}
 .card{border-radius:18px;box-shadow:var(--shadow);padding:20px 18px}
-.card>h2{display:flex;align-items:center;gap:8px}
-.card>h2:before{content:"";width:6px;height:1.05em;border-radius:3px;background:var(--navy);flex:none}
+.card>h2,.illrow h2{display:flex;align-items:center;gap:8px}
+.card>h2:before,.illrow h2:before{content:"";width:6px;height:1.05em;border-radius:3px;background:var(--navy);flex:none}
 .lead{color:var(--navy)}
 .big{color:var(--navy)}.big small{color:var(--ink)}
 .stats dd b{color:var(--navy)}
@@ -254,3 +254,15 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .hrow .hb{flex:none;display:flex;gap:4px}
 .hrow .hb .btn2{min-height:36px;padding:0 8px;font-size:var(--t-s);white-space:nowrap}
 #histCard .note{margin-top:12px}
+/* 그림 */
+.top h1 .logo{width:1.9rem;height:1.9rem;flex:none;border-radius:22%;box-shadow:0 1px 4px #0003}
+.tabs button .ti{width:1.6rem;height:1.6rem;object-fit:contain;flex:none;filter:saturate(.55) opacity(.8);transition:filter .15s,transform .15s}
+.tabs button[aria-selected=true] .ti{filter:none;transform:scale(1.08)}
+.card>h2 .hi{height:1.5em;width:auto;margin-left:auto;flex:none}
+.ill{display:block;flex:none;height:auto;object-fit:contain}
+.illrow{display:flex;align-items:center;gap:12px}
+.illrow>div{flex:1;min-width:0}
+.illrow .ill{width:min(28%,112px)}
+.note .hi{height:1.6em;width:auto;vertical-align:-.45em;margin-right:6px}
+.illrow .ill.wide{width:min(38%,170px)}
+.ver{display:flex;align-items:center;gap:10px;font-weight:700}.ver img{width:2.4rem;height:2.4rem;border-radius:22%}

@@ -8,6 +8,7 @@ import { foundNames } from './sheet.js';
 import { openMix } from './view-mix.js';
 import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark, today, DATE, putHist } from './state.js';
 import { renderHist, bindHist, initHist } from './view-hist.js';
+import { ico, ill } from './img.js';
 
 const PALS = {
   light: { '-2': '#1b64be', '-1': '#84b9f3', 0: '#c4ccd1', 1: '#f9b48d', 2: '#e0621f' },
@@ -98,8 +99,8 @@ export function renderBody() {
   <div><dt>체지방률</dt><dd><b>${n1(m.pbf)}%</b><small>${kid ? '아이는 성인 표준과 달라요' : `인바디 표준 ${m.sex === 'M' ? '10~20' : '18~28'}%`}</small></dd></div>
   ${r.smmPct ? `<div><dt>체중 중 골격근 비율</dt><dd><b>${n1(r.smmPct)}%</b><small>18~39세 평균 ${m.sex === 'M' ? '43.5' : '38.0'}%</small></dd></div>` : ''}</dl></div>`;
   const sub = '<p class="sub">가운데 선이 같은 키, 같은 나이대 평균이에요.</p>';
-  if (r.hasLean) h += `<div class="card"><h2>부위별 근육</h2>${sub}${segRows(r, 'lean')}${legend()}${r.balance.length ? `<ul class="bal">${r.balance.map(b => `<li>${balanceText(b)}</li>`).join('')}</ul>` : ''}</div>`;
-  if (r.hasFat) h += `<div class="card"><h2>부위별 지방</h2>${sub}${segRows(r, 'fat')}${legend()}</div>`;
+  if (r.hasLean) h += `<div class="card"><h2>부위별 근육${ico('muscle')}</h2>${sub}${segRows(r, 'lean')}${legend()}${r.balance.length ? `<ul class="bal">${r.balance.map(b => `<li>${balanceText(b)}</li>`).join('')}</ul>` : ''}</div>`;
+  if (r.hasFat) h += `<div class="card"><h2>부위별 지방${ico('fat')}</h2>${sub}${segRows(r, 'fat')}${legend()}</div>`;
   if (!r.hasLean || !r.hasFat) {
     const what = !r.hasLean && !r.hasFat ? '근육과 지방' : !r.hasLean ? '근육' : '지방';
     h += `<div class="card"><h2>부위별 ${what}도 비교해 보세요</h2><p class="sub">인바디 결과지의 ${!r.hasLean ? '부위별 근육분석' : ''}${!r.hasLean && !r.hasFat ? '과 ' : ''}${!r.hasFat ? '부위별 체지방분석' : ''}에 적힌 kg 값을 넣으면, 팔·다리·몸통이 평균보다 많은지 적은지 알려드려요.</p></div>`;
@@ -109,7 +110,7 @@ export function renderBody() {
 
 export function formBody() {
   const m = S.me, has = ready();
-  $('#bodyForm').innerHTML = `<form class="card" id="fb" novalidate><h2>${has ? '입력값 바꾸기' : '인바디 정보 입력'}</h2><p class="sub">인바디 결과지에 있는 숫자를 그대로 옮기세요. 입력값은 이 기기에만 저장돼요.</p>
+  $('#bodyForm').innerHTML = `<form class="card" id="fb" novalidate><div class="illrow"><div><h2>${has ? '입력값 바꾸기' : '인바디 정보 입력'}</h2><p class="sub">인바디 결과지에 있는 숫자를 그대로 옮기세요. 입력값은 이 기기에만 저장돼요.</p></div>${ill('clip')}</div>
   <div class="photo"><button type="button" class="btn2 cam" id="bPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>결과지 사진으로 채우기</button><input type="file" id="bFile" accept="image/*" hidden>
   <p class="sub">사진은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 처음 한 번은 글자 인식 자료(약 5MB)를 받아요.</p><div id="bOcr" role="status" aria-live="polite"></div></div>
   <div class="grid" style="margin-top:12px"><div class="wide"><span class="lab">성별</span>${choice('bSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>

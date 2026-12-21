@@ -16,7 +16,7 @@
       "package": "io.github.allback100.mybodycheck",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#2a6f97",
+        "backgroundColor": "#50bef9",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

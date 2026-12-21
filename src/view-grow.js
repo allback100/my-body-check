@@ -1,5 +1,6 @@
 // '아이 성장' 화면: 개월별 키·몸무게 순위와 성장 곡선
 import * as C from './calc.js';
+import { ill } from './img.js';
 import { $, n1, S, save, toast, num, DATE, field, choice, onChoice, val, mark, crowd, today } from './state.js';
 
 let metric = 'height', picked = null;
@@ -17,7 +18,7 @@ export function renderGrow() {
     h += `<div class="card"><h2>${ageText(it.m)} ${kid} 성장 순위</h2><div class="crowd">${crowd(main.rank, `${r.height ? '키' : '몸무게'} 100명 중 ${main.rank}등`)}<div><p class="sub">${r.height ? '키가 큰 순서로' : '몸무게가 많이 나가는 순서로'}</p><p class="big">${main.rank}등<small>/ 100명</small></p></div></div>
     <dl class="stats">${r.height ? stat('키', it.cm, 'cm', '큰', r.height) : ''}${r.weight ? stat('몸무게', it.kg, 'kg', '무거운', r.weight) : ''}${r.bmi ? stat('체질량지수(BMI)', r.bmi.value, '', '높은', r.bmi) : ''}</dl>${r.notes.map(n => `<p class="note ${n.k}">${n.t}</p>`).join('')}</div>
     <div class="card"><h2>성장 곡선</h2><div style="margin-top:8px">${choice('gMet', [['height', '키'], ['weight', '몸무게'], ['bmi', 'BMI']], metric, '성장 곡선 항목')}</div><div class="chart" id="gChart"></div></div>`;
-  } else h += '<div class="card"><h2>우리 아이는 100명 중 몇 등일까요?</h2><p class="sub">태어난 날부터 만 18세 11개월까지, 개월 수가 같은 한국 아이들과 키와 몸무게를 비교해요.</p></div>';
+  } else h += `<div class="card"><div class="illrow"><div><h2>우리 아이는 100명 중 몇 등일까요?</h2><p class="sub">태어난 날부터 만 18세 11개월까지, 개월 수가 같은 한국 아이들과 키와 몸무게를 비교해요.</p></div>${ill('boy')}</div></div>`;
   h += `</div><div><form class="card" id="fg" novalidate><h2>키와 몸무게 기록</h2><div class="grid" style="margin-top:10px"><div class="wide">${choice('gSex', [['M', '남아'], ['F', '여아']], G.sex, '성별')}</div><div class="wide">${choice('gBy', [['months', '개월 수로'], ['date', '생년월일로']], G.by, '나이 입력 방법')}</div>
   ${G.by === 'date' ? `<label class="f"><span>생년월일</span><div class="in"><input type="date" id="gBirth" value="${G.birth}" max="${today()}"></div></label><label class="f"><span>잰 날짜</span><div class="in"><input type="date" id="gDay" value="${today()}" max="${today()}"></div></label>` : field('gM', '만 나이를 개월로', '개월', '', 'wide') + '<p class="sub wide">만 7세 3개월이면 7 × 12 + 3 = 87개월이에요.</p>'}${field('gCm', '키', 'cm', '')}${field('gKg', '몸무게', 'kg', '')}</div><p class="err" id="gErr" role="alert"></p><button class="btn">기록 추가</button></form>`;
   if (G.items.length) h += `<div class="card"><h2>개월별 기록</h2>${G.items.map((x, n) => { const r = C.growth({ sex: G.sex, months: x.m, cm: x.cm, kg: x.kg }); return `<div class="rec"><div><b>${ageText(x.m)}</b><p>${[x.cm && n1(x.cm) + 'cm', x.kg && n1(x.kg) + 'kg'].filter(Boolean).join(', ')}</p></div><button class="btn2" data-pick="${n}" aria-pressed="${n === picked}">${n === picked ? '보는 중' : r.height ? `키 ${r.height.rank}등` : `몸무게 ${r.weight.rank}등`}</button><button class="x" data-del="${n}" aria-label="${ageText(x.m)} 기록 지우기">×</button></div>` }).reverse().join('')}</div>`;
