@@ -5,7 +5,7 @@
   const OPT = {
     theme: [['device', '기기 설정'], ['light', '밝게'], ['dark', '어둡게']],
     text: [['s', '작게', .9], ['m', '보통', 1], ['l', '크게', 1.15], ['xl', '아주 크게', 1.3]],
-    start: [['last', '마지막 화면'], ['body', '내 몸'], ['fit', '체력'], ['grow', '성장']],
+    start: [['last', '마지막 화면'], ['body', '내 몸'], ['fit', '체력'], ['grow', '아이 성장']],
   };
   const DEF = { theme: 'device', text: 'm', start: 'last' };
   const BAR = { light: '#1d5c80', dark: '#123448' }; // 폰 상단 바 색 = style.css 의 --top

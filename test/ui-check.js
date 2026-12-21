@@ -9,6 +9,7 @@ export const SAMPLES = {
     me: { sex: 'M', age: 35, cm: 174, kg: 78, pbf: 24, smm: 33, seg: { lean: { ra: 3.4, la: 3.1, tr: 26.2, rl: 9.1, ll: 8.7 }, fat: { ra: 1.1, la: 1.2, tr: 10.4, rl: 2.6, ll: 2.7 } } },
     fit: { group: 'athlete', items: [{ k: 'lift', ex: 'legpress45', kg: 600, reps: 50, sets: 20, spare: '1' }, { k: 'lift', ex: 'bench', kg: 62.5, reps: 10, sets: 3, spare: '1' }, { k: 'cardio', type: 'treadmill', km: 10.25, min: 61.5, inc: 1.5, effort: '2' }, { k: 'cardio', type: 'bikein', km: 22.5, min: 45, watts: 165, effort: '2' }, { k: 'pushup', reps: 25 }] },
     grow: { sex: 'M', by: 'date', birth: '2019-03-20', items: [{ m: 0, cm: 50, kg: 3.3 }, { m: 87, cm: 128.4, kg: 29.5 }, { m: 227, cm: 178.5, kg: 74.2 }] },
+    hist: [['2025-11-03', 84.6, 28.1, 31.2], ['2026-02-14', 82.2, 26.9, 31.9], ['2026-05-30', 80.15, 25.4, null], ['2026-12-01', 78, 24, 33]].map(([d, kg, pbf, smm]) => ({ d, sex: 'M', age: 35, cm: 174, kg, pbf, smm, seg: { lean: {}, fat: {} } })),
   },
   female: { me: { sex: 'F', age: 82, cm: 148.5, kg: 92.5, pbf: 48.5, smm: 18.2, seg: { lean: {}, fat: {} } }, fit: { group: 'general', items: [{ k: 'pushup', reps: 3 }] }, grow: { sex: 'F', items: [{ m: 60, kg: 18 }] } },
   minor: { me: { sex: 'F', age: 12, cm: 152, kg: 44, pbf: 23, seg: {} }, fit: {}, grow: { sex: 'F', items: Array.from({ length: 60 }, (_, i) => ({ m: i * 3, cm: 50 + i * 1.9, kg: 3.5 + i * .75 })) } },
@@ -115,7 +116,7 @@ export async function settings() {
   await run(SAMPLES.full, null, async (d, w) => {
     const real = w.URL.createObjectURL; let blob; w.URL.createObjectURL = b => { blob = b; return real.call(w.URL, b) };
     w.HTMLAnchorElement.prototype.click = function () { if (!this.download) ok('내려받기 이름', false) };
-    click(d, '#t-info'); click(d, '#save'); text = blob && await blob.text(); ok('백업 파일 만들기', !!text && JSON.parse(text).app === 'my-body-check');
+    click(d, '#t-info'); click(d, '#save'); await W(80); text = blob && await blob.text(); ok('백업 파일 만들기', !!text && JSON.parse(text).app === 'my-body-check');
   });
   const give = async (d, w, t) => { const x = new w.DataTransfer(); x.items.add(new w.File([t], 'a.json')); const i = d.querySelector('#file'); i.files = x.files; i.dispatchEvent(new w.Event('change')); await W(120) };
   await run(null, { theme: 'dark' }, async (d, w) => {

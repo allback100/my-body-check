@@ -30,6 +30,8 @@ for(const s of['male','female']){for(const a of['young','old','child']){want.pus
 for(const s of['l','r']){for(const p of['upperarm','lowerarm','upperleg','lowerleg'])for(const t of['fat','muscle'])for(const d of['decr','incr'])want.push([`${s}-${p}-${t}-${d}`,`armslegs/${s}-${p}-${t}-${d}.target`]);
  for(const d of['decr','incr'])want.push([`${s}-shoulder-muscle-${d}`,`armslegs/${s}-upperarm-shoulder-muscle-${d}.target`])}
 for(const d of['decr','incr'])want.push([`dorsi-${d}`,`torso/torso-muscle-dorsi-${d}.target`],[`pectoral-${d}`,`torso/torso-muscle-pectoral-${d}.target`],[`tone-${d}`,`stomach/stomach-tone-${d}.target`],[`waist-${d}`,`measure/measure-waist-circ-${d}.target`],[`hips-${d}`,`measure/measure-hips-circ-${d}.target`]);
+// 표정: 편안한 얼굴(살짝 웃는 입꼬리, 내려온 눈썹)
+for(const[n,f]of[['x-smile','mouth-corner-puller'],['x-brow-l','eyebrows-left-down'],['x-brow-r','eyebrows-right-down'],['x-browin-l','eyebrows-left-inner-up'],['x-browin-r','eyebrows-right-inner-up']])want.push([n,`expression/units/asian/${f}.target`]);
 for(const[n,p]of want){const rows=[];for(const l of fs.readFileSync(path.join(T,p),'utf8').split('\n')){if(!l||l[0]==='#')continue;const c=l.trim().split(/\s+/).map(Number);const m=map.get(c[0]);if(m===undefined)continue;const q=c.slice(1).map(v=>Math.round(v*Q));if(q.some(Boolean))rows.push([m,c.slice(1)])}
  rows.sort((a,b)=>a[0]-b[0]);const ix=new Uint16Array(rows.map(r=>r[0]));head.targets[n]=[put(delta(ix)),put(planar(rows.map(r=>r[1]),rows.length))]}
 const hj=Buffer.from(JSON.stringify(head));const hp=Buffer.concat([hj,Buffer.alloc((4-hj.length%4)%4,32)]);const len=Buffer.alloc(4);len.writeUInt32LE(hp.length);

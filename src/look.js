@@ -37,7 +37,7 @@ export function face(P, verts, { eL, eR, mouth }) {
   const N = P.length / 3, brow = new Float32Array(N), lip = new Float32Array(N), cheek = new Float32Array(N);
   const d = Math.abs(eL[0] - eR[0]), ey = (eL[1] + eR[1]) / 2, ez = (eL[2] + eR[2]) / 2, ex = Math.abs(eL[0]);
   // 입술 앞면 z: 입 높이 가운데에서 가장 앞으로 나온 점
-  const my = mouth[1] - .43 * d; let fz = -1e9; for (const i of verts) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (Math.abs(x) < .12 * d && Math.abs(y - my) < .1 * d) fz = Math.max(fz, z) }
+  const my = mouth[1] - .55 * d; let fz = -1e9; for (const i of verts) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (Math.abs(x) < .12 * d && Math.abs(y - my) < .1 * d) fz = Math.max(fz, z) }
   for (const i of verts) {
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], ax = Math.abs(x);
     if (z < ez - .1 * d) continue;
@@ -85,9 +85,12 @@ export function hair(P, headVerts, { crown, eyeY, mouth, style }) {
     const r0 = rad(phi, thH), arc1 = (Math.PI / 2 - thEnd) * r0, drop = Math.max(0, ySph(thH) - ye), L = arc1 + drop;
     for (let i = 0; i <= K; i++) {
       const sLen = i / K * L, o = ((j * (K + 1)) + i);
-      let x, y, z, t = thick;
+      // 머리 다발: 칸마다 두께를 조금씩 달리해 통짜 헬멧처럼 보이지 않게
       // 짧은 머리는 끝으로 갈수록 두피에 붙는다
-      const tip = i / K; if (!bob) t *= (.12 + .88 * (1 - smooth(.6, 1, tip))) * (.75 + .5 * (1 - tip)); else if (f < .2) t *= .5 + .5 * (1 - smooth(.6, 1, tip));
+      const tip = i / K;
+      // 머리 다발: 칸마다 두께를 조금씩 달리해 통짜 헬멧처럼 보이지 않게
+      let x, y, z, t = thick * (1 + (Math.sin(j * 1.7) * .5 + Math.sin(j * 4.3 + 2) * .3) * .28 * Math.min(1, tip * 3));
+      if (!bob) t *= (.12 + .88 * (1 - smooth(.6, 1, tip))) * (.75 + .5 * (1 - tip)); else if (f < .2) t *= .5 + .5 * (1 - smooth(.6, 1, tip));
       if (sLen <= arc1) { const th = Math.PI / 2 - sLen / r0, r = rad(phi, th) + t, cq = Math.cos(th); x = c[0] + sx * cq * r; y = c[1] + Math.sin(th) * r; z = c[2] + sz * cq * r }
       else { const dd = sLen - arc1, cq = Math.cos(thH), r = (r0 + t) * cq * (1 + .06 * dd / (H * .5)) * (1 - .05 * smooth(.85, 1, tip)); x = c[0] + sx * r; y = c[1] + Math.sin(thH) * (r0 + t) - dd; z = c[2] + sz * r }
       pos.set([x, y, z], o * 3); uv.set([j / M, tip], o * 2);

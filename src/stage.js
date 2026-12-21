@@ -22,16 +22,8 @@ export class Stage{
     const k=new DirectionalLight('#fff1e2',2.3);k.position.set(5,9,8);const f=new DirectionalLight('#d9e6f5',.7);f.position.set(-8,3,6);const b=new DirectionalLight('#ffffff',2.1);b.position.set(-4,8,-9);const b2=new DirectionalLight('#ffe9d6',1.1);b2.position.set(6,5,-7);
     this.rig=new Group();this.rig.add(k,f,b,b2);this.scene.add(this.rig);
     this.bodies=[];this.yaw=.35;this.pitch=.04;this.toYaw=this.yaw;this.zoom=1;this.px=0;this.py=0;this.dirty=true;
-    const cut=h=>{h.vertexShader='attribute float cut;varying float vCut;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCut=cut;');h.fragmentShader='varying float vCut;\n'+h.fragmentShader.replace('void main() {','void main() {\nif(vCut<0.0)discard;')};
-    // 피부: 빛이 살짝 스며드는 느낌(sheen)과 부드러운 반사
-    this.mat=new MeshPhysicalMaterial({vertexColors:true,roughness:.58,metalness:0,sheen:.35,sheenRoughness:.55,sheenColor:new Color('#ff9a85'),specularIntensity:.45});
-    // 옷: 천처럼 거칠고 결이 있는 반사
-    this.wear=new MeshPhysicalMaterial({vertexColors:true,roughness:.9,metalness:0,sheen:.3,sheenRoughness:.8,sheenColor:new Color('#dfe6ec'),specularIntensity:.2});
     this.eye=new MeshPhysicalMaterial({vertexColors:true,roughness:.12,clearcoat:1,clearcoatRoughness:.05,metalness:0});
-    this.mat.onBeforeCompile=cut;
-    // 옷: 윗옷/아래옷 경계를 화소 단위로 또렷하게 (정점 색만 쓰면 큰 삼각형에서 번진다)
-    this.wear.onBeforeCompile=h=>{cut(h);h.vertexShader='attribute vec3 col2;attribute float low;varying vec3 vCol2;varying float vLow;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCol2=col2;vLow=low;');
-      h.fragmentShader='varying vec3 vCol2;varying float vLow;\n'+h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vCol2,smoothstep(.45,.55,vLow));')};
+    this._m={};
     // 머리카락: 결 방향 줄무늬와 윤기
     this.hairMat=new MeshPhysicalMaterial({color:HAIR,roughness:.42,metalness:0,sheen:.6,sheenRoughness:.35,sheenColor:new Color('#9a7a66'),side:DoubleSide,specularIntensity:.6});
     this.hairMat.onBeforeCompile=h=>{h.vertexShader='attribute vec2 hs;varying vec2 vHs;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHs=hs;');
@@ -40,6 +32,30 @@ export class Stage{
     this.shadow=new MeshBasicMaterial({map:new CanvasTexture(c),transparent:true,depthWrite:false});
     this.bind();this.ro=new ResizeObserver(()=>this.size());this.ro.observe(el);this.size();
     const loop=()=>{this.raf=requestAnimationFrame(loop);const d=this.toYaw-this.yaw;if(Math.abs(d)>.002){this.yaw+=d*.16;this.dirty=true}else this.yaw=this.toYaw;if(this.dirty){this.dirty=false;this.draw()}};loop();
+  }
+  // 옷 경계는 화소마다 원래(기본) 메시 좌표로 계산해서 목선·소매·바짓단이 매끈하다.
+  // 피부는 옷 안쪽 깊은 곳만 숨기고(겹치는 띠를 남겨 틈이 없게), 옷은 바깥쪽을 숨긴다
+  mats(minor){
+    const k=minor?1:0;if(this._m[k])return this._m[k];
+    const J=this.B.region.J,waist=J['l-upper-leg'][1]+(J.neck[1]-J['l-upper-leg'][1])*.24,v=a=>`vec3(${a.map(x=>x.toFixed(4)).join(',')})`,hip=J['l-upper-leg'][1],knee=J['l-knee'][1],ank=J['l-ankle'][1],sh=J['l-shoulder'],w=J['l-hand'],e=J['l-elbow'];
+    const F=`varying vec3 vB;varying float vArm;
+float coverF(){float ax=abs(vB.x),y=vB.y,z=vB.z;vec3 nk=${v(J.neck)},sh=${v(sh)};float ny=nk.y+.05,nz=nk.z+.25;
+float f=length(vec3(ax*.92,y-ny,(z-nz)*.8))-${minor?'.95':'1.22'};if(y>ny+.1)f=min(f,-.2);
+${minor?`f=min(f,y-(${(ank+.55).toFixed(4)}));if(vArm>.5){vec2 d=${v(w)}.xy-sh.xy;float t=dot(vec2(ax,y)-sh.xy,d)/dot(d,d);f=min(f,(.9-t)*4.);}`
+:`f=min(f,y-(${(hip-(hip-knee)*.5).toFixed(4)}));if(vArm>.3){vec2 d=${v(e)}.xy-sh.xy;float t=dot(vec2(ax,y)-sh.xy,d)/dot(d,d);f=min(f,(.42-t)*2.6);}`}
+return f;}
+`;
+    const cut=(h,test)=>{h.vertexShader='attribute vec3 bpos;attribute float armw;varying vec3 vB;varying float vArm;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvB=bpos;vArm=armw;');h.fragmentShader=F+h.fragmentShader.replace('void main() {','void main() {\nif('+test+')discard;')};
+    // 피부: 빛이 살짝 스며드는 느낌(sheen)과 부드러운 반사
+    const mat=new MeshPhysicalMaterial({vertexColors:true,roughness:.58,metalness:0,sheen:.35,sheenRoughness:.55,sheenColor:new Color('#ff9a85'),specularIntensity:.45});
+    // 옷: 천처럼 거칠고 결이 있는 반사
+    const wear=new MeshPhysicalMaterial({vertexColors:true,roughness:.9,metalness:0,sheen:.3,sheenRoughness:.8,sheenColor:new Color('#dfe6ec'),specularIntensity:.2});
+    mat.onBeforeCompile=h=>cut(h,'coverF()>.4');
+    // 윗옷/아래옷 경계도 화소 단위로 또렷하게
+    wear.onBeforeCompile=h=>{cut(h,'coverF()<0.');h.vertexShader='attribute vec3 col2;attribute float low;varying vec3 vCol2;varying float vLow;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCol2=col2;vLow=low;');
+      h.fragmentShader='varying vec3 vCol2;varying float vLow;\n'+h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat lw=vArm>.5?0.:clamp(('+waist.toFixed(4)+'-vB.y)*40.+.5,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vCol2,smoothstep(.45,.55,lw));')};
+    mat.customProgramCacheKey=()=>'skin'+k;wear.customProgramCacheKey=()=>'wear'+k;
+    return this._m[k]={mat,wear};
   }
   // 어두운 배경에서는 아래옷을 밝게 해서 몸의 윤곽이 보이게 한다
   theme(t){this.dark=t==='dark';this.shadow.color.set(this.dark?'#000':'#fff')}
@@ -53,6 +69,13 @@ export class Stage{
       else if(this.free){const k=this.unit();this.px-=dx*k;this.py+=dy*k} // 사진 맞추기: 끌면 몸이 따라 움직인다
       else{this.yaw+=dx*.011;this.toYaw=this.yaw;if(e.pointerType==='mouse')this.pitch=clamp(this.pitch+dy*.004,-.15,.5)}this.dirty=true;this.onmove?.()});
     c.addEventListener('wheel',e=>{if(!e.ctrlKey&&!this.free)return;e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.004),this.free?.4:1,this.free?3:2.4);this.dirty=true;this.onmove?.()},{passive:false});
+  }
+  // 사진 맞추기: 화면에서 머리 꼭대기(yT)·발바닥(yB) 높이와 몸 가운데(x)를 주면 그 자리에 몸이 오도록 카메라를 옮긴다
+  fitTo(yT,yB,x){
+    const Hp=this.el.clientHeight,W=this.el.clientWidth,H=this.bodies[0]?.top||this.tall||17,f=Math.tan(this.cam.fov*Math.PI/360),a=this.cam.aspect;if(!Hp||yB-yT<10)return;
+    const base=Math.max((H*.5+1.75)/f,(this.span||8)*.5/(f*a)),dist=H*Hp/(2*f*(yB-yT));
+    this.pitch=0;this.zoom=clamp(base/Math.max(.5,dist-1.5),.4,3);const d=base/this.zoom+1.5;
+    this.py=-(1-2*yB/Hp)*d*f-(H*.5-.75);this.px=-(2*x/W-1)*d*f*a;this.dirty=true;
   }
   // 화면 1px 이 3D 공간에서 몇 칸인지
   unit(){const f=Math.tan(this.cam.fov*Math.PI/360);return 2*f*this.dist/(this.el.clientHeight||1)}
@@ -74,11 +97,15 @@ export class Stage{
     const pc=(k=>{const a=B.idx.subarray(parts[k][0],parts[k][0]+parts[k][1]),c=[0,0,0];const s=[...new Set(a)];for(const i of s)for(let q=0;q<3;q++)c[q]+=P[i*3+q]/s.length;return c});
     const eL=pc('eyeL'),eR=pc('eyeR'),eyeY=(eL[1]+eR[1])/2,mouth=B.joints.mouth?jc('mouth'):[0,eyeY-.75,eL[2]];
     // 머리카락 껍데기와 얼굴 표시
-    const hr=hair(P,cover.head,{crown:y1-y0,eyeY,mouth,style:female?'bob':'short'});
+    // 같은 몸을 다시 그릴 때(색칠 방식·화면색 바꾸기)는 머리카락과 그늘 계산을 다시 하지 않는다
+    let ck=`${minor}|${female}|${arms}`;for(let i=0;i<N;i+=337)ck+='|'+P[i*3].toFixed(3)+','+P[i*3+1].toFixed(3);
+    this._k??=new Map();let hit=this._k.get(ck);
+    const hr=hit?.hr??hair(P,cover.head,{crown:y1-y0,eyeY,mouth,style:female?'bob':'short'});
     const fc=face(P,cover.head,{eL,eR,mouth});
     // 그늘: 몸과 머리카락이 서로 가리는 정도
-    const n=normals(B,P),bodyIdx=idx.subarray(parts.body[0],parts.body[0]+parts.body[1]);
-    const ao=blur(occlusion(P,n,N,[{pos:P,idx:bodyIdx},{pos:hr.pos,idx:hr.idx}]),idx,2);
+    const n=hit?null:normals(B,P),bodyIdx=idx.subarray(parts.body[0],parts.body[0]+parts.body[1]);
+    const ao=hit?.ao??blur(occlusion(P,n,N,[{pos:P,idx:bodyIdx},{pos:hr.pos,idx:hr.idx}]),idx,2);
+    if(!hit){this._k.set(ck,{hr,ao});if(this._k.size>6)this._k.delete(this._k.keys().next().value)}
     const col=new Float32Array(N*3),C=region.color,tmp=new Color();
     const pcol=paint&&paint.map(h=>h?lin(h).multiplyScalar(.55):SKIN);
     const sh=a=>.42+.58*a**1.3;
@@ -88,12 +115,11 @@ export class Stage{
       tmp.lerp(HAIR,cover.hair[i]);const s=sh(ao[i]);col.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
     const fit=OUTFIT[avg?'avg':(minor?(female?'girl':'boy'):(female?'woman':'man'))].map(lin);if(this.dark)fit[1].lerp(new Color('#7d8a96'),.4);
     const wc=new Float32Array(N*3),wc2=new Float32Array(N*3);for(let i=0;i<N;i++){const s=sh(ao[i]);if(pcol)tmp.setRGB(col[i*3]/s,col[i*3+1]/s,col[i*3+2]/s);else tmp.copy(fit[0]);wc.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3);if(!pcol)tmp.copy(fit[1]);wc2.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
-    const geo=(index,color,cut,more={})=>{const g=new BufferGeometry();for(const k in more)g.setAttribute(k,new BufferAttribute(...more[k]));g.setAttribute('position',new BufferAttribute(P,3));g.setAttribute('color',new BufferAttribute(color,3));g.setAttribute('cut',new BufferAttribute(cut,1));g.setIndex(new BufferAttribute(index,1));g.computeVertexNormals();return g};
-    const on=new Float32Array(N).fill(1);
-    const sl=k=>idx.subarray(parts[k][0],parts[k][0]+parts[k][1]);
+    const geo=(index,color,more={})=>{const g=new BufferGeometry();for(const k in more)g.setAttribute(k,new BufferAttribute(...more[k]));g.setAttribute('position',new BufferAttribute(P,3));g.setAttribute('color',new BufferAttribute(color,3));g.setAttribute('bpos',new BufferAttribute(B.base,3));g.setAttribute('armw',new BufferAttribute(cover.arm,1));g.setIndex(new BufferAttribute(index,1));g.computeVertexNormals();return g};
+        const sl=k=>idx.subarray(parts[k][0],parts[k][0]+parts[k][1]);
     const hg=new BufferGeometry();hg.setAttribute('position',new BufferAttribute(hr.pos,3));hg.setAttribute('hs',new BufferAttribute(hr.uv,2));hg.setIndex(new BufferAttribute(hr.idx,1));hg.computeVertexNormals();
-    const gs=[geo(bodyIdx,col,cover.body),geo(sl('tights'),wc,cover.wear,{col2:[wc2,3],low:[cover.low,1]}),geo(new Uint16Array([...sl('eyeL'),...sl('eyeR')]),cover.eyes,on),hg];
-    const g=new Group();g.add(new Mesh(gs[0],this.mat),new Mesh(gs[1],this.wear),new Mesh(gs[2],this.eye),new Mesh(hg,this.hairMat));
+    const gs=[geo(bodyIdx,col),geo(sl('tights'),wc,{col2:[wc2,3],low:[cover.low,1]}),geo(new Uint16Array([...sl('eyeL'),...sl('eyeR')]),cover.eyes),hg];const M=this.mats(minor);
+    const g=new Group();g.add(new Mesh(gs[0],M.mat),new Mesh(gs[1],M.wear),new Mesh(gs[2],this.eye),new Mesh(hg,this.hairMat));
     if(!this.free){const shd=new Mesh(new CircleGeometry(4.2,40),this.shadow);gs.push(shd.geometry);shd.rotation.x=-Math.PI/2;shd.position.y=.02;shd.scale.y=.75;g.add(shd)}
     const el=jc('l-elbow'),er=jc('r-elbow'),kl=jc('l-knee'),kr=jc('r-knee'),pv=jc('pelvis'),nk=jc('neck');
     // 부위 이름표가 붙는 자리
@@ -104,16 +130,11 @@ export class Stage{
   cover(minor){
     const key=minor?'m':'a';this._c??={};if(this._c[key])return this._c[key];
     const B=this.B,{N,base:P,region:{J,skin:S}}=B,hip=J['l-upper-leg'][1],knee=J['l-knee'][1],ank=J['l-ankle'][1],sh=J['l-shoulder'],w=J['l-hand'],nk=J.neck;
-    const wear=new Float32Array(N),body=new Float32Array(N),hair=new Float32Array(N),low=new Float32Array(N);let top=-1e9;
+    const hair=new Float32Array(N),low=new Float32Array(N);let top=-1e9;
     for(let i=0;i<N;i++)top=Math.max(top,P[i*3+1]);top=Math.min(top,J.head[1]+2);
     let crown=-1e9;for(let i=B.parts.body[0];i<B.parts.body[0]+B.parts.body[1];i++)crown=Math.max(crown,P[B.idx[i]*3+1]);
     const waist=hip+(nk[1]-hip)*.24;
-    for(let i=0;i<N;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],ax=Math.abs(x),arm=S[i*6+1]+S[i*6+2];
-      const R=minor?.95:1.22,ny=nk[1]+.05,nz=nk[2]+.25;let f=Math.hypot(ax*.92,y-ny,(z-nz)*.8)-R; // 둥근 목선
-      if(y>ny+.1)f=Math.min(f,-.2);
-      if(minor){f=Math.min(f,y-(ank+.55));if(arm>.5){const t=((ax-sh[0])*(w[0]-sh[0])+(y-sh[1])*(w[1]-sh[1]))/((w[0]-sh[0])**2+(w[1]-sh[1])**2);f=Math.min(f,(.9-t)*4)}}
-      else{f=Math.min(f,y-(hip-(hip-knee)*.5));if(arm>.3){const e=J['l-elbow'],t=((ax-sh[0])*(e[0]-sh[0])+(y-sh[1])*(e[1]-sh[1]))/((e[0]-sh[0])**2+(e[1]-sh[1])**2);f=Math.min(f,(.42-t)*2.6)}}
-      wear[i]=f;body[i]=.4-f;
+    for(let i=0;i<N;i++){const y=P[i*3+1],z=P[i*3+2],arm=S[i*6+1]+S[i*6+2];
       // 허리 아래는 아래옷 색
       low[i]=arm>.5?0:clamp((waist-y)*4+.5);
       // 머리카락 영역(두피): 이마선은 높고 뒤통수로 갈수록 낮아진다
@@ -124,7 +145,8 @@ export class Stage{
       for(const i of a){const d=[0,1,2].map(q=>P[i*3+q]-c[q]),l=Math.hypot(...d)||1,t=d[2]/l,e=t>.955?PUPIL:t>.86?IRIS.clone().lerp(PUPIL,clamp((t-.86)/.1)*.35):SCLERA;eyes.set([e.r,e.g,e.b],i*3)}}
     // 머리·목 정점(머리카락과 얼굴 계산용)
     const head=[...new Set(B.idx.subarray(B.parts.body[0],B.parts.body[0]+B.parts.body[1]))].filter(i=>B.region.hard[i*6+5]&&P[i*3+1]>nk[1]);
-    return this._c[key]={wear,body,hair,eyes,low,head:Uint32Array.from(head)};
+    const arm=new Float32Array(N);for(let i=0;i<N;i++)arm[i]=S[i*6+1]+S[i*6+2];
+    return this._c[key]={hair,eyes,low,arm,head:Uint32Array.from(head)};
   }
   draw(){
     const H=this.tall||17,a=this.cam.aspect,f=Math.tan(this.cam.fov*Math.PI/360),d=Math.max((H*.5+1.75)/f,(this.span||8)*.5/(f*a))/this.zoom,cy=H*.5-.75+(this.free?0:(this.zoom-1)*H*.2);

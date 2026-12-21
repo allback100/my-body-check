@@ -1,5 +1,5 @@
 // '설정' 화면: 화면색, 글자 크기, 시작 화면, 기록 관리, 앱 정보(계산 기준과 출처)
-import { $, n1, S, clean, save, reset, toast, choice, onChoice } from './state.js';
+import { $, n1, S, clean, save, reset, toast, choice, onChoice, seedHist, today, saveFile } from './state.js';
 import { stageOn } from './view-body.js';
 
 /* global __VERSION__ */
@@ -29,24 +29,28 @@ const device = () => `화면 정보: 폭 ${innerWidth}px, 배율 ${n1(devicePixe
 export const showDevice = () => { const e = $('#device'); if (e) e.textContent = device() };
 
 /* 백업 파일 */
-const summary = s => [s.me.cm && '내 몸 정보', s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.grow.items.length && `성장 기록 ${s.grow.items.length}개`].filter(Boolean).join(', ');
+const summary = s => [s.me.cm && '내 몸 정보', s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.grow.items.length && `성장 기록 ${s.grow.items.length}개`].filter(Boolean).join(', ');
 // 파일 내용을 검사해서 쓸 수 있는 기록만 돌려준다. 이 앱의 파일이 아니면 null
 export function readBackup(text) {
   let o; try { o = JSON.parse(text) } catch { return null }
   if (o?.app !== 'my-body-check' || !o.data) return null;
-  const d = clean(o.data); return summary(d) ? d : null;
+  const d = seedHist(clean(o.data)); return summary(d) ? d : null;
 }
-function backup() {
+// 기록이 있는데 30일 넘게 백업하지 않았으면 알려 준다
+export const stale = () => !!summary(S) && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30);
+async function backup() {
   if (!summary(S)) return toast('저장할 기록이 아직 없어요');
   const d = new Date(), day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  S.bk = today(); save();
   const text = JSON.stringify({ app: 'my-body-check', version: 1, data: S }, null, 1), name = `내몸체크-백업-${day}.json`;
   // 안드로이드 앱 안에서는 다운로드가 안 되므로 앱에 넘겨 휴대폰의 공유 창으로 저장한다
-  if (window.ReactNativeWebView) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'backup', name, text })); return toast('저장할 곳을 골라 주세요') }
+  if (window.ReactNativeWebView) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'backup', name, text })); renderSet(); return toast('저장할 곳을 골라 주세요') }
+  if (await saveFile(name, text)) return renderSet();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  toast('백업 파일을 만들었어요. 다운로드 폴더를 확인하세요');
+  toast('백업 파일을 만들었어요. 다운로드 폴더를 확인하세요'); renderSet();
 }
 async function restore(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -61,6 +65,7 @@ export function renderSet() {
   const now = A.get(), row = (k, label, note = '') => `<div class="set"><b>${label}</b>${choice('s-' + k, A.OPT[k], now[k], label).replace('class="choice"', `class="choice n${A.OPT[k].length}"`)}${note && `<p class="sub">${note}</p>`}</div>`;
   $('#p-info').innerHTML = `<div class="card"><h2>화면</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
   <div class="card"><h2>기록 관리</h2><p class="sub">입력한 값은 이 기기의 브라우저에만 저장되고 어디로도 보내지 않아요. 기기를 바꾸거나 브라우저 기록을 지우기 전에 백업 파일을 만들어 두세요.</p>
+  ${stale() ? `<p class="note">${S.bk ? `마지막 백업이 ${S.bk.replaceAll('-', '.')}이에요.` : '아직 백업한 적이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라지니 백업 파일을 만들어 두세요.</p>` : ''}
   <div class="btns"><button class="btn2" id="save">백업 파일 만들기</button><button class="btn2" id="load">백업 파일 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></div><div id="ask"></div>
   <div class="btns"><button class="btn2 danger" id="wipe">입력한 값 모두 지우기</button></div><p class="sub" style="margin-top:8px">화면색과 글자 크기는 그대로 남아요.</p></div>
   <div class="card info"><h2>앱 정보</h2><p>내몸체크 ${__VERSION__}</p><details><summary>순위 계산 방법</summary>${BASIS}</details><details><summary>자료 출처</summary>${SOURCES}</details>

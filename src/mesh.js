@@ -74,6 +74,7 @@ function labelRegions(B){
 }
 
 // 목표값 합성. p:{sex:'M'|'F',age,muscle,weight,height, local:{이름:값}}
+export const EXPR={'x-smile':.3,'x-browin-l':-.35,'x-browin-r':-.35};
 export function morph(B,p){
   const s=p.sex==='M'?'male':'female',out=B.base.slice();
   const add=(n,v)=>{const t=B.targets[n];if(!t||Math.abs(v)<1e-4)return;const{ix,d,n:m}=t,q=v/B.Q;for(let i=0;i<m;i++){const o=ix[i]*3;out[o]+=d[i]*q;out[o+1]+=d[m+i]*q;out[o+2]+=d[2*m+i]*q}};
@@ -85,6 +86,8 @@ export function morph(B,p){
     add(`race-${s}-${a}`,f);
     for(const[m,x]of full(mm))for(const[w,y]of full(ww))if(x*y)add(`u-${s}-${a}-${m}-${w}`,f*x*y)}
   for(const[k,v]of tri(p.height??.5))add(`h-${s}-${k}`,v*(1-child));
+  // 편안한 표정: 기본 얼굴은 눈썹 안쪽이 올라가 걱정하는 듯 보여서 살짝 내리고 입꼬리를 올린다
+  for(const[n,v]of Object.entries(p.expr??EXPR))add(n,v);
   for(const n in p.local||{}){const v=p.local[n];add(`${n}-${v<0?'decr':'incr'}`,Math.abs(v))}
   return out;
 }

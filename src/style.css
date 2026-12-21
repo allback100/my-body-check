@@ -30,7 +30,7 @@ main{max-width:1120px;margin:auto}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 .stage canvas:active{cursor:grabbing}
 .stage-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2)}
-.stage-cap{position:absolute;left:16px;top:8px;font-size:var(--t-s);color:var(--ink2);max-width:60%;pointer-events:none}
+.stage-cap{position:absolute;left:12px;top:8px;margin:0;font-size:var(--t-s);line-height:1.35;color:var(--ink2);max-width:30%;pointer-events:none}
 .seg{display:inline-flex;background:var(--card);border-radius:999px;padding:3px;box-shadow:0 1px 3px #1b273022}
 .seg button{border:0;background:none;min-height:34px;padding:0 14px;border-radius:999px;font-size:var(--t);font-weight:600;color:var(--ink2);white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--navy);color:var(--on-navy)}
@@ -89,7 +89,7 @@ form .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .err:empty{display:none}
 .wide{grid-column:1/-1}
 .choice{display:flex;background:var(--soft);border-radius:10px;padding:3px}
-.choice button{flex:1;border:0;background:none;min-height:max(2.4rem,38px);border-radius:8px;font-weight:600;color:var(--ink2);padding:0 6px}
+.choice button{flex:1 1 auto;word-break:keep-all;border:0;background:none;min-height:max(2.4rem,38px);border-radius:8px;font-weight:600;color:var(--ink2);padding:0 6px}
 .choice button[aria-pressed=true]{background:var(--pick);color:var(--ink);box-shadow:0 1px 2px #1b273026}
 .btn{display:block;width:100%;min-height:var(--h-big);border:0;border-radius:var(--r);background:var(--navy);color:var(--on-navy);font-weight:700;font-size:1rem;margin-top:14px}
 .btn2{border:1px solid var(--edge);background:var(--card);min-height:var(--h-btn);border-radius:10px;padding:0 14px;font-weight:600;font-size:var(--t)}
@@ -232,10 +232,25 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .mix-ctl{padding:8px 16px 10px;background:var(--card);border-top:1px solid var(--line);max-height:58vh;overflow:auto}
 .mix-hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);margin:0;padding:6px 12px;border-radius:999px;background:#0c1419cc;color:#fff;font-size:var(--t-s);text-align:center;pointer-events:none}
 .mix-ctl .sub{margin:6px 0 0;font-size:var(--t-s)}
+@media(max-height:700px) and (max-width:899px){.mix-ctl{max-height:66vh}}
 .mix-ctl .seg{margin-bottom:6px;max-width:100%;flex-wrap:wrap}
-.rng{display:flex;align-items:center;gap:12px;min-height:var(--h-chip);font-size:var(--t);font-weight:600}
+.rng{display:flex;align-items:center;gap:12px;min-height:max(40px,2.4rem);font-size:var(--t);font-weight:600}
 .rng span{flex:none;min-width:3.4em}.rng input{flex:1;min-width:0;accent-color:var(--navy);height:var(--h-chip)}
-.mix-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.mix-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.mix-btns .btn2{padding:0 6px;word-break:keep-all}
 .mix-btns .strong{background:var(--navy);color:var(--on-navy);border-color:var(--navy)}
-@media(min-width:900px){.mix{display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto minmax(0,1fr)}.mix-top{grid-column:1/-1}.mix-area{min-height:0}.mix-ctl{max-height:none;border-top:0;border-left:1px solid var(--line)}}
-.mix-btns .strong{grid-column:1/-1}
+@media(min-width:900px){.mix{display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto minmax(0,1fr)}.mix-top{grid-column:1/-1}.mix-area{min-height:0}.mix-ctl{max-height:none;border-top:0;border-left:1px solid var(--line)}.mix-btns{grid-template-columns:1fr 1fr}.mix-btns .strong{grid-column:1/-1}}
+.mix-pick{position:absolute;inset:0;cursor:crosshair;background:#0c141933;touch-action:none}
+.mix-pick i{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid #fff;background:var(--me);box-shadow:0 0 0 2px #0008}
+.mix-ctl .cam{margin:4px 0 2px;min-height:var(--h-btn)}
+/* 변화 기록 */
+.chg{margin:8px 0 0;padding-left:1.1em;display:grid;gap:2px}
+.chart .hv{font-size:var(--t-s);font-weight:700;fill:var(--ink)}
+.hlist{margin:14px 0 0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+.hrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:var(--t-s)}
+.hrow .hd{flex:none;min-width:3.2em;font-weight:700}
+.hrow small{display:block;color:var(--ink2);font-size:0.75em;font-weight:400}
+.hvals{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--ink2)}
+.hvals span{white-space:nowrap}.hvals b{color:var(--ink);font-weight:700;margin-left:2px}
+.hrow .hb{flex:none;display:flex;gap:4px}
+.hrow .hb .btn2{min-height:36px;padding:0 8px;font-size:var(--t-s);white-space:nowrap}
+#histCard .note{margin-top:12px}

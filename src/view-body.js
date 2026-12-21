@@ -6,7 +6,8 @@ import * as C from './calc.js';
 import { readSheet } from './ocr.js';
 import { foundNames } from './sheet.js';
 import { openMix } from './view-mix.js';
-import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark } from './state.js';
+import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark, today, DATE, putHist } from './state.js';
+import { renderHist, bindHist, initHist } from './view-hist.js';
 
 const PALS = {
   light: { '-2': '#1b64be', '-1': '#84b9f3', 0: '#c4ccd1', 1: '#f9b48d', 2: '#e0621f' },
@@ -32,7 +33,7 @@ export function drawBody() {
   if ($('#cmp').checked) list.unshift({ ...avg(), paint: paint && [...Array(5).fill(PAL[0]), 0] });
   stage.set(list);
   putTags(known ? r : null, top, list.length);
-  $('#stageCap').textContent = known ? '' : '입력 전이라 평균 체형이에요';
+  $('#stageCap').textContent = $('#cmp').checked ? '' : known ? '내 값으로 계산한 추정 체형이에요' : '입력 전이라 평균 체형이에요';
 }
 
 // 내 몸과 같은 키 평균 몸(평균은 필요할 때만 계산)
@@ -93,7 +94,7 @@ export function renderBody() {
   let h = `<div class="card"><p class="sub">남이 보는 내 몸</p><p class="lead">${headline(r)}</p><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교한 결과예요. 등수는 양이 많은 사람부터 세요.</p>
   <dl class="stats"><div><dt>제지방량 (지방을 뺀 무게)</dt><dd><b>${r.lean.rank}등</b><small>${n1(r.ffm)}kg, 같은 키 평균 ${n1(r.lean.avg)}kg</small></dd></div>
   <div><dt>체지방량</dt><dd><b>${r.fatty.rank}등</b><small>${n1(r.fat)}kg, 같은 키 평균 ${n1(r.fatty.avg)}kg</small></dd></div>
-  <div><dt>체질량지수(BMI)</dt><dd><b>${n1(r.bmi)}</b><small>${kid ? '성장 탭에서 순위를 볼 수 있어요' : bmiText(r.bmi) + ' (대한비만학회)'}</small></dd></div>
+  <div><dt>체질량지수(BMI)</dt><dd><b>${n1(r.bmi)}</b><small>${kid ? '아이 성장 탭에서 순위를 볼 수 있어요' : bmiText(r.bmi) + ' (대한비만학회)'}</small></dd></div>
   <div><dt>체지방률</dt><dd><b>${n1(m.pbf)}%</b><small>${kid ? '아이는 성인 표준과 달라요' : `인바디 표준 ${m.sex === 'M' ? '10~20' : '18~28'}%`}</small></dd></div>
   ${r.smmPct ? `<div><dt>체중 중 골격근 비율</dt><dd><b>${n1(r.smmPct)}%</b><small>18~39세 평균 ${m.sex === 'M' ? '43.5' : '38.0'}%</small></dd></div>` : ''}</dl></div>`;
   const sub = '<p class="sub">가운데 선이 같은 키, 같은 나이대 평균이에요.</p>';
@@ -103,7 +104,7 @@ export function renderBody() {
     const what = !r.hasLean && !r.hasFat ? '근육과 지방' : !r.hasLean ? '근육' : '지방';
     h += `<div class="card"><h2>부위별 ${what}도 비교해 보세요</h2><p class="sub">인바디 결과지의 ${!r.hasLean ? '부위별 근육분석' : ''}${!r.hasLean && !r.hasFat ? '과 ' : ''}${!r.hasFat ? '부위별 체지방분석' : ''}에 적힌 kg 값을 넣으면, 팔·다리·몸통이 평균보다 많은지 적은지 알려드려요.</p></div>`;
   }
-  el.innerHTML = h;
+  el.innerHTML = h + renderHist(); bindHist();
 }
 
 export function formBody() {
@@ -112,7 +113,7 @@ export function formBody() {
   <div class="photo"><button type="button" class="btn2 cam" id="bPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>결과지 사진으로 채우기</button><input type="file" id="bFile" accept="image/*" hidden>
   <p class="sub">사진은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 처음 한 번은 글자 인식 자료(약 5MB)를 받아요.</p><div id="bOcr" role="status" aria-live="polite"></div></div>
   <div class="grid" style="margin-top:12px"><div class="wide"><span class="lab">성별</span>${choice('bSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>
-  ${field('age', '만 나이', '세', m.age)}${field('cm', '키', 'cm', m.cm)}${field('kg', '체중', 'kg', m.kg)}${field('pbf', '체지방률', '%', m.pbf)}${field('smm', '골격근량 (선택)', 'kg', m.smm, 'wide')}</div>
+  ${field('age', '만 나이', '세', m.age)}${field('cm', '키', 'cm', m.cm)}${field('kg', '체중', 'kg', m.kg)}${field('pbf', '체지방률', '%', m.pbf)}${field('smm', '골격근량 (선택)', 'kg', m.smm, 'wide')}<label class="f wide"><span>잰 날짜</span><div class="in"><input type="date" id="bDay" value="${today()}" max="${today()}"></div></label></div>
   <h3 class="part">부위별 값 (선택)</h3><p class="sub">부위별 근육분석, 부위별 체지방분석에서 kg으로 적힌 값이에요.</p>
   <div class="segtable"><span></span><span class="h">근육</span><span class="h">지방</span>${C.SEGS.map(([k, n]) => `<b>${n}</b>${['lean', 'fat'].map(t => `<div class="in u"><input id="${t}-${k}" inputmode="decimal" autocomplete="off" aria-label="${n} ${t === 'lean' ? '근육' : '지방'} kg" value="${m.seg[t][k] ?? ''}"><em>kg</em></div>`).join('')}`).join('')}</div>
   <p class="err" id="bErr" role="alert"></p><button class="btn">${has ? '다시 계산하기' : '내 몸 보기'}</button>${has ? '' : '<div class="btns"><button type="button" class="btn2" id="bSample">예시로 먼저 보기</button></div>'}</form>`;
@@ -135,6 +136,8 @@ export function formBody() {
       mark(id, wrong);
       if (wrong) bad.push([id, `${n} ${t === 'lean' ? '근육은' : '지방은'} ${a}~${b}kg 사이로 넣어 주세요.`]); else if (v != null) o.seg[t][k] = v;
     }
+    const day = $('#bDay').value;
+    if (!DATE.test(day) || day > today() || day < '2000-01-01') bad.push(['bDay', '잰 날짜를 오늘이나 그 전 날짜로 골라 주세요.']);
     if (!bad.length) {
       const fat = o.kg * o.pbf / 100, sum = t => Object.values(o.seg[t]).reduce((a, b) => a + b, 0), bmi = o.kg / (o.cm / 100) ** 2;
       if (bmi < 10 || bmi > 75) bad.push(['kg', '키와 체중이 서로 맞지 않아요. 두 값을 다시 확인해 주세요.']);
@@ -143,15 +146,20 @@ export function formBody() {
       else if (o.smm != null && o.smm > o.kg - fat) bad.push(['smm', '골격근량이 체중에서 지방을 뺀 값보다 커요.']);
     }
     if (bad.length) {
-      $('#bErr').textContent = num(val('age'), 0, 9) != null ? '내 몸 분석은 만 10세부터 할 수 있어요. 더 어린 아이는 성장 탭을 이용해 주세요.' : bad[0][1];
+      $('#bErr').textContent = num(val('age'), 0, 9) != null ? '내 몸 분석은 만 10세부터 할 수 있어요. 더 어린 아이는 아이 성장 탭을 이용해 주세요.' : bad[0][1];
       mark(bad[0][0], true); $('#' + bad[0][0]).focus(); return;
     }
-    S.me = o; save(); refresh(); toast('3D 몸과 비교 결과를 새로 만들었어요'); top();
+    putHist(day, o);
+    // 지난 날짜 기록을 넣을 때는 지금 보고 있는 최신 값을 그대로 둔다
+    const newest = S.hist.at(-1).d === day;
+    if (newest || !ready()) S.me = o;
+    save(); refresh(); toast(newest ? '3D 몸과 비교 결과를 새로 만들었어요' : `${day.replaceAll('-', '.')} 기록을 변화 기록에 넣었어요`); top();
   });
 }
 
 export function initBody(onSave) {
   refresh = onSave;
+  initHist((m, d) => { if (m) { S.me = m; save(); toast(`${d.replaceAll('-', '.')}에 잰 값으로 보여 드려요`) } else save(); refresh() });
   $('#views').onclick = e => { const b = e.target.closest('button'); if (b) stage?.view(+b.dataset.v) };
   $('#paint').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;

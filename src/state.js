@@ -32,6 +32,7 @@ export function clean(s) {
   const o = {
     tab: 'body', me: { sex: 'M', age: null, cm: null, kg: null, pbf: null, smm: null, seg: { lean: {}, fat: {} } },
     fit: { group: 'general', items: [] }, grow: { sex: 'M', birth: '', by: 'months', items: [] },
+    hist: [], bk: '',
   };
   if (!s || typeof s !== 'object') return o;
   if (['body', 'fit', 'grow', 'info'].includes(s.tab)) o.tab = s.tab;
@@ -51,10 +52,28 @@ export function clean(s) {
     if (r.m != null && (r.cm || r.kg)) o.grow.items.push(r);
   }
   o.grow.items.sort((a, b) => a.m - b.m);
+  // 인바디 변화 기록: 잰 날짜마다 하나
+  const seen = new Set();
+  for (const i of Array.isArray(s.hist) ? s.hist.slice(-300) : []) { const r = cleanMe(i); if (r && DATE.test(i?.d) && !seen.has(i.d)) { seen.add(i.d); o.hist.push({ d: i.d, ...r }) } }
+  o.hist.sort((a, b) => a.d < b.d ? -1 : 1);
+  if (DATE.test(s.bk)) o.bk = s.bk;
   return o;
 }
+// 내 몸 값 하나를 검사한다. 필수 값이 빠지면 null
+export function cleanMe(m) {
+  if (!m || typeof m !== 'object') return null;
+  const r = { sex: m.sex === 'F' ? 'F' : 'M', seg: { lean: {}, fat: {} } };
+  for (const k in LIM) r[k] = num(m[k], LIM[k][0], LIM[k][1]);
+  for (const t of ['lean', 'fat']) for (const [k, , p] of C.SEGS) { const v = num(m.seg?.[t]?.[k], ...SEGLIM[t][p]); if (v != null) r.seg[t][k] = v }
+  return r.age != null && r.cm != null && r.kg != null && r.pbf != null ? r : null;
+}
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
+// 변화 기록이 생기기 전에 넣어 둔 값은 오늘 기록으로 한 번 옮겨 둔다
+export function seedHist(o) { const r = cleanMe(o.me); if (!o.hist.length && r) o.hist.push({ d: today(), ...r }); return o }
+// 같은 날 기록은 새 값으로 바꾼다
+export function putHist(d, m) { S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
 
-const read = () => { try { return clean(JSON.parse(localStorage.getItem(KEY))) } catch { return clean() } };
+const read = () => { try { return seedHist(clean(JSON.parse(localStorage.getItem(KEY)))) } catch { return clean() } };
 export const S = read();
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { toast('저장 공간이 막혀 있어서 앱을 닫으면 입력값이 사라져요') } }
 export function reset(tab) { Object.assign(S, clean({ tab })); save() }
@@ -80,4 +99,19 @@ export function crowd(rank, label) {
     s += r === rank ? `<circle cx="${x}" cy="${y}" r="9" fill="var(--me)"/>` : `<circle cx="${x}" cy="${y}" r="6" fill="${r < rank ? 'var(--ahead)' : 'var(--behind)'}"/>`;
   }
   return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}">${s}</svg>`;
+}
+
+// Claude 아티팩트 화면 안에서는 바로 내려받기가 막혀 있어서, 허락받은 저장 기능을 쓴다. 그 밖에서는 쓰지 않는다
+let dlNs = null, dlWait = null;
+export function claudeDownloads() {
+  if (dlNs || !window.claude?.use) return Promise.resolve(dlNs);
+  return dlWait ??= Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 5000))])
+    .catch(() => null).then(d => { dlWait = null; return dlNs = d || null });
+}
+// 저장을 맡았으면 true. false 면 원래 방법(다운로드 링크)으로 저장한다
+export async function saveFile(name, data) {
+  const d = await claudeDownloads(); if (!d) return false;
+  try { await d.save({ filename: name, data }); toast('파일을 저장했어요') }
+  catch (e) { toast(e?.code === 'declined' ? '저장을 취소했어요' : e?.code === 'rate_limited' ? '잠시 뒤에 다시 눌러 주세요' : '이 화면에서는 저장할 수 없어요. 브라우저에서 앱을 열어 주세요') }
+  return true;
 }
