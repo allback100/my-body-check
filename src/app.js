@@ -1,6 +1,6 @@
 // 화면 전환
 import { $, n1, SEX, S, save, ready, claudeDownloads } from './state.js';
-import { initBody, renderBody, formBody, drawBody, loadFace, openForm, resizeStage, resetMode } from './view-body.js';
+import { initBody, renderBody, formBody, drawBody, loadFace, stageCap, openForm, resizeStage, resetMode } from './view-body.js';
 import { initFit, renderFit, openFit, fitReady } from './view-fit.js';
 import { renderGrow, growChart, resetGrow, openGrow } from './view-grow.js';
 import { initSet, renderSet, showDevice } from './view-set.js';
@@ -38,7 +38,7 @@ initBody(all);
 // 기록을 지우거나 불러오면 보던 기록과 색칠 방식도 처음으로
 initSet(() => { resetGrow(); resetMode(); all(); loadFace() });
 // 얼굴을 새로 입히면 내 몸 화면에서 얼굴 가까이 보여 준다
-initFace(zoom => { avatar(); renderBody(); if (zoom) { go('body'); save(); scrollTo({ top: 0 }) } loadFace(zoom) });
+initFace(zoom => { avatar(); renderBody(); if (zoom) { go('body'); save(); scrollTo({ top: 0 }) } loadFace(zoom) }, ok => { if (ok) loadFace(); else stageCap() }); // 뒤에서 더 또렷하게 다듬는 중이거나 끝났을 때
 all();
 setTimeout(upgrade, 2500, () => { avatar(); renderBody(); loadFace() }); // 앱이 다 뜬 다음에
 checkUpdate();

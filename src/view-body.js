@@ -2,7 +2,7 @@
 import b64 from './data/body.b64.js';
 import { loadBody, solveBody } from './mesh.js';
 import { Stage } from './stage.js';
-import { faceTone, faceStyle, faceMap, faceSheet, faceOld } from './face.js';
+import { faceTone, faceStyle, faceMap, faceSheet, faceOld, finishing } from './face.js';
 import { sheet, closeSheet } from './ui.js';
 import * as C from './calc.js';
 import { readSheet } from './ocr.js';
@@ -57,9 +57,10 @@ export function drawBody(morph) {
   else if ($('#cmp').checked) { list.unshift({ ...avg(), paint: paint && [...Array(5).fill(PAL[0]), 0] }); names = ['평균', cur ? cur.t : '나'] }
   stage.set(list, morph);
   putTags(known ? (goal ? C.body(C.goalBody(S.me, preview)) : r) : null, me.top, names);
-  $('#stageCap').textContent = known ? '' : '입력 전이라 평균 체형이에요';
+  stageCap();
   $('#stage').classList.toggle('two', list.length > 1);
 }
+export function stageCap() { $('#stageCap').textContent = !ready() ? '입력 전이라 평균 체형이에요' : finishing() ? '얼굴을 더 또렷하게 다듬는 중이에요' : '' }
 export async function loadFace(zoom) { try { fmap = await faceMap() } catch { fmap = null } if (zoom && stage) { if (menu === 'goal') menuTo('sum'); stage.view(0); look(true) } drawBody() }
 // 얼굴 가까이 보기
 function look(on) { stage?.face(on); $('#vFace').setAttribute('aria-pressed', on) }

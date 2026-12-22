@@ -4,8 +4,14 @@ import { MIR } from './data/face478.js';
 import { clamp, smooth } from './mesh.js';
 
 export const lum = (r, g, b) => .3 * r + .59 * g + .11 * b;
-export function box(a, W, H, r) { // 상자 흐림 두 번
-  let s = a; for (let pass = 0; pass < 2; pass++) for (const [n, m, st, ln] of [[H, W, 1, W], [W, H, W, 1]]) { const o = new Float32Array(s.length); for (let i = 0; i < n; i++) { let sum = 0, c = 0; const b = i * ln; for (let k = 0; k < Math.min(r, m); k++) { sum += s[b + k * st]; c++ } for (let k = 0; k < m; k++) { if (k + r < m) { sum += s[b + (k + r) * st]; c++ } if (k - r - 1 >= 0) { sum -= s[b + (k - r - 1) * st]; c-- } o[b + k * st] = sum / c } } s = o }
+export function box(a, W, H, r) { // 상자 흐림 두 번. 위아래로도 한 줄씩 훑는다(큰 그림에서 훨씬 빠르다)
+  let s = a; for (let pass = 0; pass < 2; pass++) {
+    let o = new Float32Array(W * H), c0 = Math.min(r, W), e0 = Math.min(r + 1, W), e1 = Math.max(e0, W - r), w = 2 * r + 1; for (let y = 0; y < H; y++) {
+      const b = y * W; let sum = 0, c = c0, k = 0; for (; k < c0; k++) sum += s[b + k]; for (k = 0; k < e0; k++) { if (k + r < W) { sum += s[b + k + r]; c++ } o[b + k] = sum / c }
+      for (; k < e1; k++) { sum += s[b + k + r] - s[b + k - r - 1]; o[b + k] = sum / w } for (c = w > W ? W : w; k < W; k++) { sum -= s[b + k - r - 1]; c--; o[b + k] = sum / c } } s = o;
+    o = new Float32Array(W * H); const sum = new Float64Array(W); let c = Math.min(r, H); for (let i = 0; i < c * W; i++) sum[i % W] += s[i];
+    for (let k = 0; k < H; k++) { const b = k * W, p = b + r * W, q = p - (2 * r + 1) * W; if (k + r < H) { c++; for (let x = 0; x < W; x++) sum[x] += s[p + x] } if (k > r) { c--; for (let x = 0; x < W; x++) sum[x] -= s[q + x] } for (let x = 0; x < W; x++) o[b + x] = sum[x] / c } s = o;
+  }
   return s;
 }
 // 다각형 안쪽을 1로
@@ -19,16 +25,16 @@ export function heal(c, w, W, H) {
   const lv = [{ W, H, w, c: c.map(a => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] * w[i]; return o }) }];
   for (let a = lv[0]; a.W > 1 || a.H > 1; a = lv[lv.length - 1]) {
     const w2 = Math.max(1, a.W + 1 >> 1), h2 = Math.max(1, a.H + 1 >> 1), b = { W: w2, H: h2, w: new Float32Array(w2 * h2), c: a.c.map(() => new Float32Array(w2 * h2)) };
-    for (let y = 0; y < a.H; y++) for (let x = 0; x < a.W; x++) { const i = y * a.W + x, j = (y >> 1) * w2 + (x >> 1); b.w[j] += a.w[i]; for (let k = 0; k < c.length; k++) b.c[k][j] += a.c[k][i] } for (let j = 0; j < b.w.length; j++) if (b.w[j] > 1) { for (let k = 0; k < c.length; k++) b.c[k][j] /= b.w[j]; b.w[j] = 1 }
+    [[a.w, b.w], ...a.c.map((v, k) => [v, b.c[k]])].forEach(([s, d]) => { for (let y = 0; y < a.H; y++) for (let x = 0, i = y * a.W, j = (y >> 1) * w2; x < a.W; x++) d[j + (x >> 1)] += s[i + x] });
+    for (const d of b.c) for (let j = 0; j < d.length; j++) if (b.w[j] > 1) d[j] /= b.w[j]; for (let j = 0; j < b.w.length; j++) if (b.w[j] > 1) b.w[j] = 1;
     lv.push(b);
   }
   let up = lv[lv.length - 1]; up = { ...up, c: up.c.map(a => a.map((v, i) => v / (up.w[i] || 1))) };
   for (let l = lv.length - 2; l >= 0; l--) {
-    const a = lv[l], o = a.c.map(() => new Float32Array(a.W * a.H));
-    for (let y = 0; y < a.H; y++) { const v = clamp((y + .5) / 2 - .5, 0, up.H - 1), y0 = v | 0, y1 = Math.min(up.H - 1, y0 + 1), fy = v - y0;
-      for (let x = 0; x < a.W; x++) { const i = y * a.W + x, u = clamp((x + .5) / 2 - .5, 0, up.W - 1), x0 = u | 0, x1 = Math.min(up.W - 1, x0 + 1), fx = u - x0, q = Math.min(1, a.w[i]);
-        for (let k = 0; k < o.length; k++) { const s = up.c[k], t = (s[y0 * up.W + x0] * (1 - fx) + s[y0 * up.W + x1] * fx) * (1 - fy) + (s[y1 * up.W + x0] * (1 - fx) + s[y1 * up.W + x1] * fx) * fy; o[k][i] = (a.w[i] > 1e-4 ? a.c[k][i] / a.w[i] * q : 0) + (1 - (a.w[i] > 1e-4 ? q : 0)) * t } } }
-    up = { W: a.W, H: a.H, c: o };
+    const { W, H, w, c } = lv[l], u0 = new Int32Array(W), u1 = new Int32Array(W), fu = new Float64Array(W); for (let x = 0; x < W; x++) { const u = clamp((x + .5) / 2 - .5, 0, up.W - 1); u0[x] = u; u1[x] = Math.min(up.W - 1, u0[x] + 1); fu[x] = u - u0[x] }
+    const o = c.map((a, k) => { const o = new Float32Array(W * H), s = up.c[k]; for (let y = 0; y < H; y++) { const v = clamp((y + .5) / 2 - .5, 0, up.H - 1), y0 = v | 0, fy = v - y0, A = y0 * up.W, B = Math.min(up.H - 1, y0 + 1) * up.W;
+      for (let x = 0, i = y * W; x < W; x++, i++) { const q = w[i]; if (q >= 1) { o[i] = a[i] / q; continue } const f = fu[x], m = u0[x], n = u1[x], t = (s[A + m] * (1 - f) + s[A + n] * f) * (1 - fy) + (s[B + m] * (1 - f) + s[B + n] * f) * fy; o[i] = q > 1e-4 ? a[i] + (1 - q) * t : t } } return o });
+    up = { W, H, c: o };
   }
   return up.c;
 }
@@ -104,14 +110,15 @@ export function layers(px, N, L, seg) {
   for (let i = 0; i < n; i++) hw[i] = smooth(.6, .85, h[i]); const hb = box(hw, N, N, Math.max(1, face * .02 | 0)); for (let i = 0; i < n; i++) hw[i] *= .02 + .98 * smooth(.7, .97, hb[i]);
   const Hf = heal(HC, hw, N, N), ht = hair.map((v, k) => v * gh[k]), hty = lum(...ht) || 1; for (let i = 0, c = [0, 0, 0]; i < n; i++) { for (let k = 0; k < 3; k++) c[k] = Hf[k][i]; const y = lum(...c); calm(c, y, ht, hty, hty < 70 ? .75 : .35); for (let k = 0; k < 3; k++) Hf[k][i] = c[k] } const ha = new Float32Array(n), known = new Float32Array(n), near = box(h, N, N, Math.max(2, face * .05 | 0));
   for (let i = 0; i < n; i++) {
-    const d = [0, 1, 2].map(k => Hf[k][i] / gh[k] - S[k][i] / Math.max(.2, C[k][i] / Math.max(1, px[i * 4 + k]))), dd = d[0] ** 2 + d[1] ** 2 + d[2] ** 2; let a = h[i];
-    if (inside[i] && dd > 900 && near[i] > .02) { let e = 0; for (let k = 0; k < 3; k++) e += (px[i * 4 + k] - S[k][i] / Math.max(.2, C[k][i] / Math.max(1, px[i * 4 + k]))) * d[k]; const m = clamp(e / dd), t = smooth(.6, .92, h[i]); a = Math.max(t, m * smooth(.01, .25, h[i] + near[i] * .4)) } else a = smooth(.25, .75, a);
+    let a = h[i], dd = 0, e = 0; if (inside[i] && near[i] > .02) for (let k = 0; k < 3; k++) { const v = px[i * 4 + k], z = S[k][i] / Math.max(.2, C[k][i] / Math.max(1, v)), d = Hf[k][i] / gh[k] - z; dd += d * d; e += (v - z) * d }
+    if (dd > 900) a = Math.max(smooth(.6, .92, a), clamp(e / dd) * smooth(.01, .25, a + near[i] * .4)); else a = smooth(.25, .75, a);
     if (!inside[i] && !(sk && sk[i] > .3) && h[i] > .3) a = 1; ha[i] = a; known[i] = Math.max(h[i] > .5 ? 1 : 0, inside[i], sk ? smooth(.4, .7, sk[i]) : 0);
   }
   // 얼굴과 이어지지 않은 작은 구멍(앞머리 사이 빈틈, 반사광)은 머리카락으로 메운다
   const g = 96, open = new Uint8Array(g * g), seen = new Uint8Array(g * g), cell = i => Math.min(n - 1, ((i / g | 0) + .5) * N / g | 0) * N + ((i % g + .5) * N / g | 0); for (let i = 0; i < g * g; i++) { const k = cell(i); open[i] = ha[k] < .6 && (inside[k] || (sk && sk[k] > .3)) ? 1 : 0 }
   const go = [clamp(L[4][1] * g | 0, 0, g - 1) * g + clamp(L[4][0] * g | 0, 0, g - 1)]; while (go.length) { const i = go.pop(); if (seen[i] || !open[i]) continue; seen[i] = 1; const x = i % g; if (x) go.push(i - 1); if (x < g - 1) go.push(i + 1); if (i >= g) go.push(i - g); if (i < g * g - g) go.push(i + g) }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (ha[i] >= .97 || at(i) < -.2 * tall) continue; const gx = x * g / N | 0, gy = y * g / N | 0; let near = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const X = gx + a, Y = gy + b; if (X >= 0 && Y >= 0 && X < g && Y < g && seen[Y * g + X]) near = 1 } if (!near) { ha[i] = 1; known[i] = 1 } }
+  const wide2 = new Uint8Array(g * g); for (let i = 0; i < g * g; i++) if (seen[i]) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const X = i % g + a, Y = (i / g | 0) + b; if (X >= 0 && Y >= 0 && X < g && Y < g) wide2[Y * g + X] = 1 }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (ha[i] < .97 && !wide2[(y * g / N | 0) * g + (x * g / N | 0)] && at(i) >= -.2 * tall) { ha[i] = 1; known[i] = 1 } }
   const ext = heal([ha], known, N, N)[0]; for (let i = 0; i < n; i++) ext[i] += (smooth(.3, .6, ext[i]) - ext[i]) * (1 - known[i]);
   // 볼로 가시처럼 삐져나온 가는 가닥은 지운다
   const thick = box(ext, N, N, Math.max(1, face * .03 | 0)); for (let i = 0; i < n; i++) if (inside[i] || (sk && sk[i] > .3) || at(i) < .2 * tall) ext[i] *= smooth(.12, .38, thick[i]);

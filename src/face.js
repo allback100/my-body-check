@@ -2,12 +2,13 @@
 import { $, S, save, toast, choice, onChoice } from './state.js';
 import { sheet, closeSheet } from './ui.js';
 import { engine, done as unload, wide, MB } from './engine.js';
+import { sharper } from './sharp.js';
 import { anchors, affine, facing, OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R } from './head.js';
 import { layers } from './photo.js';
 import WORK from 'worker:./photo.worker.js';
 import BASE from './data/face-base.js';
 
-const MAX = 800, MIN = 384, SEG = 256, SMALL = 150, FRONT = .42;
+const MAX = 1024, MIN = 384, SEG = 256, SMALL = 150, FRONT = .42, QUICK = 560; // QUICK: 먼저 보여 줄 때 쓰는 그림의 한 변
 const hex = c => c ? '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('') : '';
 const three = a => Array.from({ length: a.length / 3 }, (_, i) => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]]);
 const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })] };
@@ -18,30 +19,30 @@ const base = () => three(BASE).map(p => p.map(v => v / 1000));
 const follow = (L, to) => { const from = anchors(L), f = affine(from, to), k = Math.hypot(to[1][0] - to[0][0], to[1][1] - to[0][1]) / (Math.hypot(from[1][0] - from[0][0], from[1][1] - from[0][1]) || 1); return L.map(p => [...f(p), p[2] * k]) };
 
 // 사진 다듬기는 뒤에서 따로 돌린다. 그게 안 되는 기기에서는 그 자리에서 계산한다
-const work = (...a) => new Promise((ok, no) => {
+const work = (wait, ...a) => new Promise((ok, no) => {
   let w, url; const here = () => { try { ok(layers(...a)) } catch (e) { no(e) } };
   try { w = new Worker(url = URL.createObjectURL(new Blob([WORK], { type: 'text/javascript' }))) } catch { return here() }
-  const end = f => { clearTimeout(t); w.terminate(); URL.revokeObjectURL(url); f() }, t = setTimeout(end, 12e3, here); w.onmessage = e => end(() => ok(e.data)); w.onerror = e => { e.preventDefault?.(); end(here) }; w.postMessage(a);
+  const end = f => { clearTimeout(t); w.terminate(); URL.revokeObjectURL(url); f() }, t = setTimeout(end, wait, here); w.onmessage = e => end(() => ok(e.data)); w.onerror = e => { e.preventDefault?.(); end(here) }; w.postMessage(a);
 });
 /* 다듬은 결과는 기기에 두었다가 앱을 다시 켤 때 바로 쓴다. 얼굴을 지우면 같이 지운다 */
 const LOOK = 'my-body-check-look', idOf = f => { let h = 5381, g = 52711; for (const t of [__VERSION__, f.img, f.seg || '', (f.L || f.pts).join()]) for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h = h * 33 ^ c; g = g * 31 ^ c } return `https://look.local/${(h >>> 0).toString(36)}${(g >>> 0).toString(36)}` };
 export const forget = async () => { try { await caches.delete(LOOK) } catch { /* 저장소가 없는 곳 */ } };
-async function keep(f, { skin, hair, map, tone, L }) {
+async function keep(f, { skin, hair, map, tone, L, fine }) {
   try {
-    const u8 = a => Uint8Array.from(a, v => v * 255), head = new TextEncoder().encode(JSON.stringify({ N: skin.w, tone, L, out: map?.out, ears: map?.ears })), parts = [new Uint32Array([head.length]), head, skin.data, ...(hair ? [hair.data, u8(map.ha), u8(map.raw)] : [])];
+    const u8 = a => Uint8Array.from(a, v => v * 255), head = new TextEncoder().encode(JSON.stringify({ N: skin.w, tone, L, fine, out: map?.out, ears: map?.ears })), parts = [new Uint32Array([head.length]), head, skin.data, ...(hair ? [hair.data, u8(map.ha), u8(map.raw)] : [])];
     await forget(); await (await caches.open(LOOK)).put(idOf(f), new Response(new Blob(parts)));
   } catch { /* 자리가 없으면 다음에 다시 계산한다 */ }
 }
 async function kept(f) {
   try {
     const r = await (await caches.open(LOOK)).match(idOf(f)); if (!r) return null;
-    const b = await r.arrayBuffer(), n = new Uint32Array(b, 0, 1)[0], { N, tone, L, out, ears } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), m = N * N, at = 4 + n, fl = o => Float32Array.from(new Uint8Array(b, o, m), v => v / 255); if (b.byteLength !== at + m * (out ? 10 : 4)) return null;
-    return { key: ++key, L, tone, skin: { data: new Uint8Array(b, at, m * 4), w: N, h: N }, hair: out ? { data: new Uint8Array(b, at + m * 4, m * 4), w: N, h: N } : null, map: out ? { n: N, ha: fl(at + m * 8), raw: fl(at + m * 9), out, ears } : null };
+    const b = await r.arrayBuffer(), n = new Uint32Array(b, 0, 1)[0], { N, tone, L, fine, out, ears } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), m = N * N, at = 4 + n, fl = o => Float32Array.from(new Uint8Array(b, o, m), v => v / 255); if (b.byteLength !== at + m * (out ? 10 : 4)) return null;
+    return { key: ++key, L, tone, fine, skin: { data: new Uint8Array(b, at, m * 4), w: N, h: N }, hair: out ? { data: new Uint8Array(b, at + m * 4, m * 4), w: N, h: N } : null, map: out ? { n: N, ha: fl(at + m * 8), raw: fl(at + m * 9), out, ears } : null };
   } catch { return null }
 }
 /* 3D 에 넘길 얼굴을 만든다. out: 사진에서 비어 있는 가장자리 비율 */
-async function dress(px, N, L, seg, edge) {
-  const r = await work(px, N, L, seg), t = r.tone;
+async function dress(px, N, L, seg, edge, wait = 12e3) {
+  const r = await work(wait, px, N, L, seg), t = r.tone;
   return { key: ++key, L, skin: { data: r.skin, w: N, h: N }, hair: r.hair && { data: r.hair, w: N, h: N }, map: r.hair && { n: N, ha: r.ha, raw: r.raw, out: edge, ears: r.ears }, tone: { skin: hex(t.skin), hair: hex(t.hair), dark: hex(t.dark), light: hex(t.light) } };
 }
 
@@ -76,12 +77,12 @@ async function cut(c, L, E, { style, sure, old } = {}) {
     const at = p => [(p[234][0] + p[454][0]) / 2, (p[234][1] + p[454][1]) / 2], m = at(P), r = !sure && E.faces(o).map(f => f.map(p => p.map(v => v / N))).map(f => [Math.hypot(at(f)[0] - m[0], at(f)[1] - m[1]), f]).sort((a, b) => a[0] - b[0])[0];
     if (r && r[0] < wide(P) * .35) P = r[1]; seg = E.parts(o);
   }
-  const edge = [Math.max(0, -X / s), Math.max(0, -Y / s), Math.max(0, (X + s - c.width) / s), Math.max(0, (Y + s - c.height) / s)], out = await dress(g.getImageData(0, 0, N, N).data, N, P, seg, edge), big = v => Math.round(v * 1e4);
+  const edge = [Math.max(0, -X / s), Math.max(0, -Y / s), Math.max(0, (X + s - c.width) / s), Math.max(0, (Y + s - c.height) / s)], out = await first(o, P, seg, edge), big = v => Math.round(v * 1e4);
   // 작은 얼굴 그림(위쪽 단추와 창에 보인다)
   const a = Math.max(x1 - x0, y1 - y0) * 1.5, [q, h] = canvas(160); h.fillStyle = '#8c959b'; h.fillRect(0, 0, 160, 160); h.imageSmoothingQuality = 'high'; h.drawImage(c, (x0 + x1) / 2 - a / 2, (y0 + y1) / 2 - a * .56, a, a, 0, 0, 160, 160);
   let img = o.toDataURL('image/jpeg', .9); if (img.length > 6e5) img = o.toDataURL('image/jpeg', .75);
   const packed = seg ? packSeg(seg) : '', was = S.face; S.face = { v: 2, img, n: N, L: P.flat().map(big), seg: packed, out: edge.map(big), pic: q.toDataURL('image/jpeg', .85), w: Math.round(x1 - x0), old: !!old, skin: out.tone.skin, hair: out.tone.hair, style: style || was?.style || 'auto' };
-  cache = { src: img, seg: packed, out }; save(); keep(S.face, out);
+  cache = { src: img, seg: packed, out }; save(); keep(S.face, out); finer(S.face);
 }
 // 머리카락·살 자리 두 장을 나란히 붙인 흑백 그림 한 장으로
 function packSeg({ n, hair, skin }) { const [c, g] = canvas(n * 2, n), d = g.createImageData(n * 2, n); for (let i = 0; i < n * n; i++) for (const [m, x] of [[hair, 0], [skin, n]]) { const k = ((i / n | 0) * n * 2 + i % n + x) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = m[i]; d.data[k + 3] = 255 } g.putImageData(d, 0, 0); return c.toDataURL('image/jpeg', .92) }
@@ -93,12 +94,30 @@ export const faceTone = () => S.face?.skin || S.face?.hair ? S.face : null;
 export const faceStyle = () => S.face && S.face.style !== 'auto' ? S.face.style : undefined;
 export async function faceMap() {
   const f = S.face; if (!f) { cache = null; forget(); return null } if (!f.L && !f.pts) return null; if (cache?.src === f.img && cache.seg === f.seg) return cache.out;
-  const had = await kept(f); if (had) { cache = { src: f.img, seg: f.seg, out: had }; return had }
-  const N = f.n || MIN, i = await open(f.img), seg = f.seg ? await openSeg(f.seg) : null, [, g] = canvas(N); g.drawImage(i, 0, 0, N, N);
+  const had = await kept(f); if (had) { cache = { src: f.img, seg: f.seg, out: had }; if (!had.fine) finer(f); return had }
+  const { o, L, seg, edge } = await opened(f), out = await first(o, L, seg, edge);
+  cache = { src: f.img, seg: f.seg, out }; keep(f, out); finer(f); return out;
+}
+// 저장해 둔 얼굴을 다시 펼친다
+async function opened(f) {
+  const N = f.n || MIN, i = await open(f.img), seg = f.seg ? await openSeg(f.seg) : null, [o, g] = canvas(N); g.drawImage(i, 0, 0, N, N);
   // 1.8 까지는 점이 68개였다. 새로 찾기 전까지는 두 눈과 입만 맞춘다
   const L = f.L ? three(f.L).map(p => p.map(v => v / 1e4)) : follow(base(), [[36, 41], [42, 47], [48, 59]].map(([a, b]) => { const n = b - a + 1; let x = 0, y = 0; for (let k = a; k <= b; k++) { x += f.pts[k * 2] / n / 1000; y += f.pts[k * 2 + 1] / n / 1000 } return [x, y] }));
-  const out = await dress(g.getImageData(0, 0, N, N).data, N, L, seg, (f.out || [0, 0, 0, 0]).map(v => v / 1e4));
-  cache = { src: f.img, seg: f.seg, out }; keep(f, out); return out;
+  return { o, L, seg, edge: (f.out || [0, 0, 0, 0]).map(v => v / 1e4) };
+}
+const pixels = o => o.getContext('2d').getImageData(0, 0, o.width, o.width).data;
+/* 먼저 보여 줄 얼굴. 큰 사진은 줄여서 빨리 만들고, 제대로 된 것은 finer 가 뒤에서 만든다 */
+function first(o, L, seg, edge) { const N = Math.min(o.width, QUICK); let c = o; if (N < o.width) { let g; [c, g] = canvas(N); g.imageSmoothingQuality = 'high'; g.drawImage(o, 0, 0, N, N) } return dress(pixels(c), N, L, seg, edge) }
+/* 더 또렷한 얼굴: 작은 얼굴은 신경망으로 키우고 큰 얼굴은 원래 크기 그대로 다시 다듬는다. 다 되면 바꿔 끼운다. 인터넷이 없어서 모델을 못 받으면 다음에 켤 때 다시 한다 */
+let busy = null;
+export const finishing = () => !!busy && busy === S.face?.img;
+async function finer(f) {
+  if (!f.L || busy === f.img || navigator.connection?.saveData) return; const mine = busy = f.img, same = () => S.face?.img === mine && busy === mine; let done = false;
+  try {
+    await new Promise(ok => setTimeout(ok, 600)); if (!same()) return; onWait(); const { o, L, seg, edge } = await opened(f), big = await sharper(o, L); if (!same()) return;
+    const c = big || o; if (c.width > QUICK) { const out = await dress(pixels(c), c.width, L, seg, edge, 6e4); if (!same()) return; cache = { src: f.img, seg: f.seg, out } }
+    cache.out.fine = true; keep(f, cache.out); done = !!big;
+  } catch { /* 먼저 보여 준 얼굴을 그대로 쓴다 */ } finally { if (busy === mine) { busy = null; onWait(cache?.out.fine); if (done) toast('얼굴을 더 또렷하게 다듬었어요') } }
 }
 export const facePic = () => S.face?.pic || S.face?.img;
 export function avatar() { const a = $('#ava'); a.hidden = !S.face; $('#avaN').hidden = !!S.face; if (S.face) a.src = facePic(); $('#avaB').setAttribute('aria-label', S.face ? '내 얼굴 바꾸기' : '내 얼굴 등록하기') }
@@ -125,8 +144,9 @@ export function faceTip(f = S.face) {
 }
 
 /* 화면 */
-let onChange = () => {};
-export function initFace(f) { onChange = f; $('#avaB').onclick = faceSheet }
+let onChange = () => {}, onWait = () => {};
+// change: 얼굴이 바뀌었을 때, wait: 뒤에서 다듬기 시작했거나(값 없음) 끝났을 때(true 면 새 얼굴로 다시 그린다)
+export function initFace(change, wait) { onChange = change; onWait = wait; $('#avaB').onclick = faceSheet }
 export function faceSheet() {
   const f = S.face, tip = faceTip(), b = sheet('내 얼굴', `<div class="facerow">${f ? `<img class="facepic" src="${facePic()}" alt="등록한 얼굴">` : '<span class="facepic none" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>'}
   <p>${f ? tip || '이 얼굴과 머리 모양을 3D 몸에 그대로 입혔어요.' : '사진 한 장이면 3D 몸이 내 얼굴이 돼요. 얼굴 생김새와 머리 모양, 피부색까지 사진 그대로 입혀요.'}</p></div>

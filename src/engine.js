@@ -4,7 +4,9 @@ import Factory from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_in
 
 // [파일 이름, 받는 크기, 풀었을 때 크기]. 파일을 바꾸면 이름의 번호도 올린다(예전 것이 남아 있지 않게)
 export const FILES = { wasm: ['vision-0.10.14.wasm.gz', 2857519, 9423986], mark: ['landmark-1.task.gz', 2496541, 2803152], seg: ['segment-1.tflite.gz', 3803126, 4444217] };
-export const TOTAL = Object.values(FILES).reduce((s, f) => s + f[1], 0), MB = Math.round(TOTAL / 1e6);
+// 작은 얼굴을 또렷하게 키우는 모델. 얼굴을 입힌 다음 뒤에서 따로 받는다
+export const CLEAR = ['clear-1.bin.gz', 871894, 1235168];
+export const TOTAL = Object.values(FILES).reduce((s, f) => s + f[1], 0), MB = Math.round((TOTAL + CLEAR[1]) / 1e6);
 const LIVE = 'https://allback100.github.io/my-body-check/face/', STORE = 'my-body-check-face', STALL = 20000;
 
 const late = (p, ms, why) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(why)), ms) })]).finally(() => clearTimeout(t)) };
@@ -26,6 +28,8 @@ async function get([name, , full], tick) {
   }
   throw err;
 }
+
+export const clearFile = () => get(CLEAR, () => {});
 
 let eng = null, tell = () => {}, nap = 0;
 // 안 쓴 지 1분이 지나면 메모리를 돌려준다(파일은 기기에 남아 있어서 다시 열 때 금방 켜진다)
