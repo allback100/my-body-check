@@ -41,6 +41,17 @@ export function heal(c, w, W, H) {
 const med = (a, lo, hi) => { a.sort((u, v) => u[3] - v[3]); const c = a.slice(a.length * lo | 0, Math.max(1, a.length * hi | 0)); return [0, 1, 2].map(k => c.reduce((s, q) => s + q[k], 0) / c.length) };
 const big = (m, n, N) => { const o = new Float32Array(N * N), k = n / N; for (let y = 0; y < N; y++) { const v = clamp((y + .5) * k - .5, 0, n - 1), y0 = v | 0, y1 = Math.min(n - 1, y0 + 1), fy = v - y0; for (let x = 0; x < N; x++) { const u = clamp((x + .5) * k - .5, 0, n - 1), x0 = u | 0, x1 = Math.min(n - 1, x0 + 1), fx = u - x0; o[y * N + x] = ((m[y0 * n + x0] * (1 - fx) + m[y0 * n + x1] * fx) * (1 - fy) + (m[y1 * n + x0] * (1 - fx) + m[y1 * n + x1] * fx) * fy) / 255 } } return o };
 
+/* 머리카락이 흐르는 방향: 밝기가 변하는 쪽을 넓게 모아 그 직각 방향을 결로 본다. 칸마다 [cos2θ, sin2θ] × 뚜렷한 정도(0~1) */
+export function comb(Y, h, N, face) {
+  const n = 96, d = Math.max(1, Math.round(N / 512)), m = Math.floor(N / d), f = face / d, L = new Float32Array(m * m), w = new Float32Array(m * m);
+  for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { let a = 0, b = 0; for (let q = 0; q < d; q++) for (let p = 0; p < d; p++) { const i = (y * d + q) * N + x * d + p; a += Y[i]; b += h[i] } L[y * m + x] = Math.log(a / (d * d) + 6); w[y * m + x] = b / (d * d) }
+  const r1 = Math.max(2, f * .12 | 0), mean = box(L, m, m, r1), dev = box(L.map((v, i) => (v - mean[i]) ** 2), m, m, r1), z = box(L.map((v, i) => (v - mean[i]) / (Math.sqrt(dev[i]) + .05)), m, m, Math.max(1, f * .008 | 0)), firm = box(w, m, m, Math.max(1, f * .02 | 0)), A = new Float32Array(m * m), B = new Float32Array(m * m), C = new Float32Array(m * m), W = new Float32Array(m * m);
+  for (let y = 1; y < m - 1; y++) for (let x = 1; x < m - 1; x++) { const i = y * m + x, k = smooth(.55, .85, w[i]) * smooth(.75, .97, firm[i]); if (!k) continue; const a = z[i + 1] - z[i - 1], b = z[i + m] - z[i - m]; A[i] = a * a * k; B[i] = b * b * k; C[i] = a * b * k; W[i] = k }
+  const r2 = Math.max(2, f * .055 | 0), [a, b, c, k] = [A, B, C, W].map(v => box(v, m, m, r2)), out = { n, c: new Float32Array(n * n), s: new Float32Array(n * n) }, known = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = Math.min(m - 1, (y + .5) * m / n | 0) * m + Math.min(m - 1, (x + .5) * m / n | 0), o = y * n + x, t = a[i] + b[i] + 1e-6; out.c[o] = -(a[i] - b[i]) / t; out.s[o] = -2 * c[i] / t; known[o] = smooth(.02, .2, k[i]) }
+  if (!known.some(v => v > .1)) return null; [out.c, out.s] = heal([out.c, out.s], known, n, n); return out; // 머리선 가까이는 안쪽의 결을 이어 쓴다
+}
+
 /* px: RGBA N×N, L: 얼굴 점(0~1), seg: {n, hair, skin}(0~255) 또는 null
    돌려주는 값: skin·hair = 3D 에 입힐 그림(RGBA), tone = 피부색·머리색, ha = 머리카락이 있는 정도(0~1, 배경까지 이어서 채움) */
 // 밝은 피부부터 어두운 피부까지 실제 살색의 빨강·초록·파랑 비율(밝기로 나눈 값). 사진의 살색이 이 근처면 사진 그대로 쓰고, 색이 있는 조명 때문에 벗어났을 때만 가까운 쪽으로 되돌린다
@@ -131,5 +142,5 @@ export function layers(px, N, L, seg) {
   ext.set(box(ext, N, N, 1)); // 작은 사진은 화소가 커서 머리카락 끝이 계단처럼 보인다. 끝선만 살짝 뭉갠다
   const hp = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) hp[i * 4 + k] = clamp(Hf[k][i], 0, 255); hp[i * 4 + 3] = 255 * clamp(ext[i]) }
   hl.sort((u, v) => u[3] - v[3]); const pick = t => { const s = hl.slice(Math.floor(hl.length * (t - .06)), Math.ceil(hl.length * (t + .06))); return [0, 1, 2].map(k => s.reduce((x, v) => x + v[k], 0) / s.length * gh[k]) };
-  return { skin, hair: hp, tone: { skin: goal, hair: ht, dark: pick(.2), light: pick(.85) }, ha: ext, raw: h, ears };
+  return { skin, hair: hp, tone: { skin: goal, hair: ht, dark: pick(.2), light: pick(.85) }, ha: ext, raw: h, ears, flow: comb(Y, h, N, face) };
 }

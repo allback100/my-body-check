@@ -1,10 +1,12 @@
 // three.js 무대: 체형 메시 표시, 시점 전환, 부위 색칠
-import{Scene,PerspectiveCamera,WebGLRenderer,BufferGeometry,BufferAttribute,Mesh,MeshPhysicalMaterial,MeshBasicMaterial,HemisphereLight,DirectionalLight,Group,CircleGeometry,CanvasTexture,Color,Vector3,DataTexture,LinearFilter,LinearMipmapLinearFilter,RGBAFormat,SRGBColorSpace,NoColorSpace,RepeatWrapping,NeutralToneMapping,PMREMGenerator,DoubleSide}from'three';
+import{Scene,PerspectiveCamera,WebGLRenderer,BufferGeometry,BufferAttribute,Mesh,MeshPhysicalMaterial,MeshBasicMaterial,HemisphereLight,DirectionalLight,Group,CircleGeometry,CanvasTexture,Color,Vector2,Vector3,DataTexture,LinearFilter,LinearMipmapLinearFilter,RGBAFormat,SRGBColorSpace,NoColorSpace,RepeatWrapping,NeutralToneMapping,PMREMGenerator,DoubleSide}from'three';
 import{RoomEnvironment}from'three/addons/environments/RoomEnvironment.js';
 import{lowerArms,shoulders,clamp,smooth,normals}from'./mesh.js';
 import{occlusion,face,hair,blur}from'./look.js';
 import{fitHead,marks,seal,inMouth,hemOf,LIPS}from'./head.js';
 import{photoHair,fitSkull,isEar}from'./hairfit.js';
+import{fibers}from'./fiber.js';
+import{strandMesh}from'./strand.js';
 import{tailor,flatten,edge,finer,refine}from'./wear.js';
 
 const SKIN=new Color('#d4aa90'),HAIR=new Color('#231b17'),BROW=new Color('#3a2a22'),LIP=new Color('#b96a64'),BLUSH=new Color('#e0907f');
@@ -43,7 +45,7 @@ export class Stage{
       m.onBeforeCompile=h=>{Object.assign(h.uniforms,{hairTex:this.hairTex,hairA:this.hairA,hairB:this.hairB,strand:this.strand});h.vertexShader='attribute vec3 hs;attribute vec4 hc;varying vec3 vHs;varying vec4 vHc;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHs=hs;vHc=hc;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 nearer=projectionMatrix*(mvPosition+vec4(0.,0.,.09*vHc.w,0.));gl_Position.z=nearer.z/nearer.w*gl_Position.w;'); // 얇은 앞머리 사이로 살이 비집고 나오지 않게
         h.fragmentShader='uniform sampler2D hairTex,strand;uniform vec3 hairA,hairB;varying vec3 vHs;varying vec4 vHc;\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 vec4 ht=texture2D(hairTex,vHc.xy);float st=texture2D(strand,vec2(vHs.x*6.,vHs.y*.33)).r*.65+texture2D(strand,vec2(vHs.x*17.+.3,vHs.y*.5)).r*.35;
-float ga=smoothstep(-.02,.05,vHs.z+(st-.45)*.22),ca=mix(ga,ht.a,vHc.w);${soft?'if(ca>.97||ca<.02)discard;diffuseColor.a=ca;':'if(ca<=.97)discard;'}
+float ga=smoothstep(.0,.17,vHs.z-.02+(st-.45)*.2),ca=mix(ga,smoothstep(.2,.85,ht.a),vHc.w);${soft?'if(ca>.97||ca<.02)discard;diffuseColor.a=ca;':'if(ca<=.97)discard;'}
 diffuseColor.rgb=mix(hairA,hairB,smoothstep(.18,.85,st));`)
         .replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
 vec3 hb=pow(diffuseColor.rgb,vec3(.4545));const vec3 LW=vec3(.3,.59,.11);float h0=dot(hb,LW);gl_FragColor.rgb=mix(gl_FragColor.rgb,hb*mix(dot(gl_FragColor.rgb,LW)/max(.01,h0),1.,.3),.9); // 노란 조명이 머리색을 갈색으로 바꾸지 않게, 밝기만 조명을 따르고 색은 사진 머리색을 지킨다
@@ -119,15 +121,15 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
   // list: [{P, minor, paint:[6색]|null, female, avg}]
   // morph: 바로 앞 모양에서 새 모양으로 부드럽게 바뀐다(정점 순서가 같아서 자리만 옮기면 된다)
   set(list,morph){
-    const old=this.bodies.map(b=>b.geo.slice(0,4).map(g=>g.attributes.position.array.slice()));this.mo=null;
-    for(const b of this.bodies){this.scene.remove(b.g);b.geo.forEach(g=>g.dispose())}
+    const old=this.bodies.map(b=>b.move.map(a=>a.array.slice()));this.mo=null;
+    for(const b of this.bodies){this.scene.remove(b.g);b.geo.forEach(g=>g.dispose());b.fib?.dispose()}
     this.bodies=list.map((o,i)=>{const b=this.make(o);this.scene.add(b.g);return b});
     // 팔 폭에 맞춰 두 몸 사이를 벌리고 전체를 가운데 둔다
     const w=this.bodies.map(b=>Math.max(3.5,b.half+.3)),sum=w.reduce((a,b)=>a+b*2,0);let x=-sum/2;
     this.bodies.forEach((b,i)=>{b.g.position.x=x+w[i];x+=w[i]*2});
     this.span=list.length>1?sum*1.1:8;this.tall=Math.max(...list.map(o=>o.top||17));this.dirty=true;
     if(morph&&old.length===this.bodies.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      const it=[];this.bodies.forEach((b,i)=>b.geo.slice(0,4).forEach((g,j)=>{const a=g.attributes.position,f=old[i][j];if(f.length===a.array.length&&!it.some(q=>q.a===a))it.push({a,f,t:a.array.slice()})}));
+      const it=[];this.bodies.forEach((b,i)=>b.move.forEach((a,j)=>{const f=old[i][j];if(f&&f.length===a.array.length&&!it.some(q=>q.a===a))it.push({a,f,t:a.array.slice()})}));
       // 몸·옷·눈은 같은 배열을 함께 쓰므로 새 배열로 나눠서 움직인다
       for(const q of it)q.a.array=q.f.slice();this.mo={t0:performance.now(),it}}
   }
@@ -145,6 +147,7 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const ff=fp&&fitHead(P,cover.head,[vL,vR],fp.L,cover.hem);if(ff)seal(P,cover.inner,ff.marks);const eL=mean(P,vL),eR=mean(P,vR),eyeY=(eL[1]+eR[1])/2,mouth=B.joints.mouth?jc('mouth'):[0,eyeY-.75,eL[2]];
     const ear=i=>isEar(B.base,i);let crown=y1-y0;if(own)crown=fitSkull(P,cover.headTri,ear,{crown,eyeY,mouth,top:ff.marks[10][1],eye:ff.eye,proj:ff.proj,map:fp.map});
     const hr=own?photoHair(P,cover.headTri,ear,{crown,eyeY,mouth,eye:ff.eye,proj:ff.proj,map:fp.map}):hair(P,cover.head,{crown,eyeY,mouth,style});
+    const hex=t=>[1,3,5].map(k=>parseInt((t||'#3a302a').slice(k,k+2),16)),fb=own&&fp.map.flow?fibers(hr,fp.map,fp.hair,{dark:hex(fp.tone?.dark),light:hex(fp.tone?.light)},crown-eyeY):null;
     const lm=marks(P),fc=face(P,cover.head,{eL,eR,mouth,lips:LIPS.map(i=>lm[i])});for(const i of cover.inner)fc.lip[i]=1;
     // 옷을 다듬고, 옷 경계를 잴 좌표를 만든다(다듬은 옷은 팔을 도로 올린 자세에서 다시 잰다)
     const joint={};for(const k in B.joints)joint[k]=mean(A,B.joints[k]);
@@ -161,10 +164,10 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     // 부위 이름표가 붙는 자리
     const el=jc('l-elbow'),er=jc('r-elbow'),kl=jc('l-knee'),kr=jc('r-knee'),pv=jc('pelvis'),nk=jc('neck');
     const at={la:[el[0]+1.3,el[1],el[2]],ra:[er[0]-1.3,er[1],er[2]],ll:[kl[0]+1.6,kl[1]+.6,kl[2]],rl:[kr[0]-1.6,kr[1]+.6,kr[2]],tr:[0,(pv[1]+nk[1])/2+.4,1.2]};
-    const out={P,hr,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff:!!ff,eyeY,half,top:y1-y0};this._k.set(ck,out);if(this._k.size>10)this._k.delete(this._k.keys().next().value);return out;
+    const out={P,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff:!!ff,eyeY,half,top:y1-y0};this._k.set(ck,out);if(this._k.size>10)this._k.delete(this._k.keys().next().value);return out;
   }
   make(o){
-    const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,hr,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff,eyeY,half,top}=this.shape(o);
+    const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff,eyeY,half,top}=this.shape(o);
     const SK=seen(this.tone?.skin||SKIN),HR=this.tone?.hair||HAIR,col=new Float32Array(N*3),C=region.color,tmp=new Color();
     const pcol=paint&&paint.map(h=>h?lin(h).multiplyScalar(.55):SK);
     const sh=a=>.42+.58*a**1.3;
@@ -179,8 +182,9 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const hg=new BufferGeometry();hg.setAttribute('position',new BufferAttribute(hr.pos,3));hg.setAttribute('hs',new BufferAttribute(hr.uv,own?3:2));if(own)hg.setAttribute('hc',new BufferAttribute(hr.hc,4));hg.setIndex(new BufferAttribute(hr.idx,1));hg.computeVertexNormals();
     const gs=[geo(bodyIdx,col),geo(F.idx,wc,{col2:[wc2,3]},F),geo(new Uint16Array([...sl('eyeL'),...sl('eyeR')]),cover.eyes),hg];const M=this.mats(minor);
     const g=new Group();const hm=new Mesh(gs[1],M.hem);hm.renderOrder=1;g.add(new Mesh(gs[0],M.mat),new Mesh(gs[1],M.wear),hm,new Mesh(gs[2],this.eye),new Mesh(hg,own?this.hairPh:this.hairMat));if(own){const e=new Mesh(hg,this.hairEd);e.renderOrder=2;g.add(e)}
+    const fib=fb&&strandMesh(fb,hr.center);if(fib)g.add(fib.mesh);const move=gs.slice(0,4).map(q=>q.attributes.position);if(fib)move.push(fib.move);
     if(!this.free){const shd=new Mesh(new CircleGeometry(4.2,40),this.shadow);gs.push(shd.geometry);shd.rotation.x=-Math.PI/2;shd.position.y=.02;shd.scale.y=.75;g.add(shd)}
-    return{g,geo:gs,top,half,at,eyeY}
+    return{g,geo:gs,move,fib,top,half,at,eyeY}
   }
   // 옷 경계까지의 거리(+면 옷 안쪽). 성인: 반팔+반바지, 미성년: 긴팔 티셔츠+긴바지
   cover(minor){
@@ -218,9 +222,10 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const dist=this.dist=(d+1.5)*(1-z)+(2.05/f/Math.min(1,a*1.25)/this.zoom+1.2)*z,p=this.pitch,ty=(cy+this.py-.1)*(1-z)+((me?.eyeY??H-1.1)-.12)*z,tx=this.px*(1-z)+(me?.g.position.x??0)*z;
     for(const b of this.bodies)b.g.rotation.y=-0+this.yaw;
     this.cam.position.set(tx,ty+.1*(1-z)+Math.sin(p)*dist,Math.cos(p)*dist);this.cam.lookAt(tx,ty,0);
+    const px=this.r.getDrawingBufferSize(new Vector2());for(const b of this.bodies)b.fib?.fit(px.x,px.y,px.y/(2*f*dist));
     this.r.render(this.scene,this.cam);this.ondraw?.();
   }
   // 부위 이름표 위치(화면 좌표)
   anchor(x,y,z,body=0){const b=this.bodies[body];if(!b)return null;const v=new Vector3(x,y,z).applyMatrix4(b.g.matrixWorld).project(this.cam);const w=new Vector3(x,0,z).applyMatrix4(b.g.matrixWorld).sub(b.g.position);return[(v.x+1)/2*this.el.clientWidth,(1-v.y)/2*this.el.clientHeight,w.z]}
-  dispose(){cancelAnimationFrame(this.raf);this.ro.disconnect();this.scene.environment?.dispose();for(const b of this.bodies)b.geo.forEach(g=>g.dispose());this.r.dispose();this.r.domElement.remove()}
+  dispose(){cancelAnimationFrame(this.raf);this.ro.disconnect();this.scene.environment?.dispose();for(const b of this.bodies){b.geo.forEach(g=>g.dispose());b.fib?.dispose()}this.r.dispose();this.r.domElement.remove()}
 }
