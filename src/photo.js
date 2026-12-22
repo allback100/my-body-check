@@ -90,8 +90,7 @@ export function layers(px, N, L, seg) {
   const C = [0, 1, 2].map(() => new Float32Array(n)); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; for (let k = 0; k < 3; k++) C[k][i] = Math.min(255, px[i * 4 + k] * up4(gain[k], x, y)) }
   // 평범한 조명에서는 볼·코의 혈색 차이를 사진대로 두고, 색 조명일수록 한 가지 살색에 가깝게 고른다. 얼굴 옆쪽의 얼룩과 그늘은 옆에서 보면 멍처럼 번져 보여서 더 고르게 한다
   const calmer = .25 + .3 * odd, gl = lum(...goal), ft = box(feat, N, N, Math.max(1, face * .015 | 0)), br = raster(grow(BROW_R, .02 * face), N, N, raster(grow(BROW_L, .02 * face), N, N)), calm = (c, y, tone, ty, t) => { for (let k = 0; k < 3; k++) c[k] += (tone[k] * y / ty - c[k]) * t };
-  const ew = V.map((v, i) => feat[i] ? 0 : v), er2 = Math.max(1, face * .045 | 0), eb = box(ew, N, N, er2), ey = box(ew.map((v, i) => v && v * lum(C[0][i], C[1][i], C[2][i])), N, N, er2);
-  for (let i = 0, c = [0, 0, 0]; i < n; i++) { if (!inside[i]) continue; const e = side(i % N, i / N | 0), f = eb[i] > .05 ? 1 + (clamp(gl * eb[i] / ey[i], .75, 1.3) - 1) * .7 * smooth(.55, .85, e) : 1; for (let k = 0; k < 3; k++) c[k] = Math.min(255, C[k][i] * f); const y = lum(...c) || 1, d = Math.hypot(c[0] / y - goal[0] / gl, c[1] / y - goal[1] / gl, c[2] / y - goal[2] / gl); const cz = calmer + (.9 - calmer) * smooth(.5, .85, e); calm(c, y, goal, gl, br[i] ? .45 : (cz + (.97 - cz) * smooth(.08, .28, d)) * (1 - smooth(.05, .5, ft[i]))); for (let k = 0; k < 3; k++) C[k][i] = c[k] }
+  for (let i = 0, c = [0, 0, 0]; i < n; i++) { if (!inside[i]) continue; const e = side(i % N, i / N | 0); for (let k = 0; k < 3; k++) c[k] = C[k][i]; const y = lum(...c) || 1, d = Math.hypot(c[0] / y - goal[0] / gl, c[1] / y - goal[1] / gl, c[2] / y - goal[2] / gl); const cz = calmer + (.9 - calmer) * smooth(.5, .85, e); calm(c, y, goal, gl, br[i] ? .45 : (cz + (.97 - cz) * smooth(.08, .28, d)) * (1 - smooth(.05, .5, ft[i]))); for (let k = 0; k < 3; k++) C[k][i] = c[k] }
   // 작은 사진은 압축 때문에 입술·눈·눈썹의 색이 네모나게 뭉친다. 부위마다 한 가지 색으로 고르고 밝기만 사진대로 둔다
   const small = 1 - smooth(180, 340, face);
   if (small > 0) for (const [ids, t] of [[LIPS, .75], [EYE_L, .6], [EYE_R, .6], [BROW_L, .7], [BROW_R, .7]]) {
@@ -113,7 +112,10 @@ export function layers(px, N, L, seg) {
     const on = smooth(-.45 * tall, -.15 * tall, at(i)), o = on && other(x, y); if (!o) continue; const v = V0[i] * (1 - by * o[2] * on), w = o[2] * (1 - v) * on; if (w < .01) continue;
     for (let k = 0; k < 3; k++) C[k][i] = (C0[k][i] * v + Math.min(255, got(C0[k], o[0], o[1]) * (some ? up4(even[k], x, y) : 1)) * w) / (v + w); V[i] = v + w;
   }
-  const S = heal(C, V, N, N), sel = box(inside, N, N, Math.max(2, face * .05 | 0)), skin = new Uint8Array(n * 4);
+  const S = heal(C, V, N, N), er2 = Math.max(1, face * .045 | 0), ew = new Float32Array(n), el2 = new Float32Array(n); for (let i = 0; i < n; i++) if (!feat[i]) { ew[i] = 1; el2[i] = lum(S[0][i], S[1][i], S[2][i]) }
+  // 얼굴 옆쪽의 얼룩과 그늘은 옆에서 보면 멍처럼 번져 보인다. 둘레 밝기를 재서 살색 밝기로 고르게 편다
+  const eb = box(ew, N, N, er2), ey = box(el2, N, N, er2); for (let i = 0; i < n; i++) if (eb[i] > .05) { const f = 1 + (clamp(gl * eb[i] / ey[i], .65, 1.8) - 1) * .9 * smooth(.5, .8, side(i % N, i / N | 0)); if (f !== 1) for (let k = 0; k < 3; k++) S[k][i] = Math.min(255, S[k][i] * f) }
+  const sel = box(inside, N, N, Math.max(2, face * .05 | 0)), skin = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) skin[i * 4 + k] = clamp(S[k][i], 0, 255); skin[i * 4 + 3] = 255 * smooth(.12, .8, sel[i]) }
   if (!hair) return { skin, hair: null, tone: { skin: goal, hair: null }, ha: null };
   // 5) 머리카락층: 살과 머리카락 색 사이 어디쯤인지로 잔머리 끝까지 살린다
