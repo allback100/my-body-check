@@ -7,7 +7,7 @@ import b64 from '../src/data/body.b64.js';
 import BASE from '../src/data/face-base.js';
 import { loadBody, solveBody, lowerArms, shoulders, normals } from '../src/mesh.js';
 import { body, bodyShape } from '../src/calc.js';
-import { anchors, affine, marks, pose, fitHead, OVAL, EYE_L, EYE_R, LIPS } from '../src/head.js';
+import { anchors, affine, facing, marks, pose, fitHead, OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R } from '../src/head.js';
 import { layers, raster, heal, lum } from '../src/photo.js';
 import { photoHair, fitSkull, isEar } from '../src/hairfit.js';
 import { tailor, finer, refine, flatten, edge } from '../src/wear.js';
@@ -29,7 +29,7 @@ function photo({ skin = SKIN, hair = HAIR, extra } = {}) {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x, cap = ((x / N - .5) / .25) ** 2 + ((y / N - .47) / .3) ** 2 < 1 && y / N < .62, brow = y / N < .43; let c = [150, 165, 175];
     if (cap && hair) { c = hair; seg.hair[i] = 255 } if (face[i] && !(brow && hair)) { c = skin; seg.hair[i] = 0; seg.skin[i] = 255 }
-    const e = extra?.(x / N, y / N, face[i]); if (e) { c = e.c; seg.hair[i] = e.hair ? 255 : seg.hair[i]; if (e.hair) seg.skin[i] = 0 } px.set([...c, 255], i * 4);
+    const e = extra?.(x / N, y / N, face[i]); if (e) { c = e.c; if (e.hair !== undefined) { seg.hair[i] = e.hair ? 255 : 0; seg.skin[i] = e.hair ? 0 : 255 } } px.set([...c, 255], i * 4);
   }
   return { px, seg };
 }
@@ -60,6 +60,17 @@ test('사진 다듬기: 머리카락과 살을 나눈다', () => {
 test('사진 다듬기: 볼을 가린 머리카락과 옆얼굴의 빛 반사는 둘레 살로 메운다', () => {
   const lock = { c: HAIR, hair: true }, { px, seg } = photo({ extra: (u, v, f) => f && Math.abs(u - .6) < .025 && Math.abs(v - .62) < .06 ? lock : null }), a = layers(px, N, L0, seg); near(lum(...at(a.skin, .6, .62)), lum(...a.tone.skin), 22, '볼');
   const g = photo({ extra: (u, v, f) => f && u < .345 && Math.abs(v - .55) < .05 ? { c: [250, 246, 240] } : null }), b = layers(g.px, N, L0, g.seg); near(lum(...at(b.skin, .34, .55)), lum(...b.tone.skin), 22, '관자놀이');
+});
+test('사진 다듬기: 앞머리에 가려진 눈썹은 반대쪽에 보이는 눈썹을 옮겨 채운다', () => {
+  const [bl, br] = [BROW_L, BROW_R].map(ids => raster(ids.map(i => [L0[i][0] * N, L0[i][1] * N]), N, N)), dark = (r, m) => { let s = 0, n = 0; for (let i = 0; i < N * N; i++) if (m[i]) { s += lum(...r.tone.skin) - lum(...r.skin.slice(i * 4, i * 4 + 3)); n++ } return s / n }; // 눈썹 자리가 살색보다 어두운 정도
+  for (const side of [1, -1]) { // 앞머리가 한쪽 눈썹까지 덮었다
+    const { px, seg } = photo({ extra: (u, v, f) => { if (!f || v > .485) return null; const i = (v * N | 0) * N + (u * N | 0); return (u - .5) * side < -.02 ? { c: HAIR, hair: true } : { c: bl[i] || br[i] ? [70, 50, 42] : SKIN, hair: false } } }), r = layers(px, N, L0, seg), a = dark(r, bl), b = dark(r, br);
+    assert.ok(a > 15 && b > 15, `왼쪽 ${a.toFixed(0)} 오른쪽 ${b.toFixed(0)}`); near(a, b, Math.max(a, b) * .5, '양쪽 눈썹의 진하기');
+  }
+  const { px, seg } = photo({ extra: (u, v, f) => f && v < .485 ? { c: HAIR, hair: true } : null }), r = layers(px, N, L0, seg); near(dark(r, bl), 0, 25, '둘 다 가려지면 살색');
+});
+test('앞을 보는 정도: 정면은 1에 가깝고, 돌리면 작아진다', () => {
+  const c = L0[1], turn = t => L0.map(([x, y, z]) => [c[0] + (x - c[0]) * Math.cos(t) + (z - c[2]) * Math.sin(t), y, (z - c[2]) * Math.cos(t) - (x - c[0]) * Math.sin(t)]), f = [0, .15, .3, .45].map(t => facing(turn(t))); assert.ok(f[0] > .9, '정면 ' + f[0]); for (let i = 1; i < f.length; i++) assert.ok(f[i] < f[i - 1] - .05, f.join());
 });
 test('빈 곳 메우기: 아는 색만으로 채우고 아는 곳은 그대로', () => { const w = new Float32Array(64), c = new Float32Array(64); w[0] = 1; c[0] = 80; w[63] = 1; c[63] = 120; const [o] = heal([c], w, 8, 8); near(o[0], 80, .01); near(o[63], 120, .01); assert.ok(o.every(v => v >= 79.9 && v <= 120.1)) });
 

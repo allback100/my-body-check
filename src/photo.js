@@ -1,5 +1,6 @@
 // 등록한 사진을 3D 에 입힐 두 겹(피부, 머리카락)으로 나누고 색을 바로잡는다. three.js 와 무관한 순수 계산.
 import { OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R, anchors } from './head.js';
+import { MIR } from './data/face478.js';
 import { clamp, smooth } from './mesh.js';
 
 export const lum = (r, g, b) => .3 * r + .59 * g + .11 * b;
@@ -71,7 +72,21 @@ export function layers(px, N, L, seg) {
     const w = box(raster(grow(ids, .02 * face), N, N), N, N, Math.max(1, face * .018 | 0)), a = [0, 0, 0]; for (let i = 0; i < n; i++) if (w[i] > .6) for (let k = 0; k < 3; k++) a[k] += C[k][i]; const ay = lum(...a); if (!ay) continue;
     for (let i = 0, c = [0, 0, 0]; i < n; i++) if (w[i] > .02) { for (let k = 0; k < 3; k++) c[k] = C[k][i]; calm(c, lum(...c), a, ay, t * small * w[i]); for (let k = 0; k < 3; k++) C[k][i] = c[k] }
   }
-  // 4) 피부층: 머리카락에 가려진 이마·관자놀이는 둘레 살색으로 메운다
+  // 4) 피부층: 앞머리에 가려진 눈썹·이마는 반대쪽에 보이는 모습을 거울처럼 옮기고, 그래도 빈 곳은 둘레 살색으로 메운다
+  const lat = q => (q[0] - p[168][0]) * (p[10][1] - p[168][1]) - (q[1] - p[168][1]) * (p[10][0] - p[168][0]), flip = [1, -1].map(s => { // 한쪽 위 얼굴의 점들을 좌우 짝으로 보내는 변환(최소제곱)
+    const M = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]; for (let i = 0; i < MIR.length; i++) { const j = MIR[i], a = p[i], b = p[j]; if (high(a) < -.3 * tall || (j !== i && (lat(a) - lat(b)) * s < 0)) continue; const v = [(a[0] - em[0]) / face, (a[1] - em[1]) / face, 1, b[0], b[1]]; for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) M[r][c] += v[r] * v[c] }
+    for (let c = 0; c < 3; c++) { const d = M[c][c] || 1e-9; for (let k = 0; k < 5; k++) M[c][k] /= d; for (let r = 0; r < 3; r++) if (r !== c) { const f = M[r][c]; for (let k = 0; k < 5; k++) M[r][k] -= f * M[c][k] } } return (x, y) => { const u = (x - em[0]) / face, v = (y - em[1]) / face; return [3, 4].map(k => M[0][k] * u + M[1][k] * v + M[2][k]) }; });
+  const got = (a, x, y) => { const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * N + x0; return (a[i] * (1 - fx) + a[i + 1] * fx) * (1 - fy) + (a[i + N] * (1 - fx) + a[i + N + 1] * fx) * fy }, V0 = V.slice(), C0 = C.map(a => a.slice()), other = (x, y) => { const [X, Y] = flip[lat([x, y]) > 0 ? 0 : 1](x, y); return X >= 0 && Y >= 0 && X < N - 1 && Y < N - 1 ? [X, Y, got(V0, X, Y)] : null };
+  // 양쪽 다 보이는 곳에서 두 쪽의 밝기·색 비율을 재고 가려진 곳까지 이어서, 옮겨 온 자리의 경계가 보이지 않게 한다
+  const rc = [0, 1, 2].map(() => new Float32Array(m * m)), rw = new Float32Array(m * m);
+  for (let y = q >> 1; y < N; y += 2) for (let x = q >> 1; x < N; x += 2) { const i = y * N + x; if (!inside[i] || feat[i] || V0[i] < .5 || at(i) < -.45 * tall) continue; const o = other(x, y); if (!o || o[2] < .5 || feat[(o[1] | 0) * N + (o[0] | 0)]) continue; const j = (y / q | 0) * m + (x / q | 0), w = V0[i] * o[2]; rw[j] += w; for (let k = 0; k < 3; k++) rc[k][j] += w * clamp(C0[k][i] / Math.max(8, got(C0[k], o[0], o[1])), .5, 2) }
+  const rr = Math.max(1, face * .03 / q | 0), rb = box(rw, m, m, rr), even = heal(rc.map(a => box(a, m, m, rr).map((v, i) => rb[i] > .02 ? v / rb[i] : 0)), rb.map(v => clamp(v)), m, m), some = rb.some(v => v > .02);
+  const firm = box(V0, N, N, Math.max(1, face * .02 | 0)), hairy = box(h, N, N, Math.max(1, face * .03 | 0));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x; if (!inside[i]) continue; const by = smooth(0, .05, hairy[i]) * (1 - smooth(.9, .995, firm[i])); if (V0[i] > .98 && !by) continue; // 머리카락 바로 옆은 가는 그림자가 있어 덜 믿는다
+    const on = smooth(-.45 * tall, -.15 * tall, at(i)), o = on && other(x, y); if (!o) continue; const v = V0[i] * (1 - by * o[2] * on), w = o[2] * (1 - v) * on; if (w < .01) continue;
+    for (let k = 0; k < 3; k++) C[k][i] = (C0[k][i] * v + Math.min(255, got(C0[k], o[0], o[1]) * (some ? up4(even[k], x, y) : 1)) * w) / (v + w); V[i] = v + w;
+  }
   const S = heal(C, V, N, N), sel = box(inside, N, N, Math.max(2, face * .05 | 0)), skin = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) skin[i * 4 + k] = clamp(S[k][i], 0, 255); skin[i * 4 + 3] = 255 * smooth(.12, .8, sel[i]) }
   if (!hair) return { skin, hair: null, tone: { skin: goal, hair: null }, ha: null };

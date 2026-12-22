@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import b64 from '../src/data/body.b64.js'; import { loadBody, solveBody, normals, lowerArms } from '../src/mesh.js'; import { body, bodyShape } from '../src/calc.js';
-import { occlusion, face, hair } from '../src/look.js';
+import { occlusion, face, hair } from '../src/look.js'; import { marks, LIPS } from '../src/head.js';
 const B = await loadBody(b64);
 const jc = (P, n) => { const a = B.joints[n], c = [0, 0, 0]; for (const i of a) for (let k = 0; k < 3; k++) c[k] += P[i * 3 + k] / a.length; return c };
 const pc = (P, k) => { const s = [...new Set(B.idx.subarray(B.parts[k][0], B.parts[k][0] + B.parts[k][1]))], c = [0, 0, 0]; for (const i of s) for (let q = 0; q < 3; q++) c[q] += P[i * 3 + q] / s.length; return c };
@@ -30,6 +30,12 @@ test('얼굴 표시: 눈썹은 눈 위, 입술은 눈 아래에 그려진다', (
   assert.ok(avgY(f.brow) > m.eyeY, '눈썹 높이'); assert.ok(avgY(f.lip) < m.eyeY - .4, '입술 높이');
 });
 
+test('입술색: 입술 윤곽 안은 채우고 바깥으로 번지지 않는다', () => {
+  for (const i of [{ sex: 'M', age: 40, cm: 170, kg: 70, pbf: 22 }, { sex: 'F', age: 25, cm: 162, kg: 54, pbf: 26 }, { sex: 'M', age: 8, cm: 128, kg: 27, pbf: 17 }]) {
+    const m = make(i), L = marks(m.P), lips = LIPS.map(k => L[k]), f = face(m.P, m.head, { eL: m.eL, eR: m.eR, mouth: m.mouth, lips }), xs = lips.map(p => p[0]), ys = lips.map(p => p[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), cy = (Math.max(...ys) + Math.min(...ys)) / 2; let on = 0, out = 0;
+    for (const v of m.head) { const x = m.P[v * 3], y = m.P[v * 3 + 1]; if (m.P[v * 3 + 2] < m.eL[2]) continue; if (Math.abs(x) < w * .2 && Math.abs(y - cy) < h * .25 && f.lip[v] > .5) on++; if ((Math.abs(x) > w * .75 || Math.abs(y - cy) > h * 1.2) && f.lip[v] > .1) out++ } assert.ok(on > 3, '입술 ' + on); assert.equal(out, 0, '입술 밖');
+  }
+});
 test('그늘: 0~1 사이이고, 겨드랑이가 가슴보다 어둡다', () => {
   const m = make({ sex: 'M', age: 35, cm: 174, kg: 80, pbf: 25 }), n = normals(B, m.P);
   const ao = occlusion(m.P, n, B.N, [{ pos: m.P, idx: B.idx.subarray(B.parts.body[0], B.parts.body[0] + B.parts.body[1]) }]);

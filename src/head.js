@@ -11,6 +11,8 @@ export const BROW_R = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46], BROW_L = [300,
 export const marks = P => AT.map(([a, b, c, u, v]) => { const w = 1 - u - v; return [0, 1, 2].map(k => P[a * 3 + k] * w + P[b * 3 + k] * u + P[c * 3 + k] * v) });
 // 눈 두 개와 입의 가운데
 const mid = (p, ids) => { const c = [0, 0]; for (const i of ids) { c[0] += p[i][0] / ids.length; c[1] += p[i][1] / ids.length } return c };
+// 얼굴이 앞을 보는 정도: 코끝에서 양쪽 얼굴 끝까지 거리의 비율. 1이면 정면, 0에 가까우면 옆얼굴
+export const facing = L => { const [a, b, u, d, n] = [234, 454, 10, 152, 1].map(i => L[i]), x = d[1] - u[1], y = u[0] - d[0], far = q => Math.abs((n[0] - q[0]) * x + (n[1] - q[1]) * y), l = far(a), r = far(b); return Math.min(l, r) / (Math.max(l, r) || 1) };
 export const anchors = p => [mid(p, EYE_R), mid(p, EYE_L), mid(p, LIPS)];
 
 // 세 점(두 눈, 입)이 a → b 로 가는 곧은 변환

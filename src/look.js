@@ -37,6 +37,8 @@ export function occlusion(P, n, count, occ, s = .15, far = 20) {
 export function face(P, verts, { eL, eR, mouth, lips }) {
   const N = P.length / 3, brow = new Float32Array(N), lip = new Float32Array(N), cheek = new Float32Array(N);
   const d = Math.abs(eL[0] - eR[0]), ey = (eL[1] + eR[1]) / 2, ez = (eL[2] + eR[2]) / 2, ex = Math.abs(eL[0]);
+  // 입술 둘레까지의 거리(+면 안쪽)
+  const hw = lips ? Math.max(...lips.map(q => Math.abs(q[0]))) : 1, inside = (x, y) => { let r = 9e9, odd = false; for (let a = 0, b = lips.length - 1; a < lips.length; b = a++) { const [x0, y0] = lips[a], [x1, y1] = lips[b], vx = x1 - x0, vy = y1 - y0, t = clamp(((x - x0) * vx + (y - y0) * vy) / (vx * vx + vy * vy || 1)); r = Math.min(r, Math.hypot(x - x0 - t * vx, y - y0 - t * vy)); if ((y0 > y) !== (y1 > y) && x < x0 + (y - y0) * vx / vy) odd = !odd } return odd ? r : -r };
   // 입술 앞면 z: 입 높이 가운데에서 가장 앞으로 나온 점
   const my = mouth[1] - .55 * d; let fz = -1e9; for (const i of verts) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (Math.abs(x) < .12 * d && Math.abs(y - my) < .1 * d) fz = Math.max(fz, z) }
   for (const i of verts) {
@@ -47,7 +49,7 @@ export function face(P, verts, { eL, eR, mouth, lips }) {
     if (bx > -.08 && bx < 1.08) { const t = clamp(bx), cy = ey + .27 * d + Math.sin(t * Math.PI * .85) * .06 * d - t * .03 * d, w = (.15 - .08 * t) * d; brow[i] = smooth(1.1, .55, Math.abs(y - cy) / w) * smooth(-.08, .06, bx) * (1 - smooth(.96, 1.08, bx)) }
     // 입술: 가로로 긴 타원, 윗입술은 조금 얇다
     if (z > fz - .22 * d && z < fz + .05 * d) { const ry = y > my ? .11 * d : .13 * d, e = (x / (.36 * d)) ** 2 + ((y - my) / ry) ** 2; lip[i] = smooth(1.15, .5, e) * smooth(fz - .22 * d, fz - .1 * d, z) }
-    if (lips) { let r = 9e9, odd = false; for (let a = 0, b = lips.length - 1; a < lips.length; b = a++) { const [x0, y0] = lips[a], [x1, y1] = lips[b], vx = x1 - x0, vy = y1 - y0, t = clamp(((x - x0) * vx + (y - y0) * vy) / (vx * vx + vy * vy || 1)); r = Math.min(r, Math.hypot(x - x0 - t * vx, y - y0 - t * vy)); if ((y0 > y) !== (y1 > y) && x < x0 + (y - y0) * vx / vy) odd = !odd } lip[i] = smooth(-.03 * d, .045 * d, odd ? r : -r) * (z > ez - .1 * d ? 1 : 0) }
+    if (lips) lip[i] = smooth(-.03 * d, .045 * d, inside(x, y) + .05 * d * smooth(.7, 1, ax / hw));
     // 볼: 눈 아래 바깥쪽을 아주 옅게
     const ce = Math.hypot(ax - ex * 1.12, (y - (ey - .5 * d)) * 1.2) / (.42 * d); cheek[i] = smooth(1, 0, ce) * .55;
   }
@@ -75,7 +77,7 @@ export function hair(P, headVerts, { crown, eyeY, mouth, style }) {
   const hairline = eyeY + .64 * H;
   const endY = f => bob
     ? f < .13 ? hairline - .2 * H : f < .4 ? hairline - .2 * H + (chin - hairline + .2 * H) * smooth(.13, .4, f) : chin - .05 * H * smooth(.4, 1, f)
-    : f < .13 ? hairline + .03 * H : f < .6 ? hairline + .03 * H + (eyeY + .02 * H - hairline - .03 * H) * smooth(.13, .36, f) : eyeY + .02 * H + (mouth[1] - .32 * H - eyeY - .02 * H) * smooth(.6, .95, f);
+    : f < .13 ? hairline + .03 * H : f < .6 ? hairline + .03 * H + (eyeY + .02 * H - hairline - .03 * H) * smooth(.13, .36, f) : eyeY + .02 * H + (mouth[1] - .1 * H - eyeY - .02 * H) * smooth(.6, .95, f);
   const M = 72, K = 30, thH = bob ? -.08 : -.75; // thH: 이 높이 아래로는 곧게 떨어진다
   const pos = new Float32Array((M + 1) * (K + 1) * 3), uv = new Float32Array((M + 1) * (K + 1) * 2), idx = [];
   for (let j = 0; j <= M; j++) {

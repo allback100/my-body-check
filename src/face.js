@@ -2,12 +2,12 @@
 import { $, S, save, toast, choice, onChoice } from './state.js';
 import { sheet, closeSheet } from './ui.js';
 import { engine, done as unload, wide, MB } from './engine.js';
-import { anchors, affine, OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R } from './head.js';
+import { anchors, affine, facing, OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R } from './head.js';
 import { layers } from './photo.js';
 import WORK from 'worker:./photo.worker.js';
 import BASE from './data/face-base.js';
 
-const MAX = 800, MIN = 384, SEG = 256, SMALL = 150;
+const MAX = 800, MIN = 384, SEG = 256, SMALL = 150, FRONT = .42;
 const hex = c => c ? '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('') : '';
 const three = a => Array.from({ length: a.length / 3 }, (_, i) => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]]);
 const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })] };
@@ -120,6 +120,7 @@ export function faceTip(f = S.face) {
   if (f.old) return '예전에 저장한 작은 사진이라 흐릿해요. 사진을 다시 골라 주면 훨씬 선명하고 더 닮아요.';
   if (!f.seg) return '머리카락 모양은 아직 못 맞췄어요. 인터넷이 될 때 사진을 다시 골라 주세요.';
   if (f.w < SMALL) return '사진 속 얼굴이 작아서 흐릿해요. 얼굴이 크게 나온 사진으로 바꾸면 더 닮아요.';
+  if (facing(three(f.L)) < FRONT) return '고개를 옆으로 돌린 사진이라 안 보이는 쪽은 어림해서 채웠어요. 앞을 보는 사진으로 바꾸면 더 닮아요.';
   return '';
 }
 
