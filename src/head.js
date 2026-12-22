@@ -9,6 +9,23 @@ export const BROW_R = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46], BROW_L = [300,
 
 // 3D 머리 위의 얼굴 점 468개
 export const marks = P => AT.map(([a, b, c, u, v]) => { const w = 1 - u - v; return [0, 1, 2].map(k => P[a * 3 + k] * w + P[b * 3 + k] * u + P[c * 3 + k] * v) });
+// 입 안쪽 면의 정점: 면이 입 가운데(c)를 향한다. n: 정점마다 바깥 방향
+export const inMouth = (P, n, head, c) => head.filter(i => { const d = [0, 1, 2].map(k => P[i * 3 + k] - c[k]); return Math.abs(d[0]) < .4 && Math.abs(d[1]) < .6 && d[1] < .17 && d[2] > -.2 && d[2] < .9 && d[0] * n[i * 3] + d[1] * n[i * 3 + 1] + d[2] * n[i * 3 + 2] < 0 });
+/* 머리·목(own)과 맞닿은 어깨 쪽 정점과, 얼굴 모양을 맞출 때 따라 움직이는 정도 [[정점, 0~1]]: 이음새에서 1, 1(10cm) 떨어지면 0. low 보다 낮은 곳은 보지 않는다 */
+export function hemOf(P, tri, own, low) {
+  const rim = new Set(), out = new Map(), at = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; for (let k = 0; k < tri.length; k += 3) { const t = [tri[k], tri[k + 1], tri[k + 2]], h = t.filter(i => own[i]); if (h.length % 3) h.forEach(i => rim.add(i)) }
+  const edge = [...rim].map(at); for (const i of tri) { if (own[i] || out.has(i) || P[i * 3 + 1] < low) continue; const [x, y, z] = at(i); let d = 9; for (const e of edge) d = Math.min(d, Math.hypot(x - e[0], y - e[1], z - e[2])); out.set(i, 1 - smooth(0, 1, d)) } return [...out].filter(e => e[1] > 0);
+}
+// 두 입술이 맞닿는 선을 이루는 점: [윗입술 안쪽, 아랫입술 안쪽] 짝
+const SEAM = [[78, 78], [191, 95], [80, 88], [81, 178], [82, 87], [13, 14], [312, 317], [311, 402], [310, 318], [415, 324], [308, 308]];
+/* 입술 사이 가는 틈으로 입 안쪽이 비쳐 선처럼 보이지 않게, 입 안쪽 면(inner)을 두 입술이 만나는 선으로 모아 틈을 막는다. m: 3D 얼굴 점 */
+export function seal(P, inner, m) {
+  const s = SEAM.map(([a, b]) => [0, 1, 2].map(k => (m[a][k] + m[b][k]) / 2)).sort((a, b) => a[0] - b[0]), n = s.length - 1, lap = .01 * (s[n][0] - s[0][0]);
+  for (const i of inner) {
+    const x = clamp(P[i * 3], s[0][0], s[n][0]); let k = 0; while (k < n - 1 && s[k + 1][0] < x) k++; const u = (x - s[k][0]) / (s[k + 1][0] - s[k][0] || 1), y = s[k][1] + (s[k + 1][1] - s[k][1]) * u, z = s[k][2] + (s[k + 1][2] - s[k][2]) * u;
+    P[i * 3 + 1] += (y + (P[i * 3 + 1] > y ? -lap : lap) - P[i * 3 + 1]) * smooth(.01, .08, z - P[i * 3 + 2]);
+  }
+}
 // 눈 두 개와 입의 가운데
 const mid = (p, ids) => { const c = [0, 0]; for (const i of ids) { c[0] += p[i][0] / ids.length; c[1] += p[i][1] / ids.length } return c };
 // 얼굴이 앞을 보는 정도: 코끝에서 양쪽 얼굴 끝까지 거리의 비율. 1이면 정면, 0에 가까우면 옆얼굴
@@ -47,23 +64,37 @@ export function spread(C, D, lam) {
   const Q3 = Float64Array.from(C.flat()); return (x, y, z, out) => { for (let k = 0; k < m; k++) out[k] = W[k][n] + W[k][n + 1] * x + W[k][n + 2] * y + W[k][n + 3] * z; for (let i = 0; i < n; i++) { const a = x - Q3[i * 3], b = y - Q3[i * 3 + 1], c = z - Q3[i * 3 + 2], r = -Math.sqrt(a * a + b * b + c * c); for (let k = 0; k < m; k++) out[k] += W[k][i] * r } return out };
 }
 
+/* 앱의 얼굴 보기 카메라가 눈에서 떨어진 거리와 눈보다 높은 정도(3D 단위). 사진도 여기서 찍었다고 보고 맞춘다.
+   이걸 빼면 뒤로 물러난 볼과 턱이 사진에서 한 번, 화면에서 또 한 번 작아져서 턱이 짧고 좁은 얼굴이 된다 */
+export const CAM = { far: 9, up: .29 };
+// 그 카메라로 본 자리를 깊이 zs 인 평면 위의 자리로 바꾼다. eye: 두 눈 사이의 3D 자리
+export const lens = (eye, zs) => { const k = CAM.far + eye[2], h = eye[1] + CAM.up; return (x, y, z) => { const g = (k - zs) / (k - z); return [x * g, h + (y - h) * g] } };
+const between = m => [0, 1, 2].map(k => (m[33][k] + m[133][k] + m[362][k] + m[263][k]) / 4);
+
 /* P: 몸 정점(바로 고친다), verts: 머리·목 정점, eyes: 눈알 정점 묶음 두 개, L: 사진 속 얼굴 점 [x,y,z](0~1, 아래쪽이 +, z 는 가까울수록 -)
+   hem: 머리·목과 맞닿은 어깨 쪽 정점과 따라 움직이는 정도 [[정점, 0~1]]. 목 아래에 턱이 지지 않게 한다
    돌려주는 값: proj(x,y,z) = 사진 좌표 [u,v] */
-export function fitHead(P, verts, eyes, L, chinDrop = 1) {
-  const M = marks(P), X = M.map((_, i) => [L[i][0], -L[i][1], -L[i][2]]), low = M[152][1], brow = (M[105][1] + M[334][1]) / 2;
+export function fitHead(P, verts, eyes, L, hem = []) {
+  const M = marks(P), F = M.map((_, i) => [L[i][0], -L[i][1], -L[i][2]]), low = M[152][1], brow = (M[105][1] + M[334][1]) / 2, eye = between(M);
   // 표정에 따라 움직이는 입·턱은 방향을 잴 때 덜 믿는다
-  const w = M.map((m, i) => .15 + .85 * smooth(low + .2 * (brow - low), low + .6 * (brow - low), m[1])), { s, R, t } = pose(M, X, w);
+  const w = M.map((m, i) => .15 + .85 * smooth(low + .2 * (brow - low), low + .6 * (brow - low), m[1])); let X = F, s, R, t, C, near; const deep = (x, y, z) => R[2][0] * x + R[2][1] * y + R[2][2] * z;
+  // 원근을 편다: 카메라에서 먼 점일수록 사진에 작게 찍혔으므로, 화면 가운데(C)에서 그만큼 바깥으로 되돌린다
+  for (let it = 0; it < 4; it++) {
+    ({ s, R, t } = pose(M, X, w)); const e = deep(...eye); C = [0, 1].map(k => s * (R[k][0] * eye[0] + R[k][1] * eye[1] + R[k][2] * eye[2] + k * CAM.up) + t[k]); near = z => (CAM.far + e - z) / CAM.far;
+    if (it < 3) X = F.map((p, i) => { const z = deep(...M[i]), k = near(z + ((p[2] - t[2]) / s - z) * .55); return [C[0] + (p[0] - C[0]) * k, C[1] + (p[1] - C[1]) * k, p[2]] });
+  }
   const back = p => { const d = [0, 1, 2].map(k => p[k] - t[k]); return [0, 1, 2].map(k => (R[0][k] * d[0] + R[1][k] * d[1] + R[2][k] * d[2]) / s) };
   const yaw = Math.asin(clamp(R[2][0], -1, 1)), sym = smooth(.08, .45, Math.abs(yaw)) * .75, width = Math.abs(M[454][0] - M[234][0]), lim = width * .2;
   const D0 = M.map((m, i) => { const u = back(X[i]); return [u[0] - m[0], u[1] - m[1], (u[2] - m[2]) * .55] });
   // 옆을 본 사진은 가려진 쪽을 믿기 어려워서 좌우를 섞는다
   const D = D0.map((d, i) => { const o = D0[MIR[i]], q = [(d[0] - o[0]) / 2, (d[1] + o[1]) / 2, (d[2] + o[2]) / 2], r = d.map((v, k) => v + (q[k] - v) * sym), l = Math.hypot(...r); return l > lim ? r.map(v => v * lim / l) : r });
   const f = spread(USE.map(i => M[i]), USE.map(i => D[i]), width * .04), o = [0, 0, 0], chin = M[152], y1 = chin[1] - .05 * width, y0 = chin[1] - .75 * width;
-  for (const i of verts) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; f(x, y, z, o); const k = smooth(y0, y1, y); for (let q = 0; q < 3; q++) P[i * 3 + q] += o[q] * k }
+  const move = (i, w) => { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; f(x, y, z, o); const k = smooth(y0, y1, y) * w; for (let q = 0; q < 3; q++) P[i * 3 + q] += o[q] * k };
+  for (const i of verts) move(i, 1); for (const [i, w] of hem) move(i, w);
   for (const e of eyes) { const c = [0, 0, 0]; for (const i of e) for (let q = 0; q < 3; q++) c[q] += P[i * 3 + q] / e.length; f(...c, o); for (const i of e) { P[i * 3] += o[0]; P[i * 3 + 1] += o[1]; P[i * 3 + 2] += o[2] - .012 * width } }
   // 사진에 비춘 자리. 얼굴 점마다 남는 작은 차이를 둘레로 나눠서 맞춘다
-  const N = marks(P), flat = (x, y, z) => [s * (R[0][0] * x + R[0][1] * y + R[0][2] * z) + t[0], -(s * (R[1][0] * x + R[1][1] * y + R[1][2] * z) + t[1])];
+  const N = marks(P), flat = (x, y, z) => { const k = near(deep(x, y, z)), u = s * (R[0][0] * x + R[0][1] * y + R[0][2] * z) + t[0], v = s * (R[1][0] * x + R[1][1] * y + R[1][2] * z) + t[1]; return [C[0] + (u - C[0]) / k, -(C[1] + (v - C[1]) / k)] };
   const E = Float64Array.from(USE.flatMap(i => { const p = flat(...N[i]); return [...N[i], L[i][0] - p[0], L[i][1] - p[1]] })), g = 1 / (2 * (width * .055) ** 2), far = 10 / g; // 먼 점은 영향이 없으므로 건너뛴다
   const proj = (x, y, z) => { const p = flat(x, y, z); let a = 0, b = 0, c = .35; for (let e = 0; e < E.length; e += 5) { const u = x - E[e], v = y - E[e + 1], w = (z - E[e + 2]) * .5, d = u * u + v * v + w * w; if (d > far) continue; const k = Math.exp(-d * g); a += k * E[e + 3]; b += k * E[e + 4]; c += k } return [p[0] + a / c, p[1] + b / c] };
-  return { proj, flat, yaw, pitch: Math.asin(clamp(R[2][1], -1, 1)), scale: s, width, marks: N };
+  return { proj, flat, yaw, pitch: Math.asin(clamp(R[2][1], -1, 1)), scale: s, width, marks: N, eye: between(N) };
 }

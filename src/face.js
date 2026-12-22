@@ -28,21 +28,21 @@ const LOOK = 'my-body-check-look', idOf = f => { let h = 5381, g = 52711; for (c
 export const forget = async () => { try { await caches.delete(LOOK) } catch { /* 저장소가 없는 곳 */ } };
 async function keep(f, { skin, hair, map, tone, L }) {
   try {
-    const u8 = a => Uint8Array.from(a, v => v * 255), head = new TextEncoder().encode(JSON.stringify({ N: skin.w, tone, L, out: map?.out })), parts = [new Uint32Array([head.length]), head, skin.data, ...(hair ? [hair.data, u8(map.ha), u8(map.raw)] : [])];
+    const u8 = a => Uint8Array.from(a, v => v * 255), head = new TextEncoder().encode(JSON.stringify({ N: skin.w, tone, L, out: map?.out, ears: map?.ears })), parts = [new Uint32Array([head.length]), head, skin.data, ...(hair ? [hair.data, u8(map.ha), u8(map.raw)] : [])];
     await forget(); await (await caches.open(LOOK)).put(idOf(f), new Response(new Blob(parts)));
   } catch { /* 자리가 없으면 다음에 다시 계산한다 */ }
 }
 async function kept(f) {
   try {
     const r = await (await caches.open(LOOK)).match(idOf(f)); if (!r) return null;
-    const b = await r.arrayBuffer(), n = new Uint32Array(b, 0, 1)[0], { N, tone, L, out } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), m = N * N, at = 4 + n, fl = o => Float32Array.from(new Uint8Array(b, o, m), v => v / 255); if (b.byteLength !== at + m * (out ? 10 : 4)) return null;
-    return { key: ++key, L, tone, skin: { data: new Uint8Array(b, at, m * 4), w: N, h: N }, hair: out ? { data: new Uint8Array(b, at + m * 4, m * 4), w: N, h: N } : null, map: out ? { n: N, ha: fl(at + m * 8), raw: fl(at + m * 9), out } : null };
+    const b = await r.arrayBuffer(), n = new Uint32Array(b, 0, 1)[0], { N, tone, L, out, ears } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), m = N * N, at = 4 + n, fl = o => Float32Array.from(new Uint8Array(b, o, m), v => v / 255); if (b.byteLength !== at + m * (out ? 10 : 4)) return null;
+    return { key: ++key, L, tone, skin: { data: new Uint8Array(b, at, m * 4), w: N, h: N }, hair: out ? { data: new Uint8Array(b, at + m * 4, m * 4), w: N, h: N } : null, map: out ? { n: N, ha: fl(at + m * 8), raw: fl(at + m * 9), out, ears } : null };
   } catch { return null }
 }
 /* 3D 에 넘길 얼굴을 만든다. out: 사진에서 비어 있는 가장자리 비율 */
 async function dress(px, N, L, seg, edge) {
   const r = await work(px, N, L, seg), t = r.tone;
-  return { key: ++key, L, skin: { data: r.skin, w: N, h: N }, hair: r.hair && { data: r.hair, w: N, h: N }, map: r.hair && { n: N, ha: r.ha, raw: r.raw, out: edge }, tone: { skin: hex(t.skin), hair: hex(t.hair), dark: hex(t.dark), light: hex(t.light) } };
+  return { key: ++key, L, skin: { data: r.skin, w: N, h: N }, hair: r.hair && { data: r.hair, w: N, h: N }, map: r.hair && { n: N, ha: r.ha, raw: r.raw, out: edge, ears: r.ears }, tone: { skin: hex(t.skin), hair: hex(t.hair), dark: hex(t.dark), light: hex(t.light) } };
 }
 
 /* 사진에서 얼굴 찾기(큰 얼굴부터). 크게 찍은 얼굴은 한 번에 찾고, 아니면 사진을 겹치는 칸으로 잘라 가며 작은 얼굴과 여러 사람까지 찾는다. at: 사용자가 누른 자리 */

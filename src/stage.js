@@ -3,7 +3,7 @@ import{Scene,PerspectiveCamera,WebGLRenderer,BufferGeometry,BufferAttribute,Mesh
 import{RoomEnvironment}from'three/addons/environments/RoomEnvironment.js';
 import{lowerArms,shoulders,clamp,smooth,normals}from'./mesh.js';
 import{occlusion,face,hair,blur}from'./look.js';
-import{fitHead,marks,LIPS}from'./head.js';
+import{fitHead,marks,seal,inMouth,hemOf,LIPS}from'./head.js';
 import{photoHair,fitSkull,isEar}from'./hairfit.js';
 import{tailor,flatten,edge,finer,refine}from'./wear.js';
 
@@ -142,9 +142,9 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     for(let i=0;i<N;i++){P[i*3+1]-=y0;A[i*3+1]-=y0}sc.l[1]-=y0;sc.r[1]-=y0;
     const mean=(P,a)=>{const c=[0,0,0];for(const i of a)for(let k=0;k<3;k++)c[k]+=P[i*3+k]/a.length;return c},jc=n=>mean(P,B.joints[n]),ev=k=>[...new Set(idx.subarray(parts[k][0],parts[k][0]+parts[k][1]))],vL=ev('eyeL'),vR=ev('eyeR');
     // 등록한 얼굴이 있으면 얼굴 모양을 맞추고, 정점마다 사진 좌표를 정한다
-    const ff=fp&&fitHead(P,cover.head,[vL,vR],fp.L),eL=mean(P,vL),eR=mean(P,vR),eyeY=(eL[1]+eR[1])/2,mouth=B.joints.mouth?jc('mouth'):[0,eyeY-.75,eL[2]];
-    const ear=i=>isEar(B.base,i);let crown=y1-y0;if(own)crown=fitSkull(P,cover.headTri,ear,{crown,eyeY,mouth,top:ff.marks[10][1],proj:ff.proj,map:fp.map});
-    const hr=own?photoHair(P,cover.headTri,ear,{crown,eyeY,mouth,proj:ff.proj,map:fp.map}):hair(P,cover.head,{crown,eyeY,mouth,style});
+    const ff=fp&&fitHead(P,cover.head,[vL,vR],fp.L,cover.hem);if(ff)seal(P,cover.inner,ff.marks);const eL=mean(P,vL),eR=mean(P,vR),eyeY=(eL[1]+eR[1])/2,mouth=B.joints.mouth?jc('mouth'):[0,eyeY-.75,eL[2]];
+    const ear=i=>isEar(B.base,i);let crown=y1-y0;if(own)crown=fitSkull(P,cover.headTri,ear,{crown,eyeY,mouth,top:ff.marks[10][1],eye:ff.eye,proj:ff.proj,map:fp.map});
+    const hr=own?photoHair(P,cover.headTri,ear,{crown,eyeY,mouth,eye:ff.eye,proj:ff.proj,map:fp.map}):hair(P,cover.head,{crown,eyeY,mouth,style});
     const lm=marks(P),fc=face(P,cover.head,{eL,eR,mouth,lips:LIPS.map(i=>lm[i])});for(const i of cover.inner)fc.lip[i]=1;
     // 옷을 다듬고, 옷 경계를 잴 좌표를 만든다(다듬은 옷은 팔을 도로 올린 자세에서 다시 잰다)
     const joint={};for(const k in B.joints)joint[k]=mean(A,B.joints[k]);
@@ -155,7 +155,7 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const scalp=own?new Float32Array(N):style==='bob'?cover.hair:cover.short;if(own)for(const i of cover.head)scalp[i]=hr.under(P[i*3],P[i*3+1],P[i*3+2]);
     // 사진을 입히는 정도: 앞을 보는 얼굴 살만. 입 안쪽도 입술 색으로, 턱 아래 목은 사진을 쓰지 않는다
     const fa=new Float32Array(N*4);if(ff){const m=ff.marks,ez=(m[234][2]+m[454][2])/2,dz=m[4][2]-ez,hw=ff.width/2,chin=m[152][1],cl=m[61],cr=m[291],mw=Math.abs(cl[0]-cr[0])*.62,mx=(cl[0]+cr[0])/2,my=(cl[1]+cr[1])/2;
-      for(const i of cover.head){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],mid=(1-smooth(.6*hw,.82*hw,Math.abs(x)))*smooth(ez+.3*dz,ez+.5*dz,z),lip=Math.abs(x-mx)<mw&&Math.abs(y-my)<mw*.45&&z>ez?1:0;
+      for(const i of cover.head){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],mid=(1-smooth(.6*hw,.82*hw,Math.abs(x)))*smooth(ez+.3*dz,ez+.5*dz,z),lip=cover.isInner[i]||(Math.abs(x-mx)<mw&&Math.abs(y-my)<mw*.45&&z>ez)?1:0; // 입 안쪽은 벌어진 틈으로만 보이므로 언제나 사진(이, 입술 선)을 쓴다
         const w=Math.max(lip,smooth(ez-.1*dz,ez+.3*dz,z)*Math.max(mid,smooth(.08,.42,n[i*3+2])))*smooth(chin-.4,chin-.2,y)*(own?1-scalp[i]:1);if(w)fa.set([...ff.proj(x,y,z),w,1-.85*Math.max(fc.lip[i],lip*.6)],i*4)}
       for(const e of[vL,vR])for(const i of e)fa.set([...ff.proj(P[i*3],P[i*3+1],P[i*3+2]),1,1],i*4)}
     // 부위 이름표가 붙는 자리
@@ -205,9 +205,11 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const eyeset=new Uint8Array(N);for(const k of['eyeL','eyeR'])for(let i=B.parts[k][0];i<B.parts[k][0]+B.parts[k][1];i++)eyeset[B.idx[i]]=1;
     const hs=new Set(head),headTri=[];for(let i=B.parts.body[0];i<B.parts.body[0]+B.parts.body[1];i+=3)if(hs.has(B.idx[i])&&hs.has(B.idx[i+1])&&hs.has(B.idx[i+2]))headTri.push(B.idx[i],B.idx[i+1],B.idx[i+2]);
     const isHead=new Uint8Array(N);for(const i of head)isHead[i]=1;
+    const hem=hemOf(P,B.idx.subarray(B.parts.body[0],B.parts.body[0]+B.parts.body[1]),isHead,nk[1]-1.6);
     // 입 안쪽(면이 입 가운데를 향한다): 벌어진 입술 사이로 살색이 보이지 않게 입술색으로 칠한다
-    const mc=B.joints.mouth?[0,1,2].map(q=>B.joints.mouth.reduce((s,i)=>s+P[i*3+q]/B.joints.mouth.length,0)):null,nr=normals(B,P),inner=mc?head.filter(i=>{const d=[0,1,2].map(q=>P[i*3+q]-mc[q]);return Math.abs(d[0])<.4&&Math.abs(d[1])<.6&&d[1]<.17&&d[2]>-.2&&d[2]<.9&&d[0]*nr[i*3]+d[1]*nr[i*3+1]+d[2]*nr[i*3+2]<0}):[];
-    return this._c[key]={eyeset,isHead,inner,hair,short,eyes,arm,head:Uint32Array.from(head),headTri};
+    const mc=B.joints.mouth?[0,1,2].map(q=>B.joints.mouth.reduce((s,i)=>s+P[i*3+q]/B.joints.mouth.length,0)):null,inner=mc?inMouth(P,normals(B,P),head,mc):[];
+    const isInner=new Uint8Array(N);for(const i of inner)isInner[i]=1;
+    return this._c[key]={eyeset,isHead,hem,inner,isInner,hair,short,eyes,arm,head:Uint32Array.from(head),headTri};
   }
   draw(){
     const H=this.tall||17,a=this.cam.aspect,f=Math.tan(this.cam.fov*Math.PI/360),d=Math.max((H*.5+(this.free?1.75:2.7))/f,(this.span||8)*.5/(f*a))/this.zoom,cy=H*.5-.75+(this.free?0:.8+(this.zoom-1)*H*.2);
