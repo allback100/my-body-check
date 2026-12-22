@@ -60,7 +60,7 @@ export function drawBody(morph) {
   $('#stageCap').textContent = known ? '' : '입력 전이라 평균 체형이에요';
   $('#stage').classList.toggle('two', list.length > 1);
 }
-export async function loadFace(zoom) { try { fmap = await faceMap() } catch { fmap = null } if (zoom && stage) { stage.view(0); look(true) } drawBody() }
+export async function loadFace(zoom) { try { fmap = await faceMap() } catch { fmap = null } if (zoom && stage) { if (menu === 'goal') menuTo('sum'); stage.view(0); look(true) } drawBody() }
 // 얼굴 가까이 보기
 function look(on) { stage?.face(on); $('#vFace').setAttribute('aria-pressed', on) }
 
