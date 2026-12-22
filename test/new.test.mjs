@@ -1,10 +1,8 @@
-// 1.8.0: 목표 몸, 예상 키, 얼굴 맞추기, 저장 구조 옮기기
+// 1.8.0: 목표 몸, 예상 키, 저장 구조 옮기기
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../src/calc.js';
 import { clean, seedHist, sameFit, kidName, S } from '../src/state.js';
-import { anchors, affine, readTone, bake } from '../src/facefit.js';
-import MEAN from '../src/data/face-mean.js';
 
 const near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} ≈ ${b}`);
 const me = { sex: 'M', age: 35, cm: 174, kg: 80, pbf: 25, smm: 33, seg: { lean: { la: 3, ra: 3.3 }, fat: { tr: 10 } } };
@@ -49,24 +47,4 @@ test('아이 이름', () => { S.kids = [{ name: '' }]; assert.equal(kidName(S.ki
 
 test('아이 번호가 이상하면 안전한 값으로', () => { for (const kid of [99, -1, 'x', null]) assert.ok(clean({ kids: [{}, {}], kid }).grow) });
 
-const P = Array.from({ length: 68 }, (_, i) => [MEAN[i * 2], MEAN[i * 2 + 1]]);
-test('얼굴 점: 두 눈과 입을 옮기면 나머지도 따라간다', () => {
-  const a = anchors(P), to = a.map(([x, y]) => [x * .5 + 40, y * .5 - 10]), f = affine(a, to);
-  for (const p of P) { const q = f(p); near(q[0], p[0] * .5 + 40, 1e-6); near(q[1], p[1] * .5 - 10, 1e-6) }
-  assert.ok(a[0][1] < a[2][1] && a[1][1] < a[2][1] && a[0][0] < a[1][0]);
-});
-test('얼굴 그림: 가운데는 진하고 가장자리는 투명, 어두운 피부와 밝은 피부 모두 정상', () => {
-  const W = 96, xs = P.map(p => p[0]), ys = P.map(p => p[1]), s = (Math.max(...ys) - Math.min(...ys)) * 1.75, X = (Math.min(...xs) + Math.max(...xs)) / 2 - s / 2, Y = (Math.min(...ys) + Math.max(...ys)) / 2 - s / 2, pts = P.map(p => [(p[0] - X) / s, (p[1] - Y) / s]);
-  for (const skin of [[240, 205, 185], [95, 62, 48]]) {
-    const px = new Uint8ClampedArray(W * W * 4); for (let i = 0; i < W * W; i++) px.set([...skin, 255], i * 4);
-    const t = readTone(px, W, W, pts), o = bake(px, W, W, pts, t.skin); near(t.skin[0], skin[0], 25);
-    const n = pts[30], c = ((n[1] * W | 0) * W + (n[0] * W | 0)) * 4; assert.ok(o[c + 3] > 200, 'nose ' + o[c + 3]); assert.equal(o[3], 0); assert.ok(o.every(Number.isFinite));
-  }
-});
-test('얼굴 그림: 한쪽을 가린 머리카락은 반대쪽 살로 메운다', () => {
-  const W = 128, ys = P.map(p => p[1]), xs = P.map(p => p[0]), s = (Math.max(...ys) - Math.min(...ys)) * 1.75, X = (Math.min(...xs) + Math.max(...xs)) / 2 - s / 2, Y = (Math.min(...ys) + Math.max(...ys)) / 2 - s / 2, pts = P.map(p => [(p[0] - X) / s, (p[1] - Y) / s]);
-  const px = new Uint8ClampedArray(W * W * 4), at = [(pts[13][0] * .6 + pts[35][0] * .4) * W | 0, pts[30][1] * W | 0];
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) px.set(Math.abs(x - at[0]) < 5 && Math.abs(y - at[1]) < 14 ? [30, 22, 20, 255] : [225, 185, 160, 255], (y * W + x) * 4);
-  const o = bake(px, W, W, pts, [225, 185, 160]), k = (at[1] * W + at[0]) * 4; assert.ok(o[k] > 170, '뺨 ' + o[k]);
-});
 test('예시 몸은 기록으로 남지 않는다', () => { const o = seedHist(clean({ me, demo: true })); assert.equal(o.me.kg, null); assert.equal(o.hist.length, 0); assert.equal(o.demo, false); assert.equal(clean({ me, demo: true, hist: [{ d: '2026-01-01', ...me }] }).demo, false) });

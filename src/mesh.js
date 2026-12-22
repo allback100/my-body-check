@@ -39,13 +39,15 @@ function labelRegions(B){
   const arm=(s,p)=>{const a=J[s+'-shoulder'],b=J[s+'-elbow'],h=J[s+'-hand'];let best=1e9,t0=0;
     for(const[q,r,o]of[[a,b,0],[b,h,1]]){const v=[r[0]-q[0],r[1]-q[1],r[2]-q[2]],L=v[0]**2+v[1]**2+v[2]**2;
       let t=((p[0]-q[0])*v[0]+(p[1]-q[1])*v[1]+(p[2]-q[2])*v[2])/L;const tt=o?Math.max(0,t):clamp(t);
-      const d=Math.hypot(p[0]-q[0]-tt*v[0],p[1]-q[1]-tt*v[1],p[2]-q[2]-tt*v[2]);if(d<best){best=d;t0=o+t}}
-    return[best,t0]};
+      const w=[p[0]-q[0]-tt*v[0],p[1]-q[1]-tt*v[1],p[2]-q[2]-tt*v[2]],d=Math.hypot(...w);if(d<best){best=d;t0=o+t;away=w}}
+    return[best,t0]};let away=[0,0,0];const nor=normals(B,P);
   const hipY=J['l-upper-leg'][1],neckY=J.neck[1];
   for(let i=0;i<N;i++){
     const p=[P[i*3],P[i*3+1],P[i*3+2]],s=p[0]>=0?'l':'r';let r=0;
     const[d,t]=arm(s,p);
-    if(t>0.12&&d<(t>0.45?1.6:1.02))r=s==='l'?1:2;
+    // 옆구리는 팔과 마주 보고 있다(면이 팔 쪽을 향한다). 팔과 가까워도 몸통으로 본다
+    const side=t>.2&&t<1&&(away[0]*nor[i*3]+away[1]*nor[i*3+1]+away[2]*nor[i*3+2])/(d||1)<-.12;
+    if(t>0.12&&d<(t>0.45?1.6:1.02)&&!side)r=s==='l'?1:2;
     else if(p[1]>neckY-0.1&&Math.abs(p[0])<1.5)r=5;
     // 사타구니에서 골반 바깥쪽으로 비스듬히 올라가는 선 아래를 다리로 본다
     else if(p[1]<hipY-0.55+Math.abs(p[0])*0.55)r=s==='l'?3:4;
@@ -123,10 +125,12 @@ export function solveBody(B,{sex,age,cm,kg,fatPct,muscleZ=0,local}){
 }
 
 // A자로 벌린 팔을 내려 자연스럽게 선 자세로
-export function lowerArms(B,P,deg=24){
+// at: 어깨 중심을 미리 정해 줄 때(내린 팔을 그대로 되돌릴 때 쓴다: 각도에 - 를 붙이고 내리기 전 어깨 중심을 준다)
+export const shoulders=(B,P)=>({l:center(P,B.joints['l-shoulder']),r:center(P,B.joints['r-shoulder'])});
+export function lowerArms(B,P,deg=24,at=shoulders(B,P)){
   const S=B.region.skin;
   for(const[s,r,g]of[['l',1,-1],['r',2,1]]){
-    const c=center(P,B.joints[s+'-shoulder']),a=g*deg*Math.PI/180;
+    const c=at[s],a=g*deg*Math.PI/180;
     for(let i=0;i<B.N;i++){const w=S[i*6+r];if(w<.002)continue;const t=a*w,x=P[i*3]-c[0],y=P[i*3+1]-c[1],C=Math.cos(t),N=Math.sin(t);
       P[i*3]=c[0]+x*C-y*N;P[i*3+1]=c[1]+x*N+y*C}
   }

@@ -15,7 +15,7 @@
 
 ## 고치고 올리기
 
-앱은 `index.html` 파일 하나예요(`version.json`은 새 버전 알림에만 써요). 바꾼 `index.html`을 [업로드 페이지](https://github.com/allback100/my-body-check/upload/main)에 올리면 1~2분 뒤 웹 주소에 반영돼요.
+앱은 `index.html` 파일 하나예요(`version.json`은 새 버전 알림에, `face/`는 사진에서 얼굴을 찾을 때만 써요). 바꾼 `index.html`을 [업로드 페이지](https://github.com/allback100/my-body-check/upload/main)에 올리면 1~2분 뒤 웹 주소에 반영돼요.
 
 소스를 고칠 때:
 
@@ -33,10 +33,14 @@ node tools/build.mjs      # src → index.html
 | `src/calc.js` | 순위와 평균 계산 |
 | `src/mesh.js`, `src/stage.js` | 3D 몸 모양과 화면 |
 | `src/view-*.js` | 내 몸, 체력, 성장, 설정 화면 |
-| `src/facefit.js`, `src/face.js` | 사진 얼굴을 3D 머리에 맞추기 |
+| `src/face.js`, `src/engine.js` | 얼굴 사진 등록 화면, 사진에서 얼굴 점과 머리카락 찾기 |
+| `src/photo.js`, `src/photo.worker.js` | 사진을 피부와 머리카락으로 나누고 색 바로잡기 |
+| `src/head.js`, `src/hairfit.js` | 3D 머리를 내 얼굴과 머리 모양으로 바꾸기 |
+| `src/wear.js`, `src/look.js` | 옷, 그늘, 기본 머리카락 |
 | `src/ui.js` | 아래에서 올라오는 창 |
 | `src/settings.js` | 화면색, 글자 크기, 시작 화면의 저장과 적용 |
 | `src/data/` | 기준 자료 |
+| `face/` | 얼굴 찾는 프로그램 세 개(약 9MB). 얼굴 사진을 처음 등록할 때 한 번만 받아요 ([설명](face/README.md)) |
 
 ## 알아 둘 점
 
@@ -58,7 +62,7 @@ node tools/build.mjs      # src → index.html
 | 쿠퍼연구소 벤치프레스 기준표(ACE 배포) | 일반 근력 | 참고 |
 | [OpenPowerlifting](https://www.openpowerlifting.org) | 운동선수 근력 | 공개 자료 |
 | [MakeHuman](https://github.com/makehumancommunity/makehuman) 기본 몸 | 3D 모델 | CC0 |
-| [face-api](https://github.com/vladmandic/face-api) | 사진에서 얼굴 찾기(기기 안에서만) | MIT |
+| [MediaPipe](https://github.com/google-ai-edge/mediapipe) | 사진에서 얼굴 점과 머리카락 찾기(기기 안에서만) | Apache 2.0 ([전문](licenses/mediapipe.txt)) |
 | [three.js](https://threejs.org) | 3D 그리기 | MIT ([전문](licenses/three.txt)) |
 
 성장도표 조건 때문에 이 앱을 상업적으로 쓸 수 없어요. 광고나 유료 판매를 하려면 먼저 질병관리청에 허락을 받거나 성장 자료를 바꿔야 해요.

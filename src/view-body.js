@@ -2,7 +2,7 @@
 import b64 from './data/body.b64.js';
 import { loadBody, solveBody } from './mesh.js';
 import { Stage } from './stage.js';
-import { faceTone, faceStyle, faceMap, faceSheet } from './face.js';
+import { faceTone, faceStyle, faceMap, faceSheet, faceOld } from './face.js';
 import { sheet, closeSheet } from './ui.js';
 import * as C from './calc.js';
 import { readSheet } from './ocr.js';
@@ -46,7 +46,7 @@ const shownBody = () => ready() ? S.me : { sex: S.me.sex, age: 35, ...(S.me.sex 
 export function drawBody(morph) {
   if (!stage) return;
   const { shown } = window.AppSettings.get(), known = ready(), L = moments();
-  PAL = PALS[shown]; stage.theme(shown); stage.setTone(faceTone()); stage.setFace(fmap);
+  PAL = PALS[shown]; stage.theme(shown); stage.setTone(fmap?.tone || faceTone()); stage.setFace(fmap);
   const cur = known && at != null && L[at] && !L[at].now ? L[at] : null, goal = known && menu === 'goal' && preview;
   const m = cur && !goal ? cur.m : shownBody(), r = C.body(m), whole = mode === 'lean' ? r.lean : r.fatty;
   const colors = r => mode !== 'look' && known ? ['tr', 'la', 'ra', 'll', 'rl'].map(k => PAL[(r.seg[k][mode] || (mode === 'lean' ? r.lean : r.fatty)).level]).concat(0) : null;
@@ -176,6 +176,7 @@ function coach(m, r) {
   else if (!r.hasLean) T.push(['팔다리 근육도 비교할 수 있어요', '인바디 결과지의 부위별 값을 넣어 보세요.', 'form']);
   if (days > 45) T.push([`인바디를 잰 지 ${days}일 됐어요`, '새로 재면 변화를 볼 수 있어요.', 'form']);
   if (!S.face) T.push(['3D 몸에 내 얼굴을 입혀 보세요', '사진 한 장이면 돼요.', 'face']);
+  else if (faceOld()) T.unshift(['얼굴 사진을 한 번 다시 골라 주세요', '더 선명하고 닮은 얼굴로 바꿔 드려요.', 'face']);
   return `<div class="card"><h2>오늘의 한마디</h2><ul class="coach">${T.slice(0, 3).map(([t, d, g, p]) => `<li><button type="button" data-go="${g}"><span><b>${t}</b><small>${d}</small>${p != null ? `<i class="pg"><i style="width:${Math.max(3, Math.min(100, p))}%"></i></i>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></li>`).join('')}</ul></div>`;
 }
 const coachGo = g => g === 'form' ? openForm() : g === 'face' ? faceSheet() : (menuTo(g), $('#bMenu').scrollIntoView({ block: 'start', behavior: 'smooth' }));
@@ -300,7 +301,13 @@ export function initBody(onSave) {
   $('#boost').onchange = e => { drawBody(); if (e.target.checked && !(ready() && (hasSeg('lean') || hasSeg('fat')))) toast('부위별 값을 넣으면 차이가 보여요') };
   // 화면이 먼저 뜬 다음 3D 를 준비한다
   setTimeout(async () => {
-    try { B = await loadBody(b64); stage = new Stage($('#stage'), B); stage.ondraw = placeTags; $('#stageLoad').remove(); drawBody(); await loadFace() }
+    try {
+      // 등록한 얼굴은 몸을 준비하는 동안 뒤에서 다듬어, 처음부터 내 얼굴로 보이게 한다(오래 걸리면 몸 먼저 보여 준다)
+      const mine = S.face ? faceMap().catch(() => null) : null;
+      [B, fmap] = await Promise.all([loadBody(b64), mine && Promise.race([mine, new Promise(ok => setTimeout(ok, 2500, null))])]);
+      stage = new Stage($('#stage'), B); stage.ondraw = placeTags;
+      $('#stageLoad').remove(); drawBody(); if (mine && !fmap) await loadFace();
+    }
     catch (e) { console.error(e); stage = null; $('#stageLoad').textContent = '이 기기에서는 3D를 열 수 없어요. 아래 비교 결과는 그대로 볼 수 있어요.' }
   }, 30);
 }

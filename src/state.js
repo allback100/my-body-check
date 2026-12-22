@@ -62,11 +62,14 @@ export function clean(s) {
   return o;
 }
 const HEX = /^#[0-9a-f]{6}$/;
-// 등록한 얼굴: 작은 사진, 특징점 68개(0~1000), 피부색·머리색, 머리 모양
+const JPG = (s, max) => typeof s === 'string' && s.length <= max && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s), ints = (a, n, lo, hi) => Array.isArray(a) && a.length === n && a.every(v => Number.isFinite(v) && v >= lo && v <= hi) ? a.map(Math.round) : null;
+/* 등록한 얼굴: 얼굴 둘레 사진(img, 한 변 n), 얼굴 점 468개(L, x·y·z 를 만 배), 머리카락·살 자리(seg), 사진 밖으로 나간 폭(out), 작은 그림(pic), 피부색·머리색, 머리 모양.
+   1.8 까지는 점 68개(pts, 천 배)만 있었다. 새 방식으로 다시 찾을 때까지 그대로 둔다 */
 function cleanFace(f) {
-  if (!f || typeof f !== 'object' || typeof f.img !== 'string' || f.img.length > 240000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f.img)) return null;
-  const p = Array.isArray(f.pts) && f.pts.length === 136 && f.pts.every(v => Number.isFinite(v) && v > -500 && v < 1500) ? f.pts.map(Math.round) : null;
-  return { img: f.img, pts: p, skin: HEX.test(f.skin) ? f.skin : '', hair: HEX.test(f.hair) ? f.hair : '', style: ['short', 'bob'].includes(f.style) ? f.style : 'auto' };
+  if (!f || typeof f !== 'object' || !JPG(f.img, 900000)) return null;
+  const o = { img: f.img, skin: HEX.test(f.skin) ? f.skin : '', hair: HEX.test(f.hair) ? f.hair : '', style: ['short', 'bob'].includes(f.style) ? f.style : 'auto' }, L = f.v === 2 && ints(f.L, 1404, -20000, 30000), n = num(f.n, 128, 1024);
+  if (!L || !n) return { ...o, pts: ints(f.pts, 136, -500, 1500), ...(f.no === true ? { no: true } : {}) }; // no: 새 방식으로 못 찾은 사진
+  return { v: 2, ...o, n: Math.round(n), L, seg: JPG(f.seg, 90000) ? f.seg : '', out: ints(f.out, 4, 0, 10000) || [0, 0, 0, 0], pic: JPG(f.pic, 60000) ? f.pic : '', w: num(f.w, 1, 9999) || 0, old: f.old === true };
 }
 function cleanKid(g) {
   g = g && typeof g === 'object' ? g : {};

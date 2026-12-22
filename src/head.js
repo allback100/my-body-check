@@ -1,0 +1,67 @@
+// 사진 속 얼굴 점(478개)으로 3D 머리를 내 얼굴 모양으로 바꾸고, 정점마다 사진의 어느 자리를 비출지 정한다. three.js 와 무관한 순수 계산.
+import { AT, MIR, USE } from './data/face478.js';
+import { clamp, smooth } from './mesh.js';
+
+export const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+export const EYE_R = [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7], EYE_L = [362, 398, 384, 385, 386, 387, 388, 466, 263, 249, 390, 373, 374, 380, 381, 382];
+export const LIPS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
+export const BROW_R = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46], BROW_L = [300, 293, 334, 296, 336, 285, 295, 282, 283, 276];
+
+// 3D 머리 위의 얼굴 점 468개
+export const marks = P => AT.map(([a, b, c, u, v]) => { const w = 1 - u - v; return [0, 1, 2].map(k => P[a * 3 + k] * w + P[b * 3 + k] * u + P[c * 3 + k] * v) });
+// 눈 두 개와 입의 가운데
+const mid = (p, ids) => { const c = [0, 0]; for (const i of ids) { c[0] += p[i][0] / ids.length; c[1] += p[i][1] / ids.length } return c };
+export const anchors = p => [mid(p, EYE_R), mid(p, EYE_L), mid(p, LIPS)];
+
+// 세 점(두 눈, 입)이 a → b 로 가는 곧은 변환
+export function affine(a, b) {
+  const [p, q, r] = a, d = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]); if (Math.abs(d) < 1e-9) return p => [p[0], p[1]];
+  return ([x, y]) => { const u = ((x - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (y - p[1])) / d, v = ((q[0] - p[0]) * (y - p[1]) - (x - p[0]) * (q[1] - p[1])) / d; return [0, 1].map(k => b[0][k] + u * (b[1][k] - b[0][k]) + v * (b[2][k] - b[0][k])) };
+}
+
+/* 닮음 변환 X ≈ s·R·M + t (크기·방향·자리). Horn 의 사원수 방법 */
+export function pose(M, X, w) {
+  let W = 0; const a = [0, 0, 0], b = [0, 0, 0]; for (let i = 0; i < M.length; i++) { W += w[i]; for (let k = 0; k < 3; k++) { a[k] += w[i] * M[i][k]; b[k] += w[i] * X[i][k] } } for (let k = 0; k < 3; k++) { a[k] /= W; b[k] /= W }
+  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let mm = 0;
+  for (let i = 0; i < M.length; i++) for (let p = 0; p < 3; p++) { const u = M[i][p] - a[p]; mm += w[i] * u * u; for (let q = 0; q < 3; q++) S[p][q] += w[i] * u * (X[i][q] - b[q]) }
+  const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S;
+  const A = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, yy - xx - zz, yz + zy], [xy - yx, zx + xz, yz + zy, zz - xx - yy]], V = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+  for (let it = 0; it < 40; it++) { let p = 0, q = 1, m = 0; for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if (Math.abs(A[i][j]) > m) { m = Math.abs(A[i][j]); p = i; q = j } if (m < 1e-12) break;
+    const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.hypot(th, 1)), c = 1 / Math.hypot(t, 1), s = t * c;
+    for (let i = 0; i < 4; i++) { const u = A[i][p], v = A[i][q]; A[i][p] = c * u - s * v; A[i][q] = s * u + c * v } for (let i = 0; i < 4; i++) { const u = A[p][i], v = A[q][i]; A[p][i] = c * u - s * v; A[q][i] = s * u + c * v } for (let i = 0; i < 4; i++) { const u = V[i][p], v = V[i][q]; V[i][p] = c * u - s * v; V[i][q] = s * u + c * v } }
+  let k = 0; for (let i = 1; i < 4; i++) if (A[i][i] > A[k][k]) k = i; const [w0, x, y, z] = [0, 1, 2, 3].map(i => V[i][k]);
+  const R = [[1 - 2 * (y * y + z * z), 2 * (x * y - w0 * z), 2 * (x * z + w0 * y)], [2 * (x * y + w0 * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w0 * x)], [2 * (x * z - w0 * y), 2 * (y * z + w0 * x), 1 - 2 * (x * x + y * y)]];
+  let n = 0; for (let i = 0; i < M.length; i++) { const u = M[i].map((v, j) => v - a[j]); for (let p = 0; p < 3; p++) n += w[i] * (X[i][p] - b[p]) * (R[p][0] * u[0] + R[p][1] * u[1] + R[p][2] * u[2]) }
+  const s = n / mm, t = [0, 1, 2].map(p => b[p] - s * (R[p][0] * a[0] + R[p][1] * a[1] + R[p][2] * a[2]));
+  return { s, R, t };
+}
+
+/* 점 몇 개의 값을 공간 전체로 부드럽게 번지게 한다(거리 함수 보간). C: 점 [x,y,z][], D: 값 [][], lam: 클수록 매끈 */
+export function spread(C, D, lam) {
+  const n = C.length, m = D[0].length, N = n + 4, Q = N + m, A = Array.from({ length: N }, () => new Float64Array(Q));
+  for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A[i][j] = -Math.hypot(C[i][0] - C[j][0], C[i][1] - C[j][1], C[i][2] - C[j][2]); A[i][i] += lam; A[i][n] = A[n][i] = 1; for (let k = 0; k < 3; k++) A[i][n + 1 + k] = A[n + 1 + k][i] = C[i][k]; for (let k = 0; k < m; k++) A[i][N + k] = D[i][k] }
+  for (let c = 0; c < N; c++) { let p = c; for (let r = c + 1; r < N; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;[A[c], A[p]] = [A[p], A[c]]; const pr = A[c], d = pr[c] || 1e-12; for (let r = c + 1; r < N; r++) { const f = A[r][c] / d; if (f) { const ar = A[r]; for (let k = c; k < Q; k++) ar[k] -= f * pr[k] } } }
+  const W = Array.from({ length: m }, () => new Float64Array(N)); for (let k = 0; k < m; k++) for (let r = N - 1; r >= 0; r--) { let v = A[r][N + k]; for (let c = r + 1; c < N; c++) v -= A[r][c] * W[k][c]; W[k][r] = v / (A[r][r] || 1e-12) }
+  const Q3 = Float64Array.from(C.flat()); return (x, y, z, out) => { for (let k = 0; k < m; k++) out[k] = W[k][n] + W[k][n + 1] * x + W[k][n + 2] * y + W[k][n + 3] * z; for (let i = 0; i < n; i++) { const a = x - Q3[i * 3], b = y - Q3[i * 3 + 1], c = z - Q3[i * 3 + 2], r = -Math.sqrt(a * a + b * b + c * c); for (let k = 0; k < m; k++) out[k] += W[k][i] * r } return out };
+}
+
+/* P: 몸 정점(바로 고친다), verts: 머리·목 정점, eyes: 눈알 정점 묶음 두 개, L: 사진 속 얼굴 점 [x,y,z](0~1, 아래쪽이 +, z 는 가까울수록 -)
+   돌려주는 값: proj(x,y,z) = 사진 좌표 [u,v] */
+export function fitHead(P, verts, eyes, L, chinDrop = 1) {
+  const M = marks(P), X = M.map((_, i) => [L[i][0], -L[i][1], -L[i][2]]), low = M[152][1], brow = (M[105][1] + M[334][1]) / 2;
+  // 표정에 따라 움직이는 입·턱은 방향을 잴 때 덜 믿는다
+  const w = M.map((m, i) => .15 + .85 * smooth(low + .2 * (brow - low), low + .6 * (brow - low), m[1])), { s, R, t } = pose(M, X, w);
+  const back = p => { const d = [0, 1, 2].map(k => p[k] - t[k]); return [0, 1, 2].map(k => (R[0][k] * d[0] + R[1][k] * d[1] + R[2][k] * d[2]) / s) };
+  const yaw = Math.asin(clamp(R[2][0], -1, 1)), sym = smooth(.08, .45, Math.abs(yaw)) * .75, width = Math.abs(M[454][0] - M[234][0]), lim = width * .2;
+  const D0 = M.map((m, i) => { const u = back(X[i]); return [u[0] - m[0], u[1] - m[1], (u[2] - m[2]) * .55] });
+  // 옆을 본 사진은 가려진 쪽을 믿기 어려워서 좌우를 섞는다
+  const D = D0.map((d, i) => { const o = D0[MIR[i]], q = [(d[0] - o[0]) / 2, (d[1] + o[1]) / 2, (d[2] + o[2]) / 2], r = d.map((v, k) => v + (q[k] - v) * sym), l = Math.hypot(...r); return l > lim ? r.map(v => v * lim / l) : r });
+  const f = spread(USE.map(i => M[i]), USE.map(i => D[i]), width * .04), o = [0, 0, 0], chin = M[152], y1 = chin[1] - .05 * width, y0 = chin[1] - .75 * width;
+  for (const i of verts) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; f(x, y, z, o); const k = smooth(y0, y1, y); for (let q = 0; q < 3; q++) P[i * 3 + q] += o[q] * k }
+  for (const e of eyes) { const c = [0, 0, 0]; for (const i of e) for (let q = 0; q < 3; q++) c[q] += P[i * 3 + q] / e.length; f(...c, o); for (const i of e) { P[i * 3] += o[0]; P[i * 3 + 1] += o[1]; P[i * 3 + 2] += o[2] - .012 * width } }
+  // 사진에 비춘 자리. 얼굴 점마다 남는 작은 차이를 둘레로 나눠서 맞춘다
+  const N = marks(P), flat = (x, y, z) => [s * (R[0][0] * x + R[0][1] * y + R[0][2] * z) + t[0], -(s * (R[1][0] * x + R[1][1] * y + R[1][2] * z) + t[1])];
+  const E = Float64Array.from(USE.flatMap(i => { const p = flat(...N[i]); return [...N[i], L[i][0] - p[0], L[i][1] - p[1]] })), g = 1 / (2 * (width * .055) ** 2), far = 10 / g; // 먼 점은 영향이 없으므로 건너뛴다
+  const proj = (x, y, z) => { const p = flat(x, y, z); let a = 0, b = 0, c = .35; for (let e = 0; e < E.length; e += 5) { const u = x - E[e], v = y - E[e + 1], w = (z - E[e + 2]) * .5, d = u * u + v * v + w * w; if (d > far) continue; const k = Math.exp(-d * g); a += k * E[e + 3]; b += k * E[e + 4]; c += k } return [p[0] + a / c, p[1] + b / c] };
+  return { proj, flat, yaw, pitch: Math.asin(clamp(R[2][1], -1, 1)), scale: s, width, marks: N };
+}

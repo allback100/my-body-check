@@ -2,7 +2,7 @@
 import { $, n1, S, clean, save, reset, toast, choice, onChoice, seedHist, today, saveFile } from './state.js';
 import { stageOn } from './view-body.js';
 import { ico, IMG } from './img.js';
-import { faceSheet } from './face.js';
+import { faceSheet, facePic, faceTip } from './face.js';
 import { checkUpdate } from './update.js';
 
 /* global __VERSION__ */
@@ -26,7 +26,7 @@ const SOURCES = `<ul>
   <li>${link('https://doi.org/10.1371/journal.pone.0280897', '지구력 선수 5,260명 심폐 검사, PLoS ONE 2023')}</li>
   <li>쿠퍼연구소 벤치프레스 기준표 (미국운동협회 ACE 배포 자료)</li>
   <li>${link('https://www.openpowerlifting.org', 'OpenPowerlifting')} 공개 대회 기록</li>
-  <li>${link('https://github.com/makehumancommunity/makehuman', 'MakeHuman')} 인체 3D 모델 (CC0)</li><li>${link('https://github.com/vladmandic/face-api', 'face-api')} 사진에서 얼굴 찾기 (MIT)</li></ul>`;
+  <li>${link('https://github.com/makehumancommunity/makehuman', 'MakeHuman')} 인체 3D 모델 (CC0)</li><li>${link('https://ai.google.dev/edge/mediapipe', 'MediaPipe')} 사진에서 얼굴과 머리카락 찾기 (Apache 2.0)</li></ul>`;
 
 const device = () => `화면 정보: 폭 ${innerWidth}px, 배율 ${n1(devicePixelRatio, 2)}, 기본 글자 ${n1(parseFloat(getComputedStyle(document.documentElement).fontSize))}px, ${A.get().shown === 'dark' ? '어둡게' : '밝게'}, 3D ${stageOn() ? '켜짐' : '꺼짐'}, ${window.ReactNativeWebView ? '앱' : '브라우저'}`;
 export const showDevice = () => { const e = $('#device'); if (e) e.textContent = device() };
@@ -66,7 +66,7 @@ async function restore(e) {
 
 export function renderSet() {
   const now = A.get(), row = (k, label, note = '') => `<div class="set"><b>${label}</b>${choice('s-' + k, A.OPT[k], now[k], label).replace('class="choice"', `class="choice n${A.OPT[k].length}"`)}${note && `<p class="sub">${note}</p>`}</div>`;
-  $('#p-info').innerHTML = `<div class="card"><h2>내 얼굴</h2><div class="facerow">${S.face ? `<img class="facepic" src="${S.face.img}" alt="등록한 얼굴">` : ''}<p class="sub">${S.face?.pts ? '3D 몸에 이 얼굴을 입혔어요.' : '사진 한 장으로 3D 몸에 내 얼굴을 입힐 수 있어요.'}</p></div><button type="button" class="btn2 full" id="setFace">${S.face ? '얼굴 바꾸기' : '얼굴 등록하기'}</button></div><div class="card"><h2>화면</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
+  $('#p-info').innerHTML = `<div class="card"><h2>내 얼굴</h2><div class="facerow">${S.face ? `<img class="facepic" src="${facePic()}" alt="등록한 얼굴">` : ''}<p class="sub">${S.face ? faceTip() || '3D 몸에 이 얼굴과 머리 모양을 입혔어요.' : '사진 한 장으로 3D 몸에 내 얼굴을 입힐 수 있어요.'}</p></div><button type="button" class="btn2 full" id="setFace">${S.face ? '얼굴 바꾸기' : '얼굴 등록하기'}</button></div><div class="card"><h2>화면</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
   <div class="card"><h2>기록 관리${ico('sync')}</h2><p class="sub">입력한 값과 얼굴 사진은 이 기기에만 저장되고 어디로도 보내지 않아요. 기기를 바꾸거나 앱을 지우기 전에 백업 파일을 만들어 두세요. 백업 파일에는 얼굴 사진도 들어 있어요.</p>
   ${stale() ? `<p class="note">${ico('sync')}${S.bk ? `마지막 백업이 ${S.bk.replaceAll('-', '.')}이에요.` : '아직 백업한 적이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라지니 백업 파일을 만들어 두세요.</p>` : ''}
   <div class="btns"><button class="btn2" id="save">백업 파일 만들기</button><button class="btn2" id="load">백업 파일 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></div><div id="ask"></div>

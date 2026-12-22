@@ -20,20 +20,21 @@ export function occlusion(P, n, count, occ, s = .15, far = 20) {
   for (let i = 0; i < count; i++) {
     const nx = n[i * 3], ny = n[i * 3 + 1], nz = n[i * 3 + 2];
     // 법선에 수직인 두 축
-    const ux = Math.abs(nx) < .9 ? 1 : 0, uy = ux ? 0 : 1; let tx = uy * nz, ty = -ux * nz, tz = ux * ny - uy * nx; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+    const ux = Math.abs(nx) < .9 ? 1 : 0, uy = ux ? 0 : 1; let tx = uy * nz, ty = -ux * nz, tz = ux * ny - uy * nx; const tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1; tx /= tl; ty /= tl; tz /= tl;
     const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx;
     let o = 0;
-    for (const [a, b, c] of DIRS) {
-      const dx = tx * a + bx * b + nx * c, dy = ty * a + by * b + ny * c, dz = tz * a + bz * b + nz * c;
-      for (let k = 2; k <= far; k++) { const d = k * s; if (G[cell(P[i * 3] + dx * d, P[i * 3 + 1] + dy * d, P[i * 3 + 2] + dz * d)]) { o += 1 - k / (far + 1); break } }
+    const px = (P[i * 3] - x0) / s, py = (P[i * 3 + 1] - y0) / s, pz = (P[i * 3 + 2] - z0) / s;
+    for (let q = 0; q < DIRS.length; q++) {
+      const a = DIRS[q][0], b = DIRS[q][1], c = DIRS[q][2], dx = tx * a + bx * b + nx * c, dy = ty * a + by * b + ny * c, dz = tz * a + bz * b + nz * c;
+      for (let k = 2; k <= far; k++) if (G[((px + dx * k | 0) * Y + (py + dy * k | 0)) * Z + (pz + dz * k | 0)]) { o += 1 - k / (far + 1); break }
     }
     ao[i] = 1 - clamp(o / DIRS.length * 1.25);
   }
   return ao;
 }
 
-/* 얼굴 표시: 눈썹, 입술, 볼. 눈 중심과 입 관절을 기준으로 크기에 비례해 그린다 */
-export function face(P, verts, { eL, eR, mouth }) {
+/* 얼굴 표시: 눈썹, 입술, 볼. 눈 중심과 입 관절을 기준으로 크기에 비례해 그린다. lips: 입술 둘레 점([x,y][], 있으면 그 안쪽을 입술로 칠한다) */
+export function face(P, verts, { eL, eR, mouth, lips }) {
   const N = P.length / 3, brow = new Float32Array(N), lip = new Float32Array(N), cheek = new Float32Array(N);
   const d = Math.abs(eL[0] - eR[0]), ey = (eL[1] + eR[1]) / 2, ez = (eL[2] + eR[2]) / 2, ex = Math.abs(eL[0]);
   // 입술 앞면 z: 입 높이 가운데에서 가장 앞으로 나온 점
@@ -46,6 +47,7 @@ export function face(P, verts, { eL, eR, mouth }) {
     if (bx > -.08 && bx < 1.08) { const t = clamp(bx), cy = ey + .27 * d + Math.sin(t * Math.PI * .85) * .06 * d - t * .03 * d, w = (.15 - .08 * t) * d; brow[i] = smooth(1.1, .55, Math.abs(y - cy) / w) * smooth(-.08, .06, bx) * (1 - smooth(.96, 1.08, bx)) }
     // 입술: 가로로 긴 타원, 윗입술은 조금 얇다
     if (z > fz - .22 * d && z < fz + .05 * d) { const ry = y > my ? .11 * d : .13 * d, e = (x / (.36 * d)) ** 2 + ((y - my) / ry) ** 2; lip[i] = smooth(1.15, .5, e) * smooth(fz - .22 * d, fz - .1 * d, z) }
+    if (lips) { let r = 9e9, odd = false; for (let a = 0, b = lips.length - 1; a < lips.length; b = a++) { const [x0, y0] = lips[a], [x1, y1] = lips[b], vx = x1 - x0, vy = y1 - y0, t = clamp(((x - x0) * vx + (y - y0) * vy) / (vx * vx + vy * vy || 1)); r = Math.min(r, Math.hypot(x - x0 - t * vx, y - y0 - t * vy)); if ((y0 > y) !== (y1 > y) && x < x0 + (y - y0) * vx / vy) odd = !odd } lip[i] = smooth(-.03 * d, .045 * d, odd ? r : -r) * (z > ez - .1 * d ? 1 : 0) }
     // 볼: 눈 아래 바깥쪽을 아주 옅게
     const ce = Math.hypot(ax - ex * 1.12, (y - (ey - .5 * d)) * 1.2) / (.42 * d); cheek[i] = smooth(1, 0, ce) * .55;
   }

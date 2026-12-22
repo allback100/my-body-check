@@ -40,6 +40,6 @@ initSet(() => { resetGrow(); resetMode(); all(); loadFace() });
 // 얼굴을 새로 입히면 내 몸 화면에서 얼굴 가까이 보여 준다
 initFace(zoom => { avatar(); renderBody(); if (zoom) { go('body'); save(); scrollTo({ top: 0 }) } loadFace(zoom) });
 all();
-upgrade(() => { avatar(); renderBody(); loadFace() });
+setTimeout(upgrade, 2500, () => { avatar(); renderBody(); loadFace() }); // 앱이 다 뜬 다음에
 checkUpdate();
 claudeDownloads(); // 아티팩트 화면이면 저장 기능을 미리 준비해 둔다
