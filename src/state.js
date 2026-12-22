@@ -15,7 +15,10 @@ export const LIM = { age: [10, 100, '나이'], cm: [90, 230, '키'], kg: [15, 30
 export const SEGLIM = { lean: { arm: [.2, 10], trunk: [4, 60], leg: [1, 25] }, fat: { arm: [.05, 15], trunk: [.1, 60], leg: [.1, 25] } };
 export const DATE = /^\d{4}-\d\d-\d\d$/;
 
-export function cleanFit(i) {
+export function cleanFit(i) { const r = fitBody(i); if (r && DATE.test(i.d)) r.d = i.d; return r }
+// 같은 운동인지(순위에는 운동마다 최신 기록 하나만 쓴다)
+export const sameFit = (a, b) => a.k === b.k && a.ex === b.ex && a.type === b.type;
+function fitBody(i) {
   if (!i) return null;
   if (i.k === 'lift' && Object.hasOwn(C.LIFTS, i.ex)) {
     const r = { k: 'lift', ex: i.ex, kg: num(i.kg, 1, 600), reps: num(i.reps, 1, 50), sets: num(i.sets, 1, 20), spare: C.SPARE.some(s => s[0] === i.spare) ? i.spare : '1' };
@@ -31,10 +34,11 @@ export function cleanFit(i) {
 export function clean(s) {
   const o = {
     tab: 'body', me: { sex: 'M', age: null, cm: null, kg: null, pbf: null, smm: null, seg: { lean: {}, fat: {} } },
-    fit: { group: 'general', items: [] }, grow: { sex: 'M', birth: '', by: 'months', items: [] },
-    hist: [], bk: '', face: '', tone: null,
+    fit: { group: 'general', items: [], log: [] }, kids: [], kid: 0, grow: null,
+    hist: [], bk: '', face: null, goal: null, demo: false,
   };
-  if (!s || typeof s !== 'object') return o;
+  const cleanKids = a => { o.kids = (a.length ? a : [{}]).slice(0, 6).map(cleanKid); o.kid = Math.min(num(s?.kid, 0, 5) | 0, o.kids.length - 1); o.grow = o.kids[o.kid]; return o };
+  if (!s || typeof s !== 'object') return cleanKids([]);
   if (['body', 'fit', 'grow', 'info'].includes(s.tab)) o.tab = s.tab;
   const m = s.me || {};
   if (m.sex === 'F') o.me.sex = 'F';
@@ -43,24 +47,38 @@ export function clean(s) {
   const f = s.fit || {};
   if (f.group === 'athlete') o.fit.group = 'athlete';
   for (const i of Array.isArray(f.items) ? f.items.slice(0, 60) : []) { const r = cleanFit(i); if (r) o.fit.items.push(r) }
-  const g = s.grow || {};
-  if (g.sex === 'F') o.grow.sex = 'F';
-  if (DATE.test(g.birth)) o.grow.birth = g.birth;
-  if (g.by === 'date') o.grow.by = 'date';
-  for (const i of Array.isArray(g.items) ? g.items.slice(0, 240) : []) {
-    const r = { m: num(i?.m, 0, 227), cm: num(i?.cm, 30, 220), kg: num(i?.kg, 1, 200) };
-    if (r.m != null && (r.cm || r.kg)) o.grow.items.push(r);
-  }
-  o.grow.items.sort((a, b) => a.m - b.m);
+  for (const i of Array.isArray(f.log) ? f.log.slice(-400) : []) { const r = cleanFit(i); if (r) o.fit.log.push(r) }
+  o.fit.log.sort((a, b) => (a.d || '') < (b.d || '') ? -1 : (a.d || '') > (b.d || '') ? 1 : 0);
+  // 아이 여러 명. 예전에는 한 명(grow)만 있었다. grow 는 늘 지금 보는 아이를 가리킨다
+  cleanKids(Array.isArray(s.kids) && s.kids.length ? s.kids : [s.grow]);
   // 인바디 변화 기록: 잰 날짜마다 하나
   const seen = new Set();
   for (const i of Array.isArray(s.hist) ? s.hist.slice(-300) : []) { const r = cleanMe(i); if (r && DATE.test(i?.d) && !seen.has(i.d)) { seen.add(i.d); o.hist.push({ d: i.d, ...r }) } }
   o.hist.sort((a, b) => a.d < b.d ? -1 : 1);
   if (DATE.test(s.bk)) o.bk = s.bk;
-  if (typeof s.face === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.face) && s.face.length < 40000) o.face = s.face;
-  if (o.face && s.tone && typeof s.tone === 'object') { const t = {}; for (const k of ['skin', 'hair']) if (/^#[0-9a-f]{6}$/.test(s.tone[k])) t[k] = s.tone[k]; if (t.skin || t.hair) o.tone = t }
+  o.demo = s.demo === true && !o.hist.length;
+  o.face = cleanFace(typeof s.face === 'string' ? { img: s.face, ...s.tone } : s.face);
+  if (s.goal && typeof s.goal === 'object') { const kg = num(s.goal.kg, 20, 250), pbf = num(s.goal.pbf, 3, 60), F = s.goal.from || {}, fk = num(F.kg, 15, 300), fp = num(F.pbf, 3, 65); if (kg != null && pbf != null && fk != null && fp != null && DATE.test(F.d)) o.goal = { kg, pbf, from: { d: F.d, kg: fk, pbf: fp } } }
   return o;
 }
+const HEX = /^#[0-9a-f]{6}$/;
+// 등록한 얼굴: 작은 사진, 특징점 68개(0~1000), 피부색·머리색, 머리 모양
+function cleanFace(f) {
+  if (!f || typeof f !== 'object' || typeof f.img !== 'string' || f.img.length > 240000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f.img)) return null;
+  const p = Array.isArray(f.pts) && f.pts.length === 136 && f.pts.every(v => Number.isFinite(v) && v > -500 && v < 1500) ? f.pts.map(Math.round) : null;
+  return { img: f.img, pts: p, skin: HEX.test(f.skin) ? f.skin : '', hair: HEX.test(f.hair) ? f.hair : '', style: ['short', 'bob'].includes(f.style) ? f.style : 'auto' };
+}
+function cleanKid(g) {
+  g = g && typeof g === 'object' ? g : {};
+  const k = { name: typeof g.name === 'string' ? g.name.replace(/[<>&"'`]/g, '').trim().slice(0, 8) : '', sex: g.sex === 'F' ? 'F' : 'M', birth: DATE.test(g.birth) ? g.birth : '', by: g.by === 'date' ? 'date' : 'months', pa: num(g.pa, 120, 230), ma: num(g.ma, 120, 230), items: [] };
+  for (const i of Array.isArray(g.items) ? g.items.slice(0, 240) : []) {
+    const r = { m: num(i?.m, 0, 227), cm: num(i?.cm, 30, 220), kg: num(i?.kg, 1, 200) };
+    if (r.m != null && (r.cm || r.kg)) k.items.push(r);
+  }
+  k.items.sort((a, b) => a.m - b.m); return k;
+}
+export const newKid = () => cleanKid({});
+export const kidName = (k, i) => k.name || (S.kids.length > 1 ? `아이 ${i + 1}` : '우리 아이');
 // 내 몸 값 하나를 검사한다. 필수 값이 빠지면 null
 export function cleanMe(m) {
   if (!m || typeof m !== 'object') return null;
@@ -71,13 +89,18 @@ export function cleanMe(m) {
 }
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
 // 변화 기록이 생기기 전에 넣어 둔 값은 오늘 기록으로 한 번 옮겨 둔다
-export function seedHist(o) { const r = cleanMe(o.me); if (!o.hist.length && r) o.hist.push({ d: today(), ...r }); return o }
+export function seedHist(o) {
+  // 예시 몸은 내 기록이 아니므로 다시 열면 지운다
+  if (o.demo) { o.demo = false; o.me = clean().me }
+  const r = cleanMe(o.me); if (!o.hist.length && r) o.hist.push({ d: today(), ...r });
+  // '지금 몸'은 늘 가장 최근 기록이다
+  const l = o.hist.at(-1); if (l && !(r && ['sex', 'age', 'cm', 'kg', 'pbf'].every(k => r[k] === l[k]))) { const { d, ...m } = structuredClone(l); o.me = m } return o }
 // 같은 날 기록은 새 값으로 바꾼다
-export function putHist(d, m) { S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
+export function putHist(d, m) { S.demo = false; S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
 
 const read = () => { try { return seedHist(clean(JSON.parse(localStorage.getItem(KEY)))) } catch { return clean() } };
 export const S = read();
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { toast('저장 공간이 막혀 있어서 앱을 닫으면 입력값이 사라져요') } }
+export function save() { if (typeof window !== 'undefined') setTimeout(() => dispatchEvent(new Event('saved'))); try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { toast('저장 공간이 막혀 있어서 앱을 닫으면 입력값이 사라져요') } }
 export function reset(tab) { Object.assign(S, clean({ tab })); save() }
 export const ready = () => { const m = S.me; return m.age != null && m.cm != null && m.kg != null && m.pbf != null };
 
@@ -86,7 +109,7 @@ export function toast(t) { const e = $('#toast'); e.textContent = t; clearTimeou
 if (typeof window !== 'undefined') window.appToast = toast; // 안드로이드 앱이 알림을 띄울 때 쓴다
 
 /* 입력 부품 */
-export const field = (id, label, unit, v, x = '') => `<label class="f ${x}"><span>${label}</span><div class="in u"><input id="${id}" inputmode="decimal" autocomplete="off" value="${v ?? ''}"><em>${unit}</em></div></label>`;
+export const field = (id, label, unit, v, x = '', ph = '') => `<label class="f ${x}"><span>${label}</span><div class="in u"><input id="${id}" inputmode="decimal" autocomplete="off" value="${v ?? ''}" placeholder="${ph}"><em>${unit}</em></div></label>`;
 export const select = (id, label, opts, v, x = '') => `<label class="f ${x}"><span>${label}</span><select id="${id}">${opts.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 export const choice = (id, opts, v, label) => `<div class="choice" id="${id}" role="group" aria-label="${label}">${opts.map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
 export const onChoice = (id, f) => $('#' + id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); f(b.dataset.v) });

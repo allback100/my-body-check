@@ -2,6 +2,8 @@
 import { $, n1, S, clean, save, reset, toast, choice, onChoice, seedHist, today, saveFile } from './state.js';
 import { stageOn } from './view-body.js';
 import { ico, IMG } from './img.js';
+import { faceSheet } from './face.js';
+import { checkUpdate } from './update.js';
 
 /* global __VERSION__ */
 const A = window.AppSettings;
@@ -10,11 +12,11 @@ let refresh = () => {};
 export const initSet = f => { refresh = f };
 
 const BASIS = `<h3>100명 중 등수</h3><p>기준 자료에서 내 값보다 앞선 사람의 비율을 100명으로 바꾼 값이에요. 실제로 100명을 줄 세운 결과는 아니에요.</p>
-  <h3>3D 몸</h3><p>키를 맞춘 다음, 체중과 체지방률로 계산한 부피와 같아질 때까지 체형을 맞춰요. 얼굴, 골격, 자세는 실제와 달라요.</p>
+  <h3>3D 몸</h3><p>키를 맞춘 다음, 체중과 체지방률로 계산한 부피와 같아질 때까지 체형을 맞춰요. 골격과 자세는 실제와 달라요. 얼굴은 사진에서 눈·코·입·턱 등 68개 점을 찾아 3D 머리에 맞춰 입혀요. 사진은 기기 밖으로 나가지 않아요.</p>
   <h3>근육과 지방</h3><p>2022~2023년 국민건강영양조사에서 인바디로 잰 한국인 10,140명의 나이대별 중간값과 비교해요. 부위별 평균은 전체 중간값을 인바디의 부위별 비율로 나눠 추정했어요. 그래서 결과지에 있는 표준 대비 %와 다를 수 있어요. 몸통 근육에는 장기 무게도 들어 있어요.</p>
   <h3>근력</h3><p>무게와 횟수로 한 번에 들 수 있는 최대 무게를 추정해요. 일반 벤치프레스는 미국 쿠퍼연구소 기준표, 운동선수는 파워리프팅 대회 최고 기록을 써요. 나머지 기구는 여기서 환산한 추정값이에요. 기구 회사마다 무게감이 달라서 오차가 커요.</p>
   <h3>심폐 지구력</h3><p>거리, 시간, 힘든 정도로 심폐 점수를 추정해요. 심폐 점수는 1분 동안 몸무게 1kg당 쓸 수 있는 산소의 양(최대산소섭취량, ml)이에요. 일반은 미국 성인 검사 22,379건, 운동선수는 꾸준히 훈련하는 러너와 사이클 선수 5,260명의 자료예요. 전력으로 달린 기록일수록 정확해요.</p>
-  <h3>성장</h3><p>질병관리청 2017 소아청소년 성장도표로 계산해요.</p>`;
+  <h3>성장</h3><p>질병관리청 2017 소아청소년 성장도표로 계산해요. 예상 키는 지금 등수가 그대로 이어질 때의 값과, 부모 키의 평균에 남아는 6.5cm를 더하고 여아는 빼는 방법으로 구해요.</p>`;
 const SOURCES = `<ul>
   <li>${link('https://knhanes.kdca.go.kr/knhanes/grtcht/main.do', '질병관리청·대한소아청소년과학회, 2017 소아청소년 성장도표')} (출처표시, 상업적 이용금지)</li>
   <li>${link('https://www.mdpi.com/2072-6643/18/8/1170', '한국인 제지방지수·체지방지수 기준값, Nutrients 2026')}</li>
@@ -24,13 +26,13 @@ const SOURCES = `<ul>
   <li>${link('https://doi.org/10.1371/journal.pone.0280897', '지구력 선수 5,260명 심폐 검사, PLoS ONE 2023')}</li>
   <li>쿠퍼연구소 벤치프레스 기준표 (미국운동협회 ACE 배포 자료)</li>
   <li>${link('https://www.openpowerlifting.org', 'OpenPowerlifting')} 공개 대회 기록</li>
-  <li>${link('https://github.com/makehumancommunity/makehuman', 'MakeHuman')} 인체 3D 모델 (CC0)</li></ul>`;
+  <li>${link('https://github.com/makehumancommunity/makehuman', 'MakeHuman')} 인체 3D 모델 (CC0)</li><li>${link('https://github.com/vladmandic/face-api', 'face-api')} 사진에서 얼굴 찾기 (MIT)</li></ul>`;
 
 const device = () => `화면 정보: 폭 ${innerWidth}px, 배율 ${n1(devicePixelRatio, 2)}, 기본 글자 ${n1(parseFloat(getComputedStyle(document.documentElement).fontSize))}px, ${A.get().shown === 'dark' ? '어둡게' : '밝게'}, 3D ${stageOn() ? '켜짐' : '꺼짐'}, ${window.ReactNativeWebView ? '앱' : '브라우저'}`;
 export const showDevice = () => { const e = $('#device'); if (e) e.textContent = device() };
 
 /* 백업 파일 */
-const summary = s => [s.me.cm && '내 몸 정보', s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.grow.items.length && `성장 기록 ${s.grow.items.length}개`].filter(Boolean).join(', ');
+const summary = s => [s.me.cm && '내 몸 정보', s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
 // 파일 내용을 검사해서 쓸 수 있는 기록만 돌려준다. 이 앱의 파일이 아니면 null
 export function readBackup(text) {
   let o; try { o = JSON.parse(text) } catch { return null }
@@ -64,15 +66,16 @@ async function restore(e) {
 
 export function renderSet() {
   const now = A.get(), row = (k, label, note = '') => `<div class="set"><b>${label}</b>${choice('s-' + k, A.OPT[k], now[k], label).replace('class="choice"', `class="choice n${A.OPT[k].length}"`)}${note && `<p class="sub">${note}</p>`}</div>`;
-  $('#p-info').innerHTML = `<div class="card"><h2>화면</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
-  <div class="card"><h2>기록 관리${ico('sync')}</h2><p class="sub">입력한 값은 이 기기의 브라우저에만 저장되고 어디로도 보내지 않아요. 기기를 바꾸거나 브라우저 기록을 지우기 전에 백업 파일을 만들어 두세요.</p>
+  $('#p-info').innerHTML = `<div class="card"><h2>내 얼굴</h2><div class="facerow">${S.face ? `<img class="facepic" src="${S.face.img}" alt="등록한 얼굴">` : ''}<p class="sub">${S.face?.pts ? '3D 몸에 이 얼굴을 입혔어요.' : '사진 한 장으로 3D 몸에 내 얼굴을 입힐 수 있어요.'}</p></div><button type="button" class="btn2 full" id="setFace">${S.face ? '얼굴 바꾸기' : '얼굴 등록하기'}</button></div><div class="card"><h2>화면</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
+  <div class="card"><h2>기록 관리${ico('sync')}</h2><p class="sub">입력한 값과 얼굴 사진은 이 기기에만 저장되고 어디로도 보내지 않아요. 기기를 바꾸거나 앱을 지우기 전에 백업 파일을 만들어 두세요. 백업 파일에는 얼굴 사진도 들어 있어요.</p>
   ${stale() ? `<p class="note">${ico('sync')}${S.bk ? `마지막 백업이 ${S.bk.replaceAll('-', '.')}이에요.` : '아직 백업한 적이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라지니 백업 파일을 만들어 두세요.</p>` : ''}
   <div class="btns"><button class="btn2" id="save">백업 파일 만들기</button><button class="btn2" id="load">백업 파일 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></div><div id="ask"></div>
   <div class="btns"><button class="btn2 danger" id="wipe">입력한 값 모두 지우기</button></div><p class="sub" style="margin-top:8px">화면색과 글자 크기는 그대로 남아요.</p></div>
-  <div class="card info"><h2>앱 정보</h2><p class="ver"><img src="${IMG.logo}" alt="" aria-hidden="true">내몸체크 ${__VERSION__}</p><details><summary>순위 계산 방법</summary>${BASIS}</details><details><summary>자료 출처</summary>${SOURCES}</details>
+  <div class="card info"><h2>앱 정보</h2><p class="ver"><img src="${IMG.logo}" alt="" aria-hidden="true">내몸체크 ${__VERSION__}</p><button type="button" class="btn2 full" id="upd">새 버전 확인하기</button><details><summary>순위 계산 방법</summary>${BASIS}</details><details><summary>자료 출처</summary>${SOURCES}</details>
   <p class="note">건강 상태를 진단하는 앱이 아니에요. 몸에 이상이 있거나 아이 성장이 걱정되면 병원에서 확인하세요.</p><p class="sub" id="device" style="margin-top:12px"></p></div>`;
   showDevice();
   for (const k in A.OPT) onChoice('s-' + k, v => A.set(k, v));
+  $('#setFace').onclick = faceSheet; $('#upd').onclick = () => checkUpdate(true);
   $('#save').onclick = backup;
   $('#load').onclick = () => $('#file').click();
   $('#file').onchange = restore;

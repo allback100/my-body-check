@@ -8,4 +8,4 @@ export async function bundle(){
   // 그림: 'img:이름.webp' 를 파일 안에 넣은 data 주소로 바꾼다(파일 하나로 동작하도록)
   return html.replace(/img:([a-z0-9-]+)\.(webp|png)/g,(m,n,e)=>`data:image/${e};base64,`+fs.readFileSync(`src/img/${n}.${e}`).toString('base64'));
 }
-if(import.meta.url===pathToFileURL(process.argv[1]).href){const h=await bundle();fs.writeFileSync('index.html',h);console.log('index.html',(Buffer.byteLength(h)/1e6).toFixed(2)+'MB')}
+if(import.meta.url===pathToFileURL(process.argv[1]).href){const h=await bundle();fs.writeFileSync('index.html',h);fs.writeFileSync('version.json',JSON.stringify({version:JSON.parse(fs.readFileSync('package.json','utf8')).version})+'\n');console.log('index.html',(Buffer.byteLength(h)/1e6).toFixed(2)+'MB')}

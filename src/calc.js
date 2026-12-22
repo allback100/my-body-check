@@ -121,3 +121,26 @@ export function overall(list){const by={};for(const r of list)(by[r.cat]??=[]).p
   const cats=CATS.filter(([k])=>by[k]).map(([k,name])=>{const z=by[k].reduce((a,b)=>a+b)/by[k].length,pct=pctOf(z);return{k,name,z,pct,rank:rankOf(pct),n:by[k].length}});
   if(!cats.length)return null;const z=cats.reduce((a,c)=>a+c.z,0)/cats.length,pct=pctOf(z);return{cats,z,pct,rank:rankOf(pct)}}
 export const bestTime=(vo2,km)=>{let a=2,b=600;for(let i=0;i<40;i++){const t=(a+b)/2,v=km*1000/t;(-4.6+.182258*v+.000104*v*v)/share(t)>vo2?a=t:b=t}return(a+b)/2};
+
+// 목표 몸: 부위별 값은 지금의 좌우·부위 비율을 그대로 두고 전체 양만 바꾼다
+export function goalBody(m, g) {
+  const f0 = m.kg * m.pbf / 100, l0 = m.kg - f0, f1 = g.kg * g.pbf / 100, l1 = g.kg - f1, k = { lean: l1 / l0, fat: f1 / Math.max(.1, f0) }, seg = { lean: {}, fat: {} };
+  for (const t of ['lean', 'fat']) for (const p in m.seg[t]) seg[t][p] = m.seg[t][p] * k[t];
+  return { ...m, kg: g.kg, pbf: g.pbf, smm: m.smm == null ? null : m.smm * k.lean, seg };
+}
+// 목표까지 온 정도(%): 체중과 체지방률이 움직인 비율의 평균
+export function progress(g, m) {
+  const one = (a, b, c) => Math.abs(b - a) < .05 ? null : (c - a) / (b - a), v = [one(g.from.kg, g.kg, m.kg), one(g.from.pbf, g.pbf, m.pbf)].filter(x => x != null);
+  return v.length ? Math.round(clamp(v.reduce((a, b) => a + b) / v.length, 0, 1) * 100) : 100;
+}
+
+/* 다 자라면 키가 얼마나 될까: 지금 등수를 그대로 지킬 때의 키, 부모 키로 본 키 */
+export function adult(G, it, h) {
+  const own = h && it.m >= 24 ? lmsX(lmsAt('height', G.sex, 227), h.z) : null, mid = G.pa && G.ma ? (G.pa + G.ma + (G.sex === 'M' ? 13 : -13)) / 2 : null;
+  return { own, mid };
+}
+// 바로 앞 기록(6개월 넘게 떨어진 것)과 비교한 자라는 속도
+export function speed(G, it) {
+  const p = G.items.filter(x => x.cm && it.cm && it.m - x.m >= 6).at(-1); if (!p) return null;
+  const y = (it.m - p.m) / 12, a = lmsAt('height', G.sex, p.m), b = lmsAt('height', G.sex, it.m); return { from: p.m, v: (it.cm - p.cm) / y, avg: (b[1] - a[1]) / y };
+}

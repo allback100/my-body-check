@@ -38,21 +38,25 @@ Body model: MakeHuman base mesh (CC0)
 <script>/*HEAD*/</script>
 </head>
 <body>
-<header class="top"><h1><button type="button" class="home" id="home" aria-label="내몸체크, 처음 화면(내 몸)으로 가기"><img class="logo" src="img:logo.webp" alt="" aria-hidden="true">내몸체크</button></h1><img class="ava" id="ava" alt="내 얼굴" hidden><p id="who"></p></header>
+<header class="top"><h1><button type="button" class="home" id="home" aria-label="내몸체크, 처음 화면(내 몸)으로 가기"><img class="logo" src="img:logo.webp" alt="" aria-hidden="true">내몸체크</button></h1><button type="button" class="avab" id="avaB" aria-label="내 얼굴 등록하기"><img class="ava" id="ava" alt="" hidden><span id="avaN" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span></button><p id="who"></p></header>
 <main>
 <section id="p-body" class="page" role="tabpanel" aria-labelledby="t-body">
   <div class="stage" id="stage">
     <div class="stage-load" id="stageLoad">3D 몸을 만드는 중</div>
     <p class="stage-cap" id="stageCap"></p>
     <div id="tags" aria-hidden="true"></div>
+    <div class="seg paint" id="paint" role="group" aria-label="색칠 방식">
+      <button data-v="look" aria-pressed="true">모습</button><button data-v="lean" aria-pressed="false">근육</button><button data-v="fat" aria-pressed="false">지방</button>
+    </div>
     <div class="views" id="views" role="group" aria-label="보는 방향">
-      <button data-v="0">앞</button><button data-v="1.5708">오른쪽</button><button data-v="3.1416">뒤</button><button data-v="-1.5708">왼쪽</button>
+      <button data-v="0">앞</button><button data-v="1.5708">오른쪽</button><button data-v="3.1416">뒤</button><button data-v="-1.5708">왼쪽</button><button id="vFace" aria-pressed="false">얼굴</button>
     </div>
   </div>
-  <div class="stage-opt"><div class="seg paint" id="paint" role="group" aria-label="색칠 방식">
-      <button data-v="look" aria-pressed="true">모습</button><button data-v="lean" aria-pressed="false">근육</button><button data-v="fat" aria-pressed="false">지방</button>
-  </div><label class="check"><input type="checkbox" id="cmp"><span>같은 키의 평균 몸과 나란히</span></label><label class="check"><input type="checkbox" id="boost"><span>부위 차이 3배로 키워 보기</span></label>
-  <button type="button" class="btn2 cam mixbtn" id="mixOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="13" height="16" rx="2"/><circle cx="9.5" cy="9" r="2"/><path d="M6 17q3.5-5 7 0"/><path d="M18 8v8M20.5 10.5v3" stroke-dasharray="2 2"/></svg>내 사진과 겹쳐 보기</button><input type="file" id="mixFile" accept="image/*" hidden></div>
+  <div class="stage-opt">
+    <div class="seg menu" id="bMenu" role="group" aria-label="내 몸 메뉴"></div>
+    <div class="time" id="time" hidden></div>
+    <div class="opts"><label class="chip"><input type="checkbox" id="cmp"><span>평균과 나란히</span></label><label class="chip" id="boostL" hidden><input type="checkbox" id="boost"><span>차이 3배로 크게</span></label><button type="button" class="chip" id="mixOpen">내 사진과 겹치기</button><input type="file" id="mixFile" accept="image/*" hidden></div>
+  </div>
   <div id="bodyOut"></div>
   <div id="bodyForm"></div>
 </section>
@@ -60,6 +64,7 @@ Body model: MakeHuman base mesh (CC0)
 <section id="p-grow" class="page" role="tabpanel" aria-labelledby="t-grow" hidden></section>
 <section id="p-info" class="page" role="tabpanel" aria-labelledby="t-info" hidden></section>
 </main>
+<button type="button" class="fab" id="fab" hidden></button>
 <nav class="tabs" role="tablist" aria-label="화면">
   <button role="tab" id="t-body" aria-controls="p-body" data-p="body"><img class="ti" src="img:t-body.webp" alt="" aria-hidden="true">내 몸</button>
   <button role="tab" id="t-fit" aria-controls="p-fit" data-p="fit"><img class="ti" src="img:t-fit.webp" alt="" aria-hidden="true">체력</button>

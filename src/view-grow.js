@@ -1,7 +1,8 @@
 // '아이 성장' 화면: 개월별 키·몸무게 순위와 성장 곡선
 import * as C from './calc.js';
 import { ill } from './img.js';
-import { $, n1, S, save, toast, num, DATE, field, choice, onChoice, val, mark, crowd, today, dateField, dateVal, bindDate } from './state.js';
+import { $, n1, S, save, toast, num, DATE, field, choice, onChoice, val, mark, crowd, today, dateField, dateVal, bindDate, newKid, kidName } from './state.js';
+import { sheet, closeSheet } from './ui.js';
 
 let metric = 'height', picked = null, look = 'dots';
 const lineup = (rank, label, big, small) => { let b = ''; for (let i = 1; i <= 100; i++) { const hh = 96 - (i - 1) * .5, me = i === rank; b += `<rect x="${(i - 1) * 2 + .3}" y="${110 - hh}" width="1.4" height="${hh}" rx=".7" fill="${me ? 'var(--me)' : i < rank ? 'var(--ahead)' : 'var(--behind)'}"${me ? ' stroke="var(--me)" stroke-width="1.2"' : ''}/>` }
@@ -32,28 +33,74 @@ export function renderGrow() {
   const G = S.grow, el = $('#p-grow'), kid = G.sex === 'M' ? '남아' : '여아';
   if (picked == null || !G.items[picked]) picked = G.items.length - 1;
   const it = G.items[picked];
-  let h = '<div>';
+  let h = kidBar() + '<div>';
   if (it) {
     const r = C.growth({ sex: G.sex, months: it.m, cm: it.cm, kg: it.kg }), main = r.height || r.weight;
-    h += `<div class="card"><h2>${ageText(it.m)} ${kid}, 또래 100명과 비교</h2>
+    h += `<div class="card"><h2>${ageText(it.m)} ${G.name ? `${G.name}` : kid}, 또래 100명과 비교</h2>
     <p class="sub">같은 개월의 한국 ${kid} 100명을 ${r.height ? '키가 큰' : '몸무게가 무거운'} 순서로 세워 본 거예요. <b>1등이 가장 ${r.height ? '크고' : '무겁고'}, 100등이 가장 ${r.height ? '작아요' : '가벼워요'}.</b> 50등 안팎이면 딱 평균이에요.</p>
     <div class="lookp">${choice('gLook', [['dots', '점 100개'], ['line', '줄 세우기']], look, '등수 그림 모양')}</div>${look === 'line' ? `<div class="lineup">${lineup(main.rank, `${r.height ? '키' : '몸무게'} 100명 중 ${main.rank}등`, r.height ? '큼' : '무거움', r.height ? '작음' : '가벼움')}</div><p class="big lub">${main.rank}등<small>/ 100명</small></p><p class="gv ${tone(main.pct)}">${say(r.height ? 'height' : 'weight', main.pct)}</p><p class="sub dotnote">100명이 ${r.height ? '키' : '몸무게'} 순서대로 줄을 섰어요. <b>진한 막대</b>가 우리 아이예요. 막대 높이는 순서를 보기 쉽게 그린 그림이에요.</p>` : `<div class="crowd">${crowd(main.rank, `${r.height ? '키' : '몸무게'} 100명 중 ${main.rank}등`)}<div><p class="big">${main.rank}등<small>/ 100명</small></p><p class="gv ${tone(main.pct)}">${say(r.height ? 'height' : 'weight', main.pct)}</p></div></div>
     <p class="sub dotnote">점 100개가 또래 100명이에요. <b>큰 점</b>이 우리 아이, 왼쪽 위가 1등이에요.</p>`}
     <div class="gms">${r.height ? meter('키', it.cm, 'cm', 'height', r.height) : ''}${r.weight ? meter('몸무게', it.kg, 'kg', 'weight', r.weight) : ''}${r.bmi ? meter('체질량지수(BMI)', r.bmi.value, '', 'bmi', r.bmi) : ''}</div>${r.notes.map(n => `<p class="note ${n.k}">${n.t}</p>`).join('')}</div>
-    <div class="card"><h2>성장 곡선</h2><div style="margin-top:8px">${choice('gMet', [['height', '키'], ['weight', '몸무게'], ['bmi', 'BMI']], metric, '성장 곡선 항목')}</div><div class="chart" id="gChart"></div></div>`;
-  } else h += `<div class="card"><div class="illrow"><div><h2>우리 아이는 100명 중 몇 등일까요?</h2><p class="sub">태어난 날부터 만 18세 11개월까지, 개월 수가 같은 한국 아이들과 키와 몸무게를 비교해요.</p></div>${ill('boy')}</div></div>`;
-  h += `</div><div><form class="card" id="fg" novalidate><h2>키와 몸무게 기록</h2><div class="grid" style="margin-top:10px"><div class="wide">${choice('gSex', [['M', '남아'], ['F', '여아']], G.sex, '성별')}</div><div class="wide">${choice('gBy', [['months', '개월 수로'], ['date', '생년월일로']], G.by, '나이 입력 방법')}</div>
-  ${G.by === 'date' ? `${dateField('gBirth', '아이 생년월일', G.birth, { minY: Y0 - 19, maxY: Y0, x: 'wide' })}${dateField('gDay', '키·몸무게를 잰 날', today(), { minY: Y0 - 19, maxY: Y0, x: 'wide' })}` : field('gM', '만 나이를 개월로', '개월', '', 'wide') + '<p class="sub wide">만 7세 3개월이면 7 × 12 + 3 = 87개월이에요.</p>'}${field('gCm', '키', 'cm', '')}${field('gKg', '몸무게', 'kg', '')}</div><p class="err" id="gErr" role="alert"></p><button class="btn">기록 추가</button></form>`;
+    <div class="card"><h2>성장 곡선</h2><div style="margin-top:8px">${choice('gMet', [['height', '키'], ['weight', '몸무게'], ['bmi', 'BMI']], metric, '성장 곡선 항목')}</div><div class="chart" id="gChart"></div></div>${future(G, it, r)}`;
+  } else h += `<div class="card"><div class="illrow"><div><h2>우리 아이는 100명 중 몇 등일까요?</h2><p class="sub">태어난 날부터 만 18세 11개월까지, 개월 수가 같은 한국 아이들과 키와 몸무게를 비교해요.</p></div>${ill('boy')}</div><button type="button" class="btn" id="gAdd1">키와 몸무게 넣기</button></div>`;
+  h += '</div><div>';
   if (G.items.length) h += `<div class="card"><h2>개월별 기록</h2>${G.items.map((x, n) => { const r = C.growth({ sex: G.sex, months: x.m, cm: x.cm, kg: x.kg }); return `<div class="rec"><div><b>${ageText(x.m)}</b><p>${[x.cm && n1(x.cm) + 'cm', x.kg && n1(x.kg) + 'kg'].filter(Boolean).join(', ')}</p><p class="gv ${tone((r.height || r.weight).pct)}">${say(r.height ? 'height' : 'weight', (r.height || r.weight).pct)}</p></div><button class="btn2" data-pick="${n}" aria-pressed="${n === picked}">${n === picked ? '보는 중' : r.height ? `키 ${r.height.rank}등` : `몸무게 ${r.weight.rank}등`}</button><button class="x" data-del="${n}" aria-label="${ageText(x.m)} 기록 지우기">×</button></div>` }).reverse().join('')}</div>`;
   el.innerHTML = h + '</div>';
-  onChoice('gSex', v => { G.sex = v; save(); renderGrow() });
   if (it) onChoice('gLook', v => { look = v; renderGrow() });
-  onChoice('gBy', v => { G.by = v; save(); renderGrow() });
   if (it) { onChoice('gMet', v => { metric = v; growChart() }); growChart() }
   el.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { picked = +b.dataset.pick; renderGrow() });
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { G.items.splice(+b.dataset.del, 1); picked = null; save(); renderGrow(); toast('기록을 지웠어요') });
+  $('#gAdd1')?.addEventListener('click', openGrow); $('#fuBtn')?.addEventListener('click', parents);
+  el.querySelectorAll('[data-kid]').forEach(b => b.onclick = () => { S.kid = +b.dataset.kid; S.grow = S.kids[S.kid]; picked = null; save(); renderGrow() });
+  $('#kidNew')?.addEventListener('click', () => kidSheet(true)); $('#kidEdit')?.addEventListener('click', () => kidSheet(false));
+}
+
+/* 아이 고르기 */
+const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/></svg>';
+const kidBar = () => `<div class="kids"><div class="chips">${S.kids.map((k, i) => `<button type="button" data-kid="${i}" aria-pressed="${i === S.kid}">${kidName(k, i)}</button>`).join('')}${S.kids.length < 6 ? '<button type="button" class="ghost" id="kidNew">+ 아이 추가</button>' : ''}</div><button type="button" class="pen" id="kidEdit" aria-label="아이 정보 고치기">${PEN}</button></div>`;
+function kidSheet(isNew) {
+  const k = isNew ? newKid() : S.grow; let sex = k.sex, sure = 0;
+  sheet(isNew ? '아이 추가' : '아이 정보', `<form id="fk" novalidate><div class="grid"><label class="f wide"><span>이름이나 별명 (8자까지)</span><div class="in"><input id="kName" maxlength="8" autocomplete="off" value="${k.name}" placeholder="예: 첫째"></div></label><div class="wide"><span class="lab">성별</span>${choice('kSex', [['M', '남아'], ['F', '여아']], k.sex, '성별')}</div>${dateField('kBirth', '생년월일 (넣으면 나이를 저절로 계산해요)', k.birth, { minY: Y0 - 19, maxY: Y0, x: 'wide' })}</div><p class="err" id="kErr" role="alert"></p><button class="btn">${isNew ? '추가하기' : '저장하기'}</button>${!isNew && S.kids.length > 1 ? '<button type="button" class="btn2 danger full" id="kDel">이 아이 기록 지우기</button>' : ''}</form>`);
+  bindDate('kBirth'); onChoice('kSex', v => { sex = v });
+  $('#fk').addEventListener('submit', e => {
+    e.preventDefault(); const raw = $('#kBirth').value.trim(), b = dateVal('kBirth');
+    if (raw && (!b || b > today())) { mark('kBirth', true); $('#kErr').textContent = '생년월일을 2019.03.20 처럼 오늘 이전 날짜로 넣어 주세요.'; return }
+    Object.assign(k, { name: $('#kName').value.replace(/[<>&"'`]/g, '').trim().slice(0, 8), sex, birth: b || '', by: b ? 'date' : k.by });
+    if (isNew) { S.kids.push(k); S.kid = S.kids.length - 1; S.grow = k; picked = null }
+    save(); closeSheet(); renderGrow(); toast(isNew ? '아이를 추가했어요' : '저장했어요');
+  });
+  $('#kDel')?.addEventListener('click', e => { if (!sure) { sure = 1; e.target.textContent = '한 번 더 누르면 지워요'; return } S.kids.splice(S.kid, 1); S.kid = 0; S.grow = S.kids[0]; picked = null; save(); closeSheet(); renderGrow(); toast('기록을 지웠어요') });
+}
+
+function future(G, it, r) {
+  if (!r.height || it.m < 24) return '';
+  const { own, mid } = C.adult(G, it, r.height), v = C.speed(G, it), grown = it.m >= 216;
+  let h = '<div class="card"><h2>앞으로 얼마나 클까요?</h2>';
+  if (!grown) h += `<div class="fu"><div><span>지금 등수를 지키면</span><b>${n1(own)}cm</b></div>${mid ? `<div><span>부모 키로 보면</span><b>${n1(mid)}cm</b><small>보통 ${Math.round(mid - 8.5)}~${Math.round(mid + 8.5)}cm</small></div>` : ''}</div>`;
+  else h += '<p class="sub">거의 다 자란 나이라 예상 키는 보여 드리지 않아요.</p>';
+  if (v) { const d = v.v - v.avg; h += `<p class="note">${ageText(v.from)}부터 한 해에 <b>${n1(v.v)}cm</b>씩 자랐어요. 또래 중간은 한 해 ${n1(v.avg)}cm${Math.abs(d) < .4 ? '로 비슷해요.' : `라서 ${d > 0 ? '더 빨리' : '더 천천히'} 자란 셈이에요.`}</p>` }
+  if (!grown) h += `<button type="button" class="btn2 full" id="fuBtn">${mid ? '부모 키 고치기' : '부모 키를 넣어 비교하기'}</button><p class="sub" style="margin-top:10px">만 18세 11개월 때의 예상 키예요. 사춘기가 빠르거나 늦으면 많이 달라질 수 있어서 참고만 해 주세요.</p>`;
+  return h + '</div>';
+}
+function parents() {
+  const G = S.grow;
+  sheet('부모 키', `<form id="fp2" novalidate><div class="grid">${field('pPa', '아빠 키', 'cm', G.pa)}${field('pMa', '엄마 키', 'cm', G.ma)}</div><p class="err" id="p2Err" role="alert"></p><button class="btn">예상 키 보기</button></form>`);
+  $('#fp2').addEventListener('submit', e => {
+    e.preventDefault(); const a = num(val('pPa'), 120, 230), b = num(val('pMa'), 120, 230); mark('pPa', a == null); mark('pMa', b == null);
+    if (a == null || b == null) { $('#p2Err').textContent = '키는 120~230cm 사이로 넣어 주세요.'; return }
+    G.pa = a; G.ma = b; save(); closeSheet(); renderGrow();
+  });
+}
+
+/* 키·몸무게 넣기 창 */
+export function openGrow() {
+  const G = S.grow;
+  sheet(G.name ? `${G.name} 키와 몸무게 넣기` : '키와 몸무게 넣기', `<form id="fg" novalidate><div class="grid"><div class="wide">${choice('gSex', [['M', '남아'], ['F', '여아']], G.sex, '성별')}</div><div class="wide">${choice('gBy', [['months', '개월 수로'], ['date', '생년월일로']], G.by, '나이 입력 방법')}</div>
+  ${G.by === 'date' ? `${dateField('gBirth', '아이 생년월일', G.birth, { minY: Y0 - 19, maxY: Y0, x: 'wide' })}${dateField('gDay', '키·몸무게를 잰 날', today(), { minY: Y0 - 19, maxY: Y0, x: 'wide' })}` : field('gM', '만 나이를 개월로', '개월', '', 'wide') + '<p class="sub wide">만 7세 3개월이면 7 × 12 + 3 = 87개월이에요.</p>'}${field('gCm', '키', 'cm', '')}${field('gKg', '몸무게', 'kg', '')}</div><p class="err" id="gErr" role="alert"></p><button class="btn">기록 추가</button></form>`);
+  onChoice('gSex', v => { G.sex = v; save(); renderGrow() });
+  onChoice('gBy', v => { G.by = v; save(); openGrow() });
   if (G.by === 'date') { bindDate('gBirth'); bindDate('gDay') }
-  $('#fg').addEventListener('submit', e => { e.preventDefault(); add(G, kid) });
+  $('#fg').addEventListener('submit', e => { e.preventDefault(); add(G, G.sex === 'M' ? '남아' : '여아') });
 }
 
 function add(G, kid) {
@@ -83,7 +130,7 @@ function add(G, kid) {
   if (z.weight && Math.abs(z.weight.z) > 6) return bad('gKg', `${ageText(mo)} ${kid} 몸무게로는 너무 ${z.weight.z > 0 ? '많아요' : '적어요'}. 숫자를 다시 확인해 주세요.`);
   G.items = G.items.filter(x => x.m !== mo).concat({ m: mo, cm, kg }).sort((a, b) => a.m - b.m);
   picked = G.items.findIndex(x => x.m === mo);
-  save(); renderGrow(); toast('기록을 추가했어요'); scrollTo({ top: 0, behavior: 'smooth' });
+  closeSheet(); save(); renderGrow(); toast('기록을 추가했어요'); scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 export function growChart() {

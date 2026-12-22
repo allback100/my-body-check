@@ -3,12 +3,15 @@
 // 폭 × 글자 크기 설정 × 화면색 × 화면 조합에서 가로 넘침, 글자 잘림, 작은 터치 영역, 흐린 글자를 찾는다.
 const KEY = 'my-body-check-v1', SKEY = 'my-body-check-settings-v1', W = ms => new Promise(r => setTimeout(r, ms));
 
+// 시험용 얼굴 특징점(0~1000)
+const PTS = [217,319,220,356,227,390,234,419,244,453,261,481,281,502,307,525,346,538,386,524,412,503,432,482,449,453,461,418,466,387,472,354,475,317,242,295,257,283,276,281,294,283,310,289,379,290,395,284,412,280,433,283,447,293,345,335,345,362,345,386,345,407,325,418,334,422,345,424,357,420,365,418,268,326,279,322,296,322,311,331,298,336,280,334,378,331,393,322,411,321,422,327,410,335,393,334,303,460,317,453,335,448,345,449,354,446,374,454,389,461,373,475,360,484,345,486,331,484,317,476,306,461,332,459,345,459,358,460,385,461,358,467,345,468,332,467].map(v => Math.round((v - 130) / 440 * 1000));
+
 export const SAMPLES = {
   empty: null,
-  full: { face: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCABAAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDaooorzT1AooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9k=', tone: { skin: '#c39679', hair: '#3a2a22' },
+  full: { face: { img: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCABAAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDaooorzT1AooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9k=', pts: PTS, skin: '#c39679', hair: '#3a2a22', style: 'auto' }, goal: { kg: 72, pbf: 17, from: { d: '2025-11-03', kg: 84.6, pbf: 28.1 } },
     me: { sex: 'M', age: 35, cm: 174, kg: 78, pbf: 24, smm: 33, seg: { lean: { ra: 3.4, la: 3.1, tr: 26.2, rl: 9.1, ll: 8.7 }, fat: { ra: 1.1, la: 1.2, tr: 10.4, rl: 2.6, ll: 2.7 } } },
-    fit: { group: 'athlete', items: [{ k: 'lift', ex: 'legpress45', kg: 600, reps: 50, sets: 20, spare: '1' }, { k: 'lift', ex: 'bench', kg: 62.5, reps: 10, sets: 3, spare: '1' }, { k: 'cardio', type: 'treadmill', km: 10.25, min: 61.5, inc: 1.5, effort: '2' }, { k: 'cardio', type: 'bikein', km: 22.5, min: 45, watts: 165, effort: '2' }, { k: 'pushup', reps: 25 }] },
-    grow: { sex: 'M', by: 'date', birth: '2019-03-20', items: [{ m: 0, cm: 50, kg: 3.3 }, { m: 87, cm: 128.4, kg: 29.5 }, { m: 227, cm: 178.5, kg: 74.2 }] },
+    fit: { group: 'athlete', items: [{ k: 'lift', ex: 'legpress45', kg: 600, reps: 50, sets: 20, spare: '1' }, { k: 'lift', ex: 'bench', kg: 62.5, reps: 10, sets: 3, spare: '1' }, { k: 'cardio', type: 'treadmill', km: 10.25, min: 61.5, inc: 1.5, effort: '2' }, { k: 'cardio', type: 'bikein', km: 22.5, min: 45, watts: 165, effort: '2' }, { k: 'pushup', reps: 25, d: '2026-12-01' }], log: [{ k: 'pushup', reps: 15, d: '2026-06-01' }, { k: 'pushup', reps: 21, d: '2026-09-01' }] },
+    kids: [{ name: '첫째아이이름여덟', sex: 'M', by: 'date', birth: '2019-03-20', pa: 175, ma: 162, items: [{ m: 0, cm: 50, kg: 3.3 }, { m: 70, cm: 116, kg: 21 }, { m: 87, cm: 128.4, kg: 29.5 }] }, { name: '', sex: 'F', by: 'months', birth: '', items: [] }],
     hist: [['2025-11-03', 84.6, 28.1, 31.2], ['2026-02-14', 82.2, 26.9, 31.9], ['2026-05-30', 80.15, 25.4, null], ['2026-12-01', 78, 24, 33]].map(([d, kg, pbf, smm]) => ({ d, sex: 'M', age: 35, cm: 174, kg, pbf, smm, seg: { lean: {}, fat: {} } })),
   },
   female: { me: { sex: 'F', age: 82, cm: 148.5, kg: 92.5, pbf: 48.5, smm: 18.2, seg: { lean: {}, fat: {} } }, fit: { group: 'general', items: [{ k: 'pushup', reps: 3 }] }, grow: { sex: 'F', items: [{ m: 60, kg: 18 }] } },
@@ -36,10 +39,10 @@ function contrast(w, e) {
   const x = lum(w.getComputedStyle(e).color), y = lum(b || 'rgb(255,255,255)'); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
 }
 
-function inspect(d, w, width) {
+function inspect(d, w, width, root = d.body) {
   const out = [], name = e => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${typeof e.className === 'string' && e.className ? '.' + e.className.replace(/ /g, '.') : ''} "${(e.textContent || e.value || '').trim().slice(0, 24)}"`;
   if (d.documentElement.scrollWidth > width) out.push(`가로 넘침 ${d.documentElement.scrollWidth}`);
-  for (const e of d.body.querySelectorAll('*')) {
+  for (const e of root.querySelectorAll('*')) {
     if (e.closest('svg') || ['SCRIPT', 'NOSCRIPT', 'CANVAS', 'OPTION', 'OPTGROUP'].includes(e.tagName)) continue;
     const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
     if ((r.right > width + 1 || r.left < -1) && !e.closest('.scroll')) out.push('화면 밖 ' + name(e) + ` ${r.left | 0}~${r.right | 0}`);
@@ -61,11 +64,17 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
     if (SAMPLES[s]) localStorage.setItem(KEY, JSON.stringify(SAMPLES[s])); else localStorage.removeItem(KEY);
     localStorage.setItem(SKEY, JSON.stringify({ text, theme }));
     const { f, d, w, errs } = await open(width), at = `${s}/${width}/${text}/${theme}`;
+    const look = (p, root) => { n++; for (const b of inspect(d, w, width, root)) (bad[b] ||= []).push(at + '/' + p) };
+    // 버튼을 눌러 창을 열고, 창 안만 검사한 뒤 닫는다
+    const pop = async (p, sel) => { const b = d.querySelector(sel); if (!b || b.hidden || !b.offsetWidth) return; b.click(); await W(20); const x = d.querySelector('.sheet'); if (!x) { (bad['창이 안 열림 ' + sel] ||= []).push(at); return } look(p + '>' + sel, x); d.querySelector('#shX').click(); await W(30) };
     for (const p of ['body', 'fit', 'grow', 'info']) {
       d.querySelector('#t-' + p).click(); await W(20);
       d.querySelectorAll('details').forEach(x => { x.open = true });
-      n++;
-      for (const b of inspect(d, w, width)) (bad[b] ||= []).push(at + '/' + p);
+      look(p);
+      if (p === 'body') { for (const v of d.querySelector('#bMenu').hidden ? [] : ['part', 'hist', 'goal', 'sum']) { d.querySelector(`#bMenu [data-v=${v}]`).click(); await W(20); d.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '-' + v) } await pop(p, '#avaB') }
+      await pop(p, '#fab');
+      if (p === 'fit') await pop(p, '#fAdd1');
+      if (p === 'grow') for (const q of ['#gAdd1', '#kidNew', '#kidEdit', '#fuBtn']) await pop(p, q);
     }
     for (const e of errs) (bad['오류 ' + e] ||= []).push(at);
     f.remove();
@@ -80,7 +89,7 @@ export async function monkey(steps = 300, width = 390) {
   const { f, d, w, errs } = await open(width), pick = a => a[Math.random() * a.length | 0], used = new Set(), over = new Set();
   const vals = ['', '0', '1', '12', '35', '60', '87', '128', '174', '9999', '-3', '24.5', '3,4', 'abc', '2019-03-20', '2026-12-01'];
   for (let i = 0; i < steps; i++) {
-    const el = pick([...d.querySelectorAll('button,input,select,summary')].filter(e => (e.offsetParent || e.closest('.tabs')) && !['save', 'load', 'file'].includes(e.id))); // 파일 창이 뜨는 버튼은 뺀다
+    const el = pick([...(d.querySelector('.sheet') || d).querySelectorAll('button,input,select,summary')].filter(e => (e.offsetParent || (e.offsetWidth && !e.hidden)) && !['save', 'load', 'file', 'faceAdd', 'mixOpen', 'upd'].includes(e.id) && e.type !== 'file')); // 파일 창이 뜨는 버튼은 뺀다
     used.add(el.tagName + (el.id || el.dataset.p || el.dataset.v || el.textContent.slice(0, 12)));
     if (el.tagName === 'SELECT') { el.selectedIndex = Math.random() * el.options.length | 0; el.dispatchEvent(new w.Event('change', { bubbles: true })) }
     else if (el.tagName === 'INPUT' && el.type !== 'checkbox') { el.value = pick(vals); el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })) }

@@ -1,6 +1,6 @@
 {
   "name": "my-body-check",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "description": "인바디 정보로 내 몸을 3D로 보고 체력과 성장 순위를 확인하는 웹앱",
