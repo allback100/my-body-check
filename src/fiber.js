@@ -13,7 +13,7 @@ const blur = (a, n, r) => { // 네모 평균을 가로, 세로로 한 번씩
 /* h: photoHair 의 결과, map: {n, ha, flow{n, c, s}}, pic: {data, w} 머리카락 사진, tone: {hair, dark, light}(0~255), H: 눈에서 정수리까지
    돌려주는 값: pos = 마디마다 [x, y, z, 반폭], col = 마디마다 [r, g, b, 사진 색을 쓰는 정도] */
 export function fibers(h, map, pic, tone, H) {
-  const { pos: P, uv, hc, M, K, center: c, long } = h, R = K + 1, { n, ha, flow } = map, pos = new Float32Array(ROWS * PTS * 4), col = new Uint8Array(ROWS * PTS * 4), W = pic.w;
+  const { pos: P, uv, hc, M, K, center: c, long, crop } = h, R = K + 1, { n, ha, flow } = map, pos = new Float32Array(ROWS * PTS * 4), col = new Uint8Array(ROWS * PTS * 4), W = pic.w;
   /* 1) 사진의 자리마다 껍데기의 어느 곳이 보이는지: 자리 x,y,z · 껍데기 결의 방향 · 앞쪽 정도 */
   const G = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(Q * Q)), Z = new Float32Array(Q * Q).fill(-1e9), pt = i => [hc[i * 4] * Q - .5, hc[i * 4 + 1] * Q - .5];
   for (let j = 0; j < M; j++) for (let i = 0; i < K; i++) {
@@ -71,9 +71,9 @@ export function fibers(h, map, pic, tone, H) {
     // 이 기둥에서 한 칸의 길이
     const unit = Math.max(1e-3, (grid(uv, Sg, j0, K) - grid(uv, Sg, j0, 0)) * H / K), flat = .12 + .88 * smooth(.1, .75, grid(uv, Sg, j0, i0));
     for (let k = 0; k < KIDS; k++) {
-      const oj = (r() - .5) * 3.4, oi = (r() - .5) * 3, up = (.004 + r() ** 2 * .03) * H, tip = (r() - .4) * .05 * H, kid = kin(r), nape = long ? 0 : smooth(.05, -.4, Math.cos((j0 + oj) / M * Math.PI * 2)), low = mix(-.075 + r() * .1, r() ** 1.4 * .3 - .02, nape); long1 = len / unit * (.7 + r() * .5); let to = clamp(i0 + oi - len / unit * .35 + long1, 1.5, K);
+      const oj = (r() - .5) * 3.4, oi = (r() - .5) * 3, up = (.004 + r() ** 2 * .03) * H, tip = (r() - .4) * .05 * H, kid = kin(r), nape = long ? 0 : smooth(.05, -.4, Math.cos((j0 + oj) / M * Math.PI * 2)), low = mix(-.075 + r() * .1, r() ** 1.3 * mix(.3, .46, crop) + mix(-.02, .1, crop), nape), long1 = len / unit * (.7 + r() * .5); let to = clamp(i0 + oi - len / unit * .35 + long1, 1.5, K);
       for (let it = 0; it < 9; it++) { const m = grid(uv, E, j0 + oj, to); if (m >= low) break; to = Math.max(1.5, to - Math.max(.4, (low - m) * H / unit * .8)) } const from = Math.max(.5, to - long1), sway = drift * (1 - .7 * nape); // 끝나는 높이를 먼저 찾고, 길이는 지킨 채 위로 올려 심는다
-      for (let i = 0; i < PTS; i++) { const t = i / (PTS - 1), s = mix(from, to, t), j = j0 + oj * (1 - .6 * t ** 1.4) + sway * t * t, o = (row + k) * PTS + i, e = grid(uv, E, j, s), thin = smooth(-.08, .4, e), f = grid(hc, Fz, j, s), pu = grid(hc, Uc, j, s), pv = grid(hc, Vc, j, s), x = grid(P, X, j, s), y = grid(P, Y, j, s), z = grid(P, Zz, j, s), ea = h.ear[x < 0 ? -1 : 1], on = !ea.covered && y < ea.y1 && z > ea.z0 && z < ea.z1 ? 0 : mix(1, smooth(.3, .7, tap(ha, n, pu, pv)), grid(hc, Wc, j, s)); put(o, x, y, z, (mix(-.03 * H, up, smooth(0, .3, t)) + tip * t ** 2) * (.25 + .75 * thin) * flat, WIDE * slim(t) * (1 - ahead(x, y, z)) * on * (e < -.12 ? 0 : 1)); paint(o, pu, pv, smooth(.3, .8, f), kid) }
+      for (let i = 0; i < PTS; i++) { const t = i / (PTS - 1), s = mix(from, to, t), j = j0 + oj * (1 - .6 * t ** 1.4) + sway * t * t, o = (row + k) * PTS + i, e = grid(uv, E, j, s), thin = smooth(-.08, .4, e), f = grid(hc, Fz, j, s), pu = grid(hc, Uc, j, s), pv = grid(hc, Vc, j, s), x = grid(P, X, j, s), y = grid(P, Y, j, s), z = grid(P, Zz, j, s), ea = h.ear[x < 0 ? -1 : 1], on = !ea.covered && y < ea.y1 && z > ea.z0 && z < ea.z1 ? 0 : mix(1, smooth(.3, .7, tap(ha, n, pu, pv)), grid(hc, Wc, j, s)); put(o, x, y, z, (mix(-.03 * H, up, smooth(0, .3, t)) + tip * t ** 2) * (.25 + .75 * thin) * flat, WIDE * slim(t) * (1 - ahead(x, y, z)) * on * (e < -.12 ? 0 : 1) * (1 - .5 * crop * nape * smooth(.75, .2, e))); paint(o, pu, pv, smooth(.3, .8, f), kid) }
     }
     row += KIDS;
   }
