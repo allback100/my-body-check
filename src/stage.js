@@ -3,7 +3,7 @@ import{Scene,PerspectiveCamera,WebGLRenderer,BufferGeometry,BufferAttribute,Mesh
 import{RoomEnvironment}from'three/addons/environments/RoomEnvironment.js';
 import{lowerArms,shoulders,clamp,smooth,normals}from'./mesh.js';
 import{occlusion,face,hair,blur}from'./look.js';
-import{fitHead,marks,seal,inMouth,hemOf,LIPS}from'./head.js';
+import{fitHead,marks,seal,inMouth,hemOf,rim,LIPS}from'./head.js';
 import{photoHair,fitSkull,isEar}from'./hairfit.js';
 import{fibers}from'./fiber.js';
 import{strandMesh}from'./strand.js';
@@ -166,7 +166,8 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const fa=new Float32Array(N*4);if(ff){const m=ff.marks,ez=(m[234][2]+m[454][2])/2,dz=m[4][2]-ez,hw=ff.width/2,chin=m[152][1],cl=m[61],cr=m[291],mw=Math.abs(cl[0]-cr[0])*.62,mx=(cl[0]+cr[0])/2,my=(cl[1]+cr[1])/2;
       for(const i of cover.head){const x=P[i*3],y=P[i*3+1],z=P[i*3+2],mid=(1-smooth(.6*hw,.82*hw,Math.abs(x)))*smooth(ez+.3*dz,ez+.5*dz,z),lip=cover.isInner[i]||(Math.abs(x-mx)<mw&&Math.abs(y-my)<mw*.45&&z>ez)?1:0; // 입 안쪽은 벌어진 틈으로만 보이므로 언제나 사진(이, 입술 선)을 쓴다
         const w=Math.max(lip,smooth(ez-.1*dz,ez+.3*dz,z)*Math.max(mid,smooth(.08,.42,n[i*3+2])))*smooth(chin-.4,chin-.2,y)*(own?1-scalp[i]:1);if(w)fa.set([...ff.proj(x,y,z),w,1-.85*Math.max(fc.lip[i],lip*.6)],i*4)}
-      for(const e of[vL,vR])for(const i of e)fa.set([...ff.proj(P[i*3],P[i*3+1],P[i*3+2]),1,1],i*4)}
+      for(const e of[vL,vR])for(const i of e)fa.set([...ff.proj(P[i*3],P[i*3+1],P[i*3+2]),1,1],i*4);
+      rim(fa,bodyIdx,i=>ff.proj(P[i*3],P[i*3+1],P[i*3+2]))}
     // 부위 이름표가 붙는 자리
     const el=jc('l-elbow'),er=jc('r-elbow'),kl=jc('l-knee'),kr=jc('r-knee'),pv=jc('pelvis'),nk=jc('neck');
     const at={la:[el[0]+1.3,el[1],el[2]],ra:[er[0]-1.3,er[1],er[2]],ll:[kl[0]+1.6,kl[1]+.6,kl[2]],rl:[kr[0]-1.6,kr[1]+.6,kr[2]],tr:[0,(pv[1]+nk[1])/2+.4,1.2]};

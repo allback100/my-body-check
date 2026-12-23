@@ -7,7 +7,7 @@ import b64 from '../src/data/body.b64.js';
 import BASE from '../src/data/face-base.js';
 import { loadBody, solveBody, lowerArms, shoulders, normals } from '../src/mesh.js';
 import { body, bodyShape } from '../src/calc.js';
-import { anchors, affine, facing, marks, pose, fitHead, lens, hemOf, inMouth, seal, OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R } from '../src/head.js';
+import { anchors, affine, facing, marks, pose, fitHead, lens, hemOf, inMouth, seal, rim, OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R } from '../src/head.js';
 import { layers, raster, heal, lum, comb } from '../src/photo.js';
 import { photoHair, fitSkull, isEar } from '../src/hairfit.js';
 import { tailor, finer, refine, flatten, edge } from '../src/wear.js';
@@ -212,4 +212,12 @@ test('둥근 윤곽: 원래 점은 그대로 두고 머리·귀·목만 잘게 �
   assert.ok(T.n > B.N + 2000 && T.n < B.N + 12000, '나눈 점 ' + (T.n - B.N)); assert.ok(T.idx.every(i => i < T.n)); assert.equal(border(T.idx), border(bodyIdx), '벌어진 틈');
   for (const i of [ME, { sex: 'F', age: 50, cm: 158, kg: 98, pbf: 46 }, { sex: 'M', age: 9, cm: 134, kg: 31, pbf: 17 }]) { const { P } = man(i), [Q, D] = roundPlace(T, P, normals(B, P)); assert.equal(Q.length, T.n * 3); assert.ok(Q.every(Number.isFinite) && D.every(Number.isFinite)); assert.deepEqual(Q.slice(0, B.N * 3), P.slice(0, B.N * 3)); const a = bend(P, bodyIdx), b = bend(Q, T.idx); assert.ok(b < a * .75, `각진 정도 ${a.toFixed(3)} → ${b.toFixed(3)}`) }
   const v = roundValue(T, Float32Array.from({ length: B.N }, (_, i) => i % 7), 1); assert.equal(v.length, T.n); assert.ok(v.every(x => x >= 0 && x <= 6));
+});
+test('사진 가장자리: 사진과 맞닿은 점은 모두 제자리 사진 좌표를 갖는다(목에 네모난 선이 생기지 않게)', () => {
+  const { P, head } = man(ME), top = Math.max(...head.map(i => P[i * 3 + 1])), at = i => [.5 + P[i * 3] * .1, .1 + (top - P[i * 3 + 1]) * .1], C = new Float32Array(B.N * 4);
+  for (const i of head) if (P[i * 3 + 2] > .6 && P[i * 3 + 1] > top - 2.3) C.set([...at(i), .7, 1], i * 4);
+  // 사진을 입히는 삼각형에서 사진 좌표가 한 번에 건너뛰는 가장 큰 거리
+  const jump = () => { let m = 0; for (let t = 0; t < bodyIdx.length; t += 3) { const q = [0, 1, 2].map(k => bodyIdx[t + k]); if (q.some(i => C[i * 4 + 2])) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) m = Math.max(m, Math.hypot(C[q[a] * 4] - C[q[b] * 4], C[q[a] * 4 + 1] - C[q[b] * 4 + 1])) } return m };
+  const was = C.slice(), before = jump(); assert.ok(before > .4, `고치기 전 ${before}`); rim(C, bodyIdx, at); assert.ok(jump() < .08, `고친 뒤 ${jump()}`);
+  let edge = 0; for (let i = 0; i < B.N; i++) { if (was[i * 4 + 2]) assert.deepEqual(C.slice(i * 4, i * 4 + 4), was.slice(i * 4, i * 4 + 4)); else { assert.equal(C[i * 4 + 2], 0); if (C[i * 4 + 3]) edge++ } } assert.ok(edge > 20 && edge < 600, `맞닿은 점 ${edge}개`);
 });

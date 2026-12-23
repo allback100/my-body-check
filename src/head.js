@@ -11,6 +11,12 @@ export const BROW_R = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46], BROW_L = [300,
 export const marks = P => AT.map(([a, b, c, u, v]) => { const w = 1 - u - v; return [0, 1, 2].map(k => P[a * 3 + k] * w + P[b * 3 + k] * u + P[c * 3 + k] * v) });
 // 입 안쪽 면의 정점: 면이 입 가운데(c)를 향한다. n: 정점마다 바깥 방향
 export const inMouth = (P, n, head, c) => head.filter(i => { const d = [0, 1, 2].map(k => P[i * 3 + k] - c[k]); return Math.abs(d[0]) < .4 && Math.abs(d[1]) < .6 && d[1] < .17 && d[2] > -.2 && d[2] < .9 && d[0] * n[i * 3] + d[1] * n[i * 3 + 1] + d[2] * n[i * 3 + 2] < 0 });
+/* 사진을 입히는 곳과 같은 삼각형에 있는 바깥 점에도 사진 좌표를 채운다. 비어 있으면(0,0) 그 사이가 사진의 엉뚱한 곳에서 색을 가져와 목이나 턱선에 선이 생긴다
+   C: 점마다 [u, v, 섞는 정도, 빛], at(i): 사진 좌표 */
+export function rim(C, tri, at) {
+  const out = new Set(); for (let t = 0; t < tri.length; t += 3) if (C[tri[t] * 4 + 2] || C[tri[t + 1] * 4 + 2] || C[tri[t + 2] * 4 + 2]) for (let k = 0; k < 3; k++) if (!C[tri[t + k] * 4 + 2]) out.add(tri[t + k]);
+  for (const i of out) C.set([...at(i), 0, 1], i * 4);
+}
 /* 머리·목(own)과 맞닿은 어깨 쪽 정점과, 얼굴 모양을 맞출 때 따라 움직이는 정도 [[정점, 0~1]]: 이음새에서 1, 1(10cm) 떨어지면 0. low 보다 낮은 곳은 보지 않는다 */
 export function hemOf(P, tri, own, low) {
   const rim = new Set(), out = new Map(), at = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; for (let k = 0; k < tri.length; k += 3) { const t = [tri[k], tri[k + 1], tri[k + 2]], h = t.filter(i => own[i]); if (h.length % 3) h.forEach(i => rim.add(i)) }
