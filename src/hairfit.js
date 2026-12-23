@@ -36,8 +36,8 @@ function radii(P, tri, c, Yt, Zt, NA, NT) {
 function reader(map, proj, zs, H) {
   const { n, raw, out } = map, tap = (m, u, v) => { u = u * n - .5; v = v * n - .5; if (u < 0 || v < 0 || u > n - 1 || v > n - 1) return null; const x = u | 0, y = v | 0, x1 = Math.min(n - 1, x + 1), y1 = Math.min(n - 1, y + 1), a = u - x, b = v - y; return mix(mix(m[y * n + x], m[y * n + x1], a), mix(m[y1 * n + x], m[y1 * n + x1], a), b) };
   const gone = (u, v) => u < out[0] + .012 || v < out[1] + .012 || u > 1 - out[2] - .012 || v > 1 - out[3] - .012; // 사진 밖
-  // 흐릿한 끝(.45~.75)은 확실한 머리카락에서 이어질 때만 친다. 뒤쪽 배경의 어두운 물건을 머리카락으로 보지 않게
-  const line = (x0, y0, dx, dy, r0, r1) => { let last = null, lost = false, on = true; for (let r = r0; r < r1; r += .02 * H) { const [u, v] = proj(x0 + dx * r, y0 + dy * r, zs); if (gone(u, v)) { lost = last != null && r - last < .12 * H; break } const a = tap(raw, u, v); if (a > .75) on = true; else if (a <= .45) on = false; if (on) last = r; else if (last != null && r - last > .14 * H && r > r0 + .2 * H) break } return [last, lost] };
+  // 흐릿한 끝(.45~.75)은 확실한 머리카락에서 이어질 때만 친다. 흐릿한 띠가 넓으면 뒤쪽 배경의 어두운 물건이 섞인 것이라, 확실한 머리카락에서 조금만 더 나간 데를 끝으로 본다
+  const line = (x0, y0, dx, dy, r0, r1) => { let last = null, sure = null, lost = false, on = true; for (let r = r0; r < r1; r += .02 * H) { const [u, v] = proj(x0 + dx * r, y0 + dy * r, zs); if (gone(u, v)) { lost = last != null && r - last < .12 * H; break } const a = tap(raw, u, v); if (a > .75) { on = true; sure = r } else if (a <= .45) on = false; if (on) last = r; else if (last != null && r - last > .14 * H && r > r0 + .2 * H) break } return [last == null || sure == null ? last : Math.min(last, sure + .03 * H), lost] };
   return { tap, line };
 }
 const NB = 73; // 정면에서 본 둘레를 5도씩 나눈 칸(가운데 36이 꼭대기)
@@ -45,14 +45,25 @@ const NB = 73; // 정면에서 본 둘레를 5도씩 나눈 칸(가운데 36이 
 const rim = (P, ids, cy, wide, see = (x, y) => [x, y]) => { const rs = new Array(NB).fill(null); for (const i of ids) { const p = see(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), x = p[0], y = p[1] - cy, k = Math.round(Math.atan2(x, y) / Math.PI * 36 + 36), r = Math.hypot(x, y); if (rs[k] == null || r > rs[k]) rs[k] = r } return soft(fillGap(rs, wide), 2) };
 const skullBox = (P, ids, H, eyeY) => { let zb = 1e9, zf = -1e9, wide = 0; for (const i of ids) { const y = P[i * 3 + 1], z = P[i * 3 + 2]; if (y > eyeY + .1 * H) { zb = Math.min(zb, z); if (y > eyeY + .4 * H) zf = Math.max(zf, z); wide = Math.max(wide, Math.abs(P[i * 3])) } } return [zb, zf, wide] };
 
+/* 사진은 앞모습뿐이라 뒤통수가 얼마나 나왔는지 알 수 없다. 기본 몸의 머리통은 앞뒤로 길어서(높이의 .95배) 짧은 머리를 얹으면 도토리처럼 보인다.
+   한국 성인 평균(머리 앞뒤 길이 19.2cm ÷ 머리 높이 22.8cm)에 맞춰 귀 뒤쪽만 앞으로 당긴다. 목으로 내려가며 서서히 원래 자리로 돌아간다 */
+const DEEP = .845;
+export function fitDepth(P, tri, ear, { crown, eyeY, mouth, chin }) {
+  const H = crown - eyeY, V = [...new Set(tri)], lobe = V.filter(i => ear(i) > 1), [zb, zf] = skullBox(P, V.filter(i => ear(i) < 2), H, eyeY), ze = lobe.length ? lobe.reduce((s, i) => s + P[i * 3 + 2] / lobe.length, 0) : (zb + zf) / 2;
+  const k = clamp((DEEP * (crown - chin) - (zf - ze)) / (ze - zb), .7, 1); if (k === 1) return 1;
+  for (const i of V) { const d = ze - P[i * 3 + 2]; if (d > 0) P[i * 3 + 2] += d * (1 - k) * smooth(0, .3 * H, d) * smooth(chin, mouth[1] + .1 * H, P[i * 3 + 1]) }
+  return k;
+}
+
 /* 가까이서 찍은 사진은 얼굴보다 머리통이 작게 나온다. 사진 윤곽보다 큰 머리통(정수리·옆·귀)을 사진만큼 줄인다. P 를 바로 고치고 새 정수리 높이를 돌려준다.
    top: 이마 맨 위 점의 높이(여기까지는 얼굴 점으로 이미 맞췄다) */
-export function fitSkull(P, tri, ear, { crown, eyeY, mouth, top, eye, proj, map }) {
+export function fitSkull(P, tri, ear, { crown, eyeY, mouth, top, chin, eye, proj, map }) {
+  if (chin != null) fitDepth(P, tri, ear, { crown, eyeY, mouth, chin });
   const H = crown - eyeY, V = [...new Set(tri)], head = V.filter(i => ear(i) < 2), [zb, zf, wide] = skullBox(P, head, H, eyeY), cy = eyeY + .14 * H, zs = (zb + zf) / 2 + .05 * H, RS = rim(P, head, cy, wide, lens(eye, zs)), { line } = reader(map, proj, zs, H);
   const K = RS.map((R, k) => { const a = (k - 36) / 36 * Math.PI; if (Math.abs(a) > 95 * DEG) return null; const [r, lost] = line(0, cy, Math.sin(a), Math.cos(a), R * .5, 3 * H); return r == null || lost ? null : clamp((r - .1 * H) / R, .8, 1) });
-  // 귀: 사진에서 보이는 높이에 맞춰 줄이고 옮긴다. 머리카락에 덮인 윗부분은 머리카락이 내려와 채운다
+  // 귀: 사진에서 보이는 높이에 맞춰 줄이고 옮긴다. 귓불 끝은 볼에 붙어 있어 사진에서 덜 보이므로 그만큼 아래로 늘려 본다. 머리카락에 덮인 윗부분은 머리카락이 내려와 채운다
   const seen = (map.ears || []).flatMap((e, k) => e ? [e.map(q => { let x = (k ? 1 : -1) * wide, y = eyeY; for (let it = 0; it < 4; it++) { const p = proj(x, y, zs), a = proj(x + .01, y, zs), b = proj(x, y + .01, zs), j = [a[0] - p[0], b[0] - p[0], a[1] - p[1], b[1] - p[1]], d = j[0] * j[3] - j[1] * j[2] || 1e-9, u = q[0] - p[0], v = q[1] - p[1]; x += (u * j[3] - v * j[1]) / d * .01; y += (v * j[0] - u * j[2]) / d * .01 } return y })] : []);
-  if (seen.length) { const lobe = V.filter(i => ear(i) > 1), a = Math.max(...lobe.map(i => P[i * 3 + 1])), b = Math.min(...lobe.map(i => P[i * 3 + 1])), m = [0, 1].map(k => seen.reduce((s, e) => s + e[k] / seen.length, 0)), k = clamp((m[0] - m[1]) / (a - b), .76, 1.1), go = clamp((m[0] + m[1]) / 2 - (a + b) / 2, -.12 * H, .12 * H); for (const i of V) if (ear(i)) P[i * 3 + 1] += ((P[i * 3 + 1] - (a + b) / 2) * (k - 1) + go) * (ear(i) > 1 ? 1 : .5) }
+  if (seen.length) { const lobe = V.filter(i => ear(i) > 1), a = Math.max(...lobe.map(i => P[i * 3 + 1])), b = Math.min(...lobe.map(i => P[i * 3 + 1])), m = [0, 1].map(k => seen.reduce((s, e) => s + (e[k] - (k ? .12 * (e[0] - e[1]) : 0)) / seen.length, 0)), k = clamp((m[0] - m[1]) / (a - b), .66, 1.1), go = clamp((m[0] + m[1]) / 2 - (a + b) / 2, -.12 * H, .12 * H); for (const i of V) if (ear(i)) P[i * 3 + 1] += ((P[i * 3 + 1] - (a + b) / 2) * (k - 1) + go) * (ear(i) > 1 ? 1 : .5) }
   // 귓불: 아래가 칼로 자른 듯 평평하지 않게 끝으로 갈수록 오므려 둥글린다
   for (const s of [-1, 1]) { const e = V.filter(i => ear(i) > 1 && P[i * 3] * s > 0), y0 = Math.min(...e.map(i => P[i * 3 + 1])), tall = Math.max(...e.map(i => P[i * 3 + 1])) - y0, q = e.filter(i => P[i * 3 + 1] < y0 + .3 * tall); if (q.length < 3) continue; const xs = q.map(i => P[i * 3] * s), zs2 = q.map(i => P[i * 3 + 2]), x0 = Math.min(...xs), zc = (Math.min(...zs2) + Math.max(...zs2)) / 2;
     for (const i of q) { const t = (P[i * 3 + 1] - y0) / (.3 * tall), k = Math.sqrt(Math.max(0, 1 - (1 - t) ** 2)); P[i * 3] = s * (x0 + (P[i * 3] * s - x0) * mix(.45, 1, k)); P[i * 3 + 2] = zc + (P[i * 3 + 2] - zc) * mix(.55, 1, k) } }
@@ -81,14 +92,16 @@ export function photoHair(P, tri, ear, { crown, eyeY, mouth, eye, proj, map }) {
     if (end == null) { let k = 20; while (k > 2 && top[36 + s * k] == null) k--; end = c[1] + Math.cos(k * 5 * DEG) * RS[36 + s * k] } return { W: w.some(v => v != null) ? soft(fillGap(w, null), 3) : null, end } };
   const SD = { '-1': side(-1), 1: side(1) };
   // 긴 머리는 목 중간까지만 그린다(어깨 위에 얹히면 어색하다)
-  const low = mouth[1] - .75 * H, long = Math.min(SD[1].end, SD[-1].end) < mouth[1] - .25 * H, nape = mouth[1] - .12 * H; for (const s of [-1, 1]) SD[s].end = Math.max(low, SD[s].end); const back = long ? Math.min(SD[1].end, SD[-1].end) : nape;
+  const low = mouth[1] - .75 * H, long = Math.min(SD[1].end, SD[-1].end) < mouth[1] - .25 * H; for (const s of [-1, 1]) SD[s].end = Math.max(low, SD[s].end);
   /* 귀: 사진에서 귀가 보이면 머리카락이 귀를 돌아 나가고, 덮여 있으면 귀까지 덮는다 */
   const E = {}; for (const s of [-1, 1]) { let y1 = -1e9, y0 = 1e9, z0 = 1e9, z1 = -1e9; for (const i of V) if (ear(i) && P[i * 3] * s > 0) { if (ear(i) > 1) { y0 = Math.min(y0, P[i * 3 + 1]); y1 = Math.max(y1, P[i * 3 + 1]); z0 = Math.min(z0, P[i * 3 + 2]); z1 = Math.max(z1, P[i * 3 + 2]) } } const tall = y1 - y0; let hit = 0, all = 0; for (let k = .25; k < .8; k += .1) for (const q of [.02, .08, .14]) { const y = y1 - tall * k, [u, v] = proj(s * (half(y) + q * H), y, (z0 + z1) / 2), a = tap(raw, u, v); if (a != null) { all++; if (a > .5) hit++ } } E[s] = { y0, y1, z0, z1, covered: long || hit > all * .5, tall };
     // 구레나룻: 얼굴 옆선을 따라 내려가며 머리카락이 끝나는 높이
     let b = null; for (let y = c[1] + .3 * H; y > mouth[1]; y -= .03 * H) { let a = 0; for (const q of [.9, .94, .98]) { const [u, v] = proj(s * half(y) * q, y, zs + (zf - zs) * Math.sqrt(1 - q * q)); a = Math.max(a, tap(ha, u, v) ?? 0) } if (a > .5) b = y; else if (b != null && b - y > .1 * H) break } E[s].edge = b ?? SD[s].end; E[s].burn = clamp(Math.min(E[s].edge, y1 - .3 * tall), y0 + .3 * tall, 9e9) }
   // 귀가 보이는 짧은 머리(1)는 뒷목을 층내어 자른 것으로, 귀를 덮은 단발과 긴 머리(0)는 끝을 맞춰 자른 것으로 본다
   const crop = long ? 0 : [1, -1].filter(s => !E[s].covered).length / 2;
-  const zEdge = zs + (zf - zs) * .44, floor = (x, z) => { const s = x < 0 ? -1 : 1, e = E[s], b = smooth(-.02 * H, .15 * H, e.z0 - z); if (e.covered) return mix(SD[s].end, back, smooth(0, .34 * H, e.z0 - z)); const k = clamp((z - e.z1) / Math.max(.1 * H, zEdge - e.z1)); return mix(mix(e.y1 - .03 * H, mix(e.burn, Math.max(e.edge, e.burn + .26 * H), smooth(.12, .95, k)), smooth(e.z1 - .03 * H, e.z1 + .07 * H, z)), back, b) }; // 구레나룻은 귀 앞에서 가장 길고, 관자놀이로 갈수록 비스듬히 올라간다
+  // 뒷목 끝선: 짧은 머리는 귓불보다 2~3cm 아래(입술 높이)에서 끝나고, 양쪽 모서리는 귀 뒤로 둥글게 올라간다
+  const back = long ? Math.min(SD[1].end, SD[-1].end) : mouth[1] - mix(.12, .32, crop) * H, nape = x => back + .2 * H * crop * smooth(.42, .85, Math.abs(x) / wide);
+  const zEdge = zs + (zf - zs) * .44, floor = (x, z) => { const s = x < 0 ? -1 : 1, e = E[s], b = smooth(-.02 * H, .15 * H, e.z0 - z); if (e.covered) return mix(SD[s].end, back, smooth(0, .34 * H, e.z0 - z)); const k = clamp((z - e.z1) / Math.max(.1 * H, zEdge - e.z1)); return mix(mix(e.y1 - .06 * H, mix(e.burn, Math.max(e.edge, e.burn + .26 * H), smooth(.12, .95, k)), smooth(e.z1 - .03 * H, e.z1 + .07 * H, z)), nape(x), b) }; // 구레나룻은 귀 앞에서 가장 길고, 관자놀이로 갈수록 비스듬히 올라간다
   const rad = radii(P, E[1].covered && E[-1].covered ? tri : noEar, c, Yt, Zt, 72, 37);
   const thick = (d, y) => { const f = s => { const t = lerpAt(T, 36 + s * Math.acos(clamp(d[1], -1, 1)) / Math.PI * 36), W = SD[s].W, k = smooth(.2 * H, -.3 * H, y - c[1]); if (!k) return t; const h = lerpAt(HS, Math.max(0, (c[1] - y) / DY)), w = W ? clamp(lerpAt(W, (c[1] - y) / DY) - mix(h, Math.max(.4 * H, h * .8), smooth(mouth[1] + .1 * H, mouth[1] - .6 * H, y)), .04 * H, 1.1 * H) : Math.min(t, .1 * H); return mix(t, w, k) }; return mix(f(-1), f(1), smooth(-.55, .55, d[0])) };
   /* 2) 앞쪽: 살이 보이는 창에서 얼마나 떨어졌는지. 머리선에서는 얇고 안쪽으로 갈수록 두툼하게 */
@@ -98,11 +111,13 @@ export function photoHair(P, tri, ear, { crown, eyeY, mouth, eye, proj, map }) {
   const far = (x, y) => { const u = clamp(x / G + gx, 0, GW - 1.01), v = clamp((y - gy0) / G, 0, gy - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j; return mix(mix(dist[j * GW + i], dist[j * GW + i + 1], a), mix(dist[(j + 1) * GW + i], dist[(j + 1) * GW + i + 1], a), b) };
   // 사진 윤곽을 믿는 정도: 앞을 볼수록 1, 옆면에서는 0(옆은 끝선으로 자른다)
   // 얼굴 끝에 가늘게 붙어 보이는 구레나룻은 실제로는 귀 바로 앞에 있다. 사진대로 두면 눈 옆에 이빨처럼 그려지므로, 얼굴 쪽으로 넓게 들어온 머리카락만 사진을 따르고 가는 띠는 옆면 끝선을 따른다
-  const slim = {}; for (const s of [-1, 1]) { const a = [], b = []; for (let j = 0; j < NY; j++) { const y = c[1] - j * DY; let q = .98; for (; q > .5; q -= .03) { const [u, v] = proj(s * half(y) * q, y, zs + (zf - zs) * Math.sqrt(1 - q * q)); if ((tap(ha, u, v) ?? 0) < .5) break } a.push(E[s].covered ? 0 : smooth(.68, .8, q)); b.push(q) } slim[s] = [soft(a, 2), soft(b, 2)] }
+  const reach = (s, y) => { let q = .98; for (; q > .5; q -= .03) { const [u, v] = proj(s * half(y) * q, y, zs + (zf - zs) * Math.sqrt(1 - q * q)); if ((tap(ha, u, v) ?? 0) < .5) break } return q };
+  const slim = {}; for (const s of [-1, 1]) { const a = [], b = []; for (let j = 0; j < NY; j++) { const y = c[1] - j * DY, q = reach(s, y); a.push(E[s].covered ? 0 : smooth(.68, .8, Math.min(q, reach(s, y + DY), reach(s, y + 2 * DY)))); b.push(q) } slim[s] = [soft(a, 2), soft(b, 2)] } // 바로 위까지 넓은 앞머리였다면 그 끝선이므로 띠로 보지 않는다(띠로 보면 앞머리 아랫선이 톱니처럼 파인다)
   // 관자놀이에서 머리카락이 얼굴 쪽으로 넓게 이어지지 않으면 1(가는 띠이거나 그 바로 옆의 살): 그 자리는 사진이 아니라 옆머리 끝선을 따른다
   const strip = (x, y, z) => {
     const h = half(y), q = Math.abs(x) / h, s = Math.sign(x), hairy = (dx, dy) => { const [u, v] = proj(x + s * dx, y + dy, z); return (tap(ha, u, v) ?? 0) >= .5 }; if (E[x < 0 ? -1 : 1].covered || q < .5) return 0;
-    let k = 0; while (k < 12 && hairy(-k * .03 * h, 0)) k++; if (!k && ![.04, .08, .12].some(d => hairy(d * H, 0) || hairy(0, d * H))) return 0; return smooth(.5, .62, q) * smooth(.33, .2, k * .03);
+    // 그 자리(살이면 바로 옆 머리카락)와 조금 위의 폭 가운데 넓은 쪽을 쓴다. 넓은 앞머리의 끝선과 그 바로 아래 살은 사진을 따라야 끝선이 톱니처럼 파이지 않는다
+    const run = (dx, dy) => { let k = 0; while (k < 12 && hairy(dx - k * .03 * h, dy)) k++; return k }, k = Math.max(...[0, .04, .08, .12].map((d, i) => Math.max(run(0, d * H), i ? hairy(0, 0) ? 0 : run(d * H, 0) : 0))); return k ? smooth(.5, .62, q) * smooth(.33, .2, k * .03) : 0;
   };
   const ahead = (x, y, z) => { const w = Math.min(smooth(zs + .05 * H, zs + .32 * H, z), 1 - smooth(.9, .985, Math.abs(x) / half(y))); if (!w) return 0; const [a, b] = slim[x < 0 ? -1 : 1], j = (c[1] - y) / DY; const d = (y - floor(x, z)) / H; return w * (1 - (d < .06 ? Math.max(lerpAt(a, j) * smooth(-.18, -.07, Math.abs(x) / half(y) - lerpAt(b, j)) * smooth(.06, -.02, d), strip(x, y, z) * smooth(.025, -.03, d)) : 0)) }, front = (x, y, z) => ahead(x, y, z) * smooth(mouth[1] - .5 * H, mouth[1], y);
   /* 3) 가닥 기둥: 정수리 뒤쪽 가마에서 사방으로 내려간다 */
@@ -121,24 +136,27 @@ export function photoHair(P, tri, ear, { crown, eyeY, mouth, eye, proj, map }) {
     const p = cols[j], L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2])); const all = L[L.length - 1]; let q = 0;
     for (let i = 0; i <= K; i++) {
       const s = i / K * all; while (q < L.length - 2 && L[q + 1] < s) q++; const w = clamp((s - L[q]) / (L[q + 1] - L[q] || 1)), a = p[q], b = p[q + 1], o = j * (K + 1) + i, g = k => mix(a[k], b[k], w), x = g(0), y = g(1), z = g(2), dx = g(3), dy = g(4), dz = g(5), fr = g(7), e = g(8), u = j / M;
-      const e1 = long || e <= 0 ? e : e * mix(1, mix(.75, .4, crop), smooth(-.05 * H, .2 * H, E[x < 0 ? -1 : 1].z0 - z)); // 짧은 머리의 뒷목은 층을 내어 자른 것처럼 넓게 옅어진다
-      const q1 = E[x < 0 ? -1 : 1], lobe = q1.covered ? 0 : smooth(q1.z0 - .02 * H, q1.z0 + .1 * H, z) * smooth(q1.z1 + .3 * H, q1.z1 + .08 * H, z), ex = mix(e, Math.min(e, (y - q1.y1) / H + .03), lobe); // 구레나룻은 귀 위 머리와 같은 두께로 얇아진다. 끝선(귀 중간)만 보고 두께를 정하면 앞에서 볼 때 귀 앞에 다발이 떠서 매달린다
-      const rel = mix(1, .16 + .84 * smooth(0, .42 * H, far(x + dx * .05, y)), smooth(.1, .7, fr)), end = mix(long ? 1 : mix(mix(1, smooth(-.02, .42, ex), mix(.9, .98, lobe)), .05 + .95 * smooth(-.05, 1.2, e), smooth(.15, -.6, dz)), 1, smooth(.2, .7, fr)); // 짧은 머리는 뒤통수에서 뒷목으로 갈수록 서서히 얇아진다
+      const q1 = E[x < 0 ? -1 : 1], over = q1.covered ? 0 : smooth(q1.z0 - .08 * H, q1.z0 + .06 * H, z) * smooth(q1.z1 + .06 * H, q1.z1 - .06 * H, z);
+      const e1 = (long || e <= 0 ? e : e * mix(1, mix(.75, .6, crop), smooth(-.05 * H, .2 * H, q1.z0 - z))) + .12 * over; // 짧은 머리의 뒷목은 층을 내어 자른 것처럼 넓게 옅어진다. 귀 바로 위(over)는 귀 뒤로 숨는 자리라 끝까지 빽빽해야 머리와 귀 사이로 뒤가 비치지 않는다
+      const lobe = q1.covered ? 0 : smooth(q1.z0 - .02 * H, q1.z0 + .1 * H, z) * smooth(q1.z1 + .3 * H, q1.z1 + .08 * H, z), ex = mix(e, Math.min(e, (y - q1.y1) / H + .03), lobe); // 구레나룻은 귀 위 머리와 같은 두께로 얇아진다. 끝선(귀 중간)만 보고 두께를 정하면 앞에서 볼 때 귀 앞에 다발이 떠서 매달린다
+      const rel = mix(1, .16 + .84 * smooth(0, .42 * H, far(x + dx * .05, y)), smooth(.1, .7, fr)), end = mix(long ? 1 : mix(mix(1, smooth(-.02, .42, ex), mix(.9, .98, lobe)), .05 + .95 * smooth(-.1, 1, e), smooth(.15, -.6, dz)), 1, smooth(.2, .7, fr)); // 짧은 머리는 뒤통수에서 뒷목으로 갈수록 서서히 얇아진다
       // 다발마다 두께를 조금씩 달리해 통짜 헬멧처럼 보이지 않게. 기둥이 촘촘한 가마 둘레는 뾰족해지므로 매끈하게 둔다
       const base = g(6) * rel * end, lump = (noise(u * 26, s / H * 2.2, 26) - .5) * .34 * smooth(.2, 1.1, s / H) + (noise(u * 60 + 9, s / H * 3.4, 60) - .5) * .2 * smooth(.8, 1.7, s / H), t = Math.max(mix(.008, .02, smooth(-.02, .12, ex)) * H, base + Math.min(base, .3 * H) * lump);
       pos.set([x + dx * t, y + dy * t, z + dz * t], o * 3); uv.set([u, s / H, e1], o * 3); hc.set([0, 0, smooth(zs - .1 * H, zs + .3 * H, z), fr], o * 4);
     }
   }
-  // 다발과 두께를 더한 뒤 화면에 보이는 둘레를 다시 재서, 사진 둘레보다 크거나 작은 만큼 고친다
+  // 다발과 두께를 더한 뒤 화면에 보이는 둘레를 다시 재서, 사진 둘레보다 크거나 작은 만큼 고친다. 짧은 머리의 끝단은 두피에 붙은 채로 둔다(같이 키우면 귀 위에서 떠서 틈으로 뒤가 비친다)
   const every = Array.from({ length: S }, (_, o) => o).filter(o => uv[o * 3 + 2] > 0), F = rim(pos, every, c[1], wide, see), fix = soft(F.map((r, k) => Math.abs(k - 36) > 20 ? 1 : clamp((RS[k] + T[k]) / r, .85, 1.1)), 3);
-  for (let o = 0; o < S; o++) { const x = pos[o * 3], y = pos[o * 3 + 1] - c[1], k = lerpAt(fix, Math.atan2(x, y) / Math.PI * 36 + 36); pos[o * 3] = x * k; pos[o * 3 + 1] = c[1] + y * (y > 0 ? k : 1); hc.set(proj(pos[o * 3], pos[o * 3 + 1], pos[o * 3 + 2]), o * 4) }
+  for (let o = 0; o < S; o++) { const x = pos[o * 3], y = pos[o * 3 + 1] - c[1], k = 1 + (lerpAt(fix, Math.atan2(x, y) / Math.PI * 36 + 36) - 1) * (long ? 1 : smooth(0, .35, uv[o * 3 + 2])); pos[o * 3] = x * k; pos[o * 3 + 1] = c[1] + y * (y > 0 ? k : 1); hc.set(proj(pos[o * 3], pos[o * 3 + 1], pos[o * 3 + 2]), o * 4) }
   // 가마(기둥이 모이는 곳)가 뾰족해지지 않게 둘레와 고르게 섞는다
   const at = (j, i) => (((j % M) + M) % M) * (K + 1) + i; for (let it = 0; it < 10; it++) { const o = pos.slice(); for (let k = 0; k < 3; k++) { let m = 0; for (let j = 0; j < M; j++) m += o[at(j, 1) * 3 + k] / M; for (let j = 0; j <= M; j++) { pos[(j * (K + 1)) * 3 + k] = m; for (let i = 1; i < 7; i++) pos[(j * (K + 1) + i) * 3 + k] = (o[at(j, i - 1) * 3 + k] + o[at(j, i + 1) * 3 + k] + o[at(j - 3, i) * 3 + k] + o[at(j + 3, i) * 3 + k] + 2 * o[at(j, i) * 3 + k]) / 6 } } }
   const vis = o => { const w = hc[o * 4 + 3], a = w > 0 ? tap(ha, hc[o * 4], hc[o * 4 + 1]) ?? 1 : 1; return w * a + (1 - w) * (uv[o * 3 + 2] > -.1 ? 1 : 0) > .012 };
-  for (let j = 0; j < M; j++) for (let i = 0; i < K; i++) { const a = j * (K + 1) + i, b = a + K + 1; for (const t of [[a, a + 1, b], [b, a + 1, b + 1]]) if (t.some(vis)) idx.push(...t) }
+  // 꼭짓점이 모두 머리카락 밖이어도 칸 안쪽에는 머리카락이 걸쳐 있을 수 있다. 한 칸 더 넓게 그린다(안 그러면 앞머리 아랫선이 세모로 파인다. 밖으로 나간 부분은 그릴 때 투명해진다)
+  const lit = Uint8Array.from({ length: S }, (_, o) => vis(o) ? 1 : 0), wide1 = (j, i) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (i + b >= 0 && i + b <= K && lit[at(j + a, i + b)]) return true; return false }, show = Uint8Array.from({ length: S }, (_, o) => wide1(o / (K + 1) | 0, o % (K + 1)) ? 1 : 0);
+  for (let j = 0; j < M; j++) for (let i = 0; i < K; i++) { const a = j * (K + 1) + i, b = a + K + 1; for (const t of [[a, a + 1, b], [b, a + 1, b + 1]]) if (t.some(o => show[o])) idx.push(...t) }
   // 머리카락 속에 깊이 묻힌 두피인지(0~1). 틈으로 살색이 비치지 않게 머리색으로 칠할 때 쓴다
   // 머리카락이 귀를 덮은 긴 머리라도 귀 앞쪽 볼과 턱은 살이다(머리색으로 칠하면 수염처럼 보인다)
   const cheek = (x, y, z) => { const e = E[x < 0 ? -1 : 1]; return e.covered ? 1 - smooth(e.z1 - .08 * H, e.z1 + .06 * H, z) * smooth(eyeY + .12 * H, eyeY - .1 * H, y) : 1 };
-  const under = (x, y, z) => { const w = ahead(x, y, z), [u, v] = w ? proj(x, y, z) : [0, 0]; return w * (w && y > mouth[1] ? smooth(.8, 1, tap(ha, u, v) ?? 1) * smooth(.05 * H, .16 * H, far(x, y)) : 0) + (1 - w) * smooth(.02, long ? .12 : mix(.12, mix(.2, .42, crop), smooth(-.05 * H, .2 * H, E[x < 0 ? -1 : 1].z0 - z)), (y - floor(x, z)) / H) * cheek(x, y, z) };
+  const under = (x, y, z) => { const w = ahead(x, y, z), [u, v] = w ? proj(x, y, z) : [0, 0]; return w * (w && y > mouth[1] ? smooth(.8, 1, tap(ha, u, v) ?? 1) * smooth(.05 * H, .16 * H, far(x, y)) : 0) + (1 - w) * smooth(.02, long ? .12 : mix(.12, mix(.2, .28, crop), smooth(-.05 * H, .2 * H, E[x < 0 ? -1 : 1].z0 - z)), (y - floor(x, z)) / H) * cheek(x, y, z) };
   return { pos, uv, hc, under, idx: new Uint32Array(idx), M, K, H, center: c, long, crop, cut, ear: E, ends: [SD[-1].end, SD[1].end], T };
 }

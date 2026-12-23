@@ -27,23 +27,24 @@ const work = (wait, ...a) => new Promise((ok, no) => {
 /* 다듬은 결과는 기기에 두었다가 앱을 다시 켤 때 바로 쓴다. 얼굴을 지우면 같이 지운다 */
 const LOOK = 'my-body-check-look', idOf = f => { let h = 5381, g = 52711; for (const t of [__VERSION__, f.img, f.seg || '', (f.L || f.pts).join()]) for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h = h * 33 ^ c; g = g * 31 ^ c } return `https://look.local/${(h >>> 0).toString(36)}${(g >>> 0).toString(36)}` };
 export const forget = async () => { try { await caches.delete(LOOK) } catch { /* 저장소가 없는 곳 */ } };
-async function keep(f, { skin, hair, map, tone, L, fine }) {
+async function keep(f, { skin, tint, even, hair, map, tone, L, fine }) {
   try {
-    const u8 = a => Uint8Array.from(a, v => v * 255), way = a => Uint8Array.from(a, v => Math.round(v * 127 + 128)), fl = map?.flow, head = new TextEncoder().encode(JSON.stringify({ N: skin.w, tone, L, fine, out: map?.out, ears: map?.ears, comb: fl?.n })), parts = [new Uint32Array([head.length]), head, skin.data, ...(hair ? [hair.data, u8(map.ha), u8(map.raw)] : []), ...(fl ? [way(fl.c), way(fl.s)] : [])];
+    const u8 = a => Uint8Array.from(a, v => v * 255), way = a => Uint8Array.from(a, v => Math.round(v * 127 + 128)), fl = map?.flow, head = new TextEncoder().encode(JSON.stringify({ N: skin.w, K: tint.w, tone, L, fine, out: map?.out, ears: map?.ears, comb: fl?.n })), parts = [new Uint32Array([head.length]), head, skin.data, tint.data, even.data, ...(hair ? [hair.data, u8(map.ha), u8(map.raw)] : []), ...(fl ? [way(fl.c), way(fl.s)] : [])];
     await forget(); await (await caches.open(LOOK)).put(idOf(f), new Response(new Blob(parts)));
   } catch { /* 자리가 없으면 다음에 다시 계산한다 */ }
 }
 async function kept(f) {
   try {
     const r = await (await caches.open(LOOK)).match(idOf(f)); if (!r) return null;
-    const b = await r.arrayBuffer(), n = new Uint32Array(b, 0, 1)[0], { N, tone, L, fine, out, ears, comb: k } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), m = N * N, at = 4 + n, end = at + m * (out ? 10 : 4), kk = k ? k * k : 0, fl = o => Float32Array.from(new Uint8Array(b, o, m), v => v / 255), way = o => Float32Array.from(new Uint8Array(b, o, kk), v => (v - 128) / 127); if (b.byteLength !== end + kk * 2) return null;
-    return { key: ++key, L, tone, fine, skin: { data: new Uint8Array(b, at, m * 4), w: N, h: N }, hair: out ? { data: new Uint8Array(b, at + m * 4, m * 4), w: N, h: N } : null, map: out ? { n: N, ha: fl(at + m * 8), raw: fl(at + m * 9), out, ears, flow: k ? { n: k, c: way(end), s: way(end + kk) } : null } : null };
+    const b = await r.arrayBuffer(), n = new Uint32Array(b, 0, 1)[0], { N, K, tone, L, fine, out, ears, comb: k } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), m = N * N, kk = k ? k * k : 0; let at = 4 + n; if (b.byteLength !== at + m * (out ? 11 : 5) + K * K * 4 + kk * 2) return null;
+    const take = size => new Uint8Array(b, (at += size) - size, size), unit = a => Float32Array.from(a, v => v / 255), way = a => Float32Array.from(a, v => (v - 128) / 127); // keep 에 적은 차례대로 꺼낸다
+    return { key: ++key, L, tone, fine, skin: { data: take(m * 4), w: N, h: N }, tint: { data: take(K * K * 4), w: K, h: K }, even: { data: take(m), w: N, h: N }, hair: out ? { data: take(m * 4), w: N, h: N } : null, map: out ? { n: N, ha: unit(take(m)), raw: unit(take(m)), out, ears, flow: k ? { n: k, c: way(take(kk)), s: way(take(kk)) } : null } : null };
   } catch { return null }
 }
 /* 3D 에 넘길 얼굴을 만든다. out: 사진에서 비어 있는 가장자리 비율 */
 async function dress(px, N, L, seg, edge, wait = 12e3) {
-  const r = await work(wait, px, N, L, seg), t = r.tone;
-  return { key: ++key, L, skin: { data: r.skin, w: N, h: N }, hair: r.hair && { data: r.hair, w: N, h: N }, map: r.hair && { n: N, ha: r.ha, raw: r.raw, out: edge, ears: r.ears, flow: r.flow }, tone: { skin: hex(t.skin), hair: hex(t.hair), dark: hex(t.dark), light: hex(t.light) } };
+  const r = await work(wait, px, N, L, seg), t = r.tone, K = Math.sqrt(r.tint.length / 4);
+  return { key: ++key, L, skin: { data: r.skin, w: N, h: N }, tint: { data: r.tint, w: K, h: K }, even: { data: r.even, w: N, h: N }, hair: r.hair && { data: r.hair, w: N, h: N }, map: r.hair && { n: N, ha: r.ha, raw: r.raw, out: edge, ears: r.ears, flow: r.flow }, tone: { skin: hex(t.skin), hair: hex(t.hair), dark: hex(t.dark), light: hex(t.light) } };
 }
 
 /* 사진에서 얼굴 찾기(큰 얼굴부터). 크게 찍은 얼굴은 한 번에 찾고, 아니면 사진을 겹치는 칸으로 잘라 가며 작은 얼굴과 여러 사람까지 찾는다. at: 사용자가 누른 자리 */

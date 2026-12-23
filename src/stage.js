@@ -1,5 +1,5 @@
 // three.js 무대: 체형 메시 표시, 시점 전환, 부위 색칠
-import{Scene,PerspectiveCamera,WebGLRenderer,BufferGeometry,BufferAttribute,Mesh,MeshPhysicalMaterial,MeshBasicMaterial,HemisphereLight,DirectionalLight,Group,CircleGeometry,CanvasTexture,Color,Vector2,Vector3,DataTexture,LinearFilter,LinearMipmapLinearFilter,RGBAFormat,SRGBColorSpace,NoColorSpace,RepeatWrapping,NeutralToneMapping,PMREMGenerator,DoubleSide}from'three';
+import{Scene,PerspectiveCamera,WebGLRenderer,BufferGeometry,BufferAttribute,Mesh,MeshPhysicalMaterial,MeshBasicMaterial,HemisphereLight,DirectionalLight,Group,CircleGeometry,CanvasTexture,Color,Vector2,Vector3,DataTexture,LinearFilter,LinearMipmapLinearFilter,RGBAFormat,RedFormat,SRGBColorSpace,NoColorSpace,RepeatWrapping,NeutralToneMapping,PMREMGenerator,DoubleSide}from'three';
 import{RoomEnvironment}from'three/addons/environments/RoomEnvironment.js';
 import{lowerArms,shoulders,clamp,smooth,normals}from'./mesh.js';
 import{occlusion,face,hair,blur}from'./look.js';
@@ -7,6 +7,7 @@ import{fitHead,marks,seal,inMouth,hemOf,rim,LIPS}from'./head.js';
 import{photoHair,fitSkull,isEar}from'./hairfit.js';
 import{fibers}from'./fiber.js';
 import{strandMesh}from'./strand.js';
+import{TINT}from'./photo.js';
 import{tailor,flatten,edge,finer,refine}from'./wear.js';
 import{roundPlan,roundPlace,roundValue}from'./round.js';
 
@@ -23,7 +24,7 @@ const seen=c=>{c=c.clone();c.r*=.81;c.g*=.86;c.b*=.91;return c}; // 조명이 �
 // 머리카락 결 무늬: 세로로 길게 이어지는 가는 줄
 const strands=()=>{const W=256,H=256,d=new Uint8Array(W*H*4),r=(()=>{let a=7;return()=>(a=(a*16807)%2147483647)/2147483647})();const f=new Float32Array(W*H).fill(.42);for(let k=0;k<900;k++){let x=r()*W,y=r()*H;const L=60+r()*180,v=(r()-.42)*.5,w=.5+r()*1.6,a=r()*6.3,b=(r()-.5)*.12;for(let t=0;t<L;t++){const q=Math.sin(t/L*Math.PI)*v,X=x+Math.sin(a+t*.025)*3+b*t,i0=Math.floor(X);for(let e=-2;e<=2;e++){const g=Math.max(0,1-Math.abs(i0+e-X)/w);if(g)f[((y+t|0)%H)*W+((i0+e)%W+W)%W]+=q*g*.55}}}for(let i=0;i<W*H;i++){const v=Math.max(0,Math.min(255,f[i]*255));d.set([v,v,v,255],i*4)}const t=new DataTexture(d,W,H,RGBAFormat);t.wrapS=t.wrapT=RepeatWrapping;t.magFilter=LinearFilter;t.minFilter=LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return t};
 // 사진은 화면에 보일 색 그대로 쓴다(조명 계산을 거치지 않음)
-const tex=(d,w,h)=>{const t=new DataTexture(d,w,h,RGBAFormat);t.colorSpace=NoColorSpace;t.magFilter=LinearFilter;t.minFilter=w>1?LinearMipmapLinearFilter:LinearFilter;t.generateMipmaps=w>1;t.anisotropy=4;t.needsUpdate=true;return t};
+const tex=(d,w,h,f=RGBAFormat)=>{const t=new DataTexture(d,w,h,f);t.colorSpace=NoColorSpace;t.magFilter=LinearFilter;t.minFilter=w>1?LinearMipmapLinearFilter:LinearFilter;t.generateMipmaps=w>1;t.anisotropy=4;t.needsUpdate=true;return t};
 
 export class Stage{
   constructor(el,B,opt={}){
@@ -37,7 +38,7 @@ export class Stage{
     const k=new DirectionalLight('#fff1e2',2.3);k.position.set(5,9,8);const f=new DirectionalLight('#d9e6f5',.7);f.position.set(-8,3,6);const b=new DirectionalLight('#ffffff',2.1);b.position.set(-4,8,-9);const b2=new DirectionalLight('#ffe9d6',1.1);b2.position.set(6,5,-7);
     this.rig=new Group();this.rig.add(k,f,b,b2);this.scene.add(this.rig);
     this.bodies=[];this.yaw=.35;this.pitch=.04;this.toYaw=this.yaw;this.zoom=1;this.px=0;this.py=0;this.fz=0;this.toFz=0;this.dirty=true;
-    this.faceTex={value:tex(new Uint8Array(4),1,1)};this.hairTex={value:tex(new Uint8Array(4),1,1)};this.hairA={value:new Color('#1b1613')};this.hairB={value:new Color('#4a3c33')};this.strand={value:strands()};this.lift={value:0};
+    this.faceTex={value:tex(new Uint8Array(4),1,1)};this.hairTex={value:tex(new Uint8Array(4),1,1)};this.hairA={value:new Color('#1b1613')};this.hairB={value:new Color('#4a3c33')};this.strand={value:strands()};this.lift={value:0};this.tintTex={value:tex(new Uint8Array(4).fill(128),1,1)};this.evenTex={value:tex(new Uint8Array([128]),1,1,RedFormat)};this.turn={value:0};
     this.eye=new MeshPhysicalMaterial({vertexColors:true,roughness:.12,clearcoat:1,clearcoatRoughness:.05,metalness:0});this.eye.onBeforeCompile=h=>this.photo(h,.06);
     this._m={};
     // 머리카락: 결 방향 줄무늬와 윤기
@@ -50,7 +51,7 @@ export class Stage{
       m.onBeforeCompile=h=>{Object.assign(h.uniforms,{hairTex:this.hairTex,hairA:this.hairA,hairB:this.hairB,strand:this.strand});h.vertexShader='attribute vec3 hs;attribute vec4 hc;varying vec3 vHs;varying vec4 vHc;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHs=hs;vHc=hc;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 nearer=projectionMatrix*(mvPosition+vec4(0.,0.,.09*vHc.w,0.));gl_Position.z=nearer.z/nearer.w*gl_Position.w;'); // 얇은 앞머리 사이로 살이 비집고 나오지 않게
         h.fragmentShader='uniform sampler2D hairTex,strand;uniform vec3 hairA,hairB;varying vec3 vHs;varying vec4 vHc;\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 vec4 ht=texture2D(hairTex,vHc.xy,-.5);float st=texture2D(strand,vec2(vHs.x*6.,vHs.y*.33)).r*.65+texture2D(strand,vec2(vHs.x*17.+.3,vHs.y*.5)).r*.35;
-float ga=smoothstep(.055*vHc.z,.17-.055*vHc.z,vHs.z-.02+(st-.45)*(.2-.17*vHc.z)),pa=smoothstep(.1,.9,ht.a),ca=mix(mix(ga,ga*pa,smoothstep(0.,.5,vHc.w)),pa,smoothstep(.5,1.,vHc.w));${soft?'if(ca>.97||ca<.02)discard;diffuseColor.a=ca;':'if(ca<=.97)discard;'}
+float ga=smoothstep(.055*vHc.z,.17-.055*vHc.z,vHs.z-.02+(st-.45)*(.2-.17*vHc.z)),pa=clamp((ht.a-.02)/.96,0.,1.),ca=mix(mix(ga,ga*pa,smoothstep(0.,.5,vHc.w)),pa,smoothstep(.5,1.,vHc.w));${soft?'if(ca>.97||ca<.02)discard;diffuseColor.a=ca;':'if(ca<=.97)discard;'}
 diffuseColor.rgb=mix(hairA,hairB,smoothstep(.18,.85,st));`)
         .replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
 vec3 hb=pow(diffuseColor.rgb,vec3(.4545));const vec3 LW=vec3(.3,.59,.11);float h0=dot(hb,LW);gl_FragColor.rgb=mix(gl_FragColor.rgb,hb*mix(dot(gl_FragColor.rgb,LW)/max(.01,h0),1.,.3),.9); // 노란 조명이 머리색을 갈색으로 바꾸지 않게, 밝기만 조명을 따르고 색은 사진 머리색을 지킨다
@@ -64,12 +65,12 @@ float fz=smoothstep(.12,.55,normalize(vNormal).z*(gl_FrontFacing?1.:-1.));float 
   // 선명도: 폰 화면만큼 촘촘하게(최대 3배) 그린다. 이어서 움직일 때 느린 폰이면 2배로 낮추고, 멈추면 다시 또렷하게 한 번 더 그린다
   pace(){const t=performance.now(),gap=t-(this.at||0);this.at=t;if(gap>120){this.run=0;return}this.ms=(this.ms||16)*.85+gap*.15;if(++this.run>6&&this.ms>25&&!this.low&&devicePixelRatio>2){this.low=true;this.r.setPixelRatio(2)}}
   rest(){if(this.low&&performance.now()-this.at>160){this.low=false;this.ms=16;this.r.setPixelRatio(Math.min(devicePixelRatio||1,3));this.draw()}}
-  // 얼굴 사진을 입힌다. fc=(사진 좌표 u,v, 섞는 정도, 조명을 받는 정도). 사진에는 이미 빛과 그늘이 들어 있어서 3D 조명은 k 만큼만 더한다(입술은 더 조금)
-  // 정면에서는 사진 그대로 보이고(가장자리만 살짝 그늘), 몸을 돌리면 돌린 만큼 빛이 달라진다. 밝은 화면에서는 같은 색도 어두워 보여서 lift 만큼 밝힌다
-  photo(h,k=.45){Object.assign(h.uniforms,{faceTex:this.faceTex,lift:this.lift});h.vertexShader='attribute vec4 fc;varying vec4 vFc;varying vec3 vN0,vN1;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFc=fc;vN0=normal;vN1=mat3(modelMatrix)*normal;');
-    h.fragmentShader='uniform sampler2D faceTex;uniform float lift;varying vec4 vFc;varying vec3 vN0,vN1;\n'+LIT+h.fragmentShader.replace('#include <colorspace_fragment>','#include <colorspace_fragment>\nif(vFc.z>.001){vec4 ft=texture2D(faceTex,vFc.xy,-.6);float sh=clamp(pow(lit(vN1)/mix(lit(vec3(0.,0.,1.)),lit(vN0),.6),.4545),.5,1.2);gl_FragColor.rgb=mix(gl_FragColor.rgb,ft.rgb*mix(1.,sh,'+k.toFixed(2)+'*vFc.w),ft.a*vFc.z);}\ngl_FragColor.rgb+=lift*gl_FragColor.rgb*gl_FragColor.rgb*(1.-gl_FragColor.rgb);')}
+  // 얼굴 사진을 입힌다. fc=(사진 좌표 u,v, 섞는 정도, 조명을 받는 정도). 사진에는 이미 빛과 그늘이 들어 있어서 3D 조명은 돌린 만큼, 그것도 k 만큼만 더한다(입술은 더 조금). 정면에서 더하면 그늘을 두 번 칠한 셈이라 다른 사람처럼 보인다
+  // 정면에서는 사진 그대로 보이고, 몸을 돌리면 돌린 만큼 빛이 달라진다. 옆으로 돌릴수록(turn) 옆얼굴의 그늘과 얼룩을 고르게 편다. 밝은 화면에서는 같은 색도 어두워 보여서 lift 만큼 밝힌다
+  photo(h,k=.45){Object.assign(h.uniforms,{faceTex:this.faceTex,tintTex:this.tintTex,evenTex:this.evenTex,turn:this.turn,lift:this.lift});h.vertexShader='attribute vec4 fc;varying vec4 vFc;varying vec3 vN0,vN1;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFc=fc;vN0=normal;vN1=mat3(modelMatrix)*normal;');
+    h.fragmentShader='uniform sampler2D faceTex,tintTex,evenTex;uniform float lift,turn;varying vec4 vFc;varying vec3 vN0,vN1;\n'+LIT+h.fragmentShader.replace('#include <colorspace_fragment>','#include <colorspace_fragment>\nif(vFc.z>.001){vec4 ft=texture2D(faceTex,vFc.xy,-.6);ft.rgb*=exp2('+TINT.toFixed(2)+'*mix(texture2D(tintTex,vFc.xy).rgb*2.-1.,vec3(texture2D(evenTex,vFc.xy,-.6).r*2.-1.),turn));float sh=clamp(pow(lit(vN1)/mix(lit(vec3(0.,0.,1.)),lit(vN0),1.-.4*turn),.4545),.5,1.2);vec3 dk=exp2('+TINT.toFixed(2)+'*(1.-turn)*smoothstep(0.,.4,vFc.z)*min(vec3(.1),texture2D(tintTex,vFc.xy).rgb*2.-texture2D(evenTex,vFc.xy,4.).r*2.));gl_FragColor.rgb=mix(gl_FragColor.rgb*dk,ft.rgb*mix(1.,sh,'+k.toFixed(2)+'*vFc.w),ft.a*pow(vFc.z,mix(.3,1.,turn)));}\ngl_FragColor.rgb+=lift*gl_FragColor.rgb*gl_FragColor.rgb*(1.-gl_FragColor.rgb);')}
   // f: {key, L(얼굴 점), skin:{data,w,h}, hair:{data,w,h}|null, map(머리카락 윤곽)|null, tone} 또는 null
-  setFace(f){if(this.fkey===(f?.key??null))return;this.fkey=f?.key??null;this.fp=f||null;for(const[u,q]of[[this.faceTex,f?.skin],[this.hairTex,f?.hair]]){u.value.dispose();u.value=q?tex(q.data,q.w,q.h):tex(new Uint8Array(4),1,1)}this._k?.clear();this.bright();this.dirty=true}
+  setFace(f){if(this.fkey===(f?.key??null))return;this.fkey=f?.key??null;this.fp=f||null;for(const[u,q,v,k=4]of[[this.faceTex,f?.skin,0],[this.hairTex,f?.hair,0],[this.tintTex,f?.tint,128],[this.evenTex,f?.even,128,1]]){const d=q||{data:new Uint8Array(k).fill(v),w:1,h:1};u.value.dispose();u.value=tex(d.data,d.w,d.h,k>1?RGBAFormat:RedFormat)}this._k?.clear();this.bright();this.dirty=true}
   bright(){this.lift.value=this.fp&&!this.dark?.4:0}
   // 등록한 얼굴 사진에서 읽은 피부색·머리색(없으면 기본값)
   setTone(t){this.tone=t?{skin:t.skin?new Color(t.skin):null,hair:t.hair?new Color(t.hair):null}:null;if(t?.dark)this.hairA.value.set(t.dark);if(t?.light)this.hairB.value.set(t.light);this.hairMat.color.copy(this.tone?.hair||HAIR);this.dirty=true}
@@ -152,7 +153,7 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const mean=(P,a)=>{const c=[0,0,0];for(const i of a)for(let k=0;k<3;k++)c[k]+=P[i*3+k]/a.length;return c},jc=n=>mean(P,B.joints[n]),ev=k=>[...new Set(idx.subarray(parts[k][0],parts[k][0]+parts[k][1]))],vL=ev('eyeL'),vR=ev('eyeR');
     // 등록한 얼굴이 있으면 얼굴 모양을 맞추고, 정점마다 사진 좌표를 정한다
     const ff=fp&&fitHead(P,cover.head,[vL,vR],fp.L,cover.hem);if(ff)seal(P,cover.inner,ff.marks);const eL=mean(P,vL),eR=mean(P,vR),eyeY=(eL[1]+eR[1])/2,mouth=B.joints.mouth?jc('mouth'):[0,eyeY-.75,eL[2]];
-    const ear=i=>isEar(B.base,i);let crown=y1-y0;if(own)crown=fitSkull(P,cover.headTri,ear,{crown,eyeY,mouth,top:ff.marks[10][1],eye:ff.eye,proj:ff.proj,map:fp.map});
+    const ear=i=>isEar(B.base,i);let crown=y1-y0;if(own)crown=fitSkull(P,cover.headTri,ear,{crown,eyeY,mouth,top:ff.marks[10][1],chin:ff.marks[152][1],eye:ff.eye,proj:ff.proj,map:fp.map});
     const hr=own?photoHair(P,cover.headTri,ear,{crown,eyeY,mouth,eye:ff.eye,proj:ff.proj,map:fp.map}):hair(P,cover.head,{crown,eyeY,mouth,style});
     const hex=t=>[1,3,5].map(k=>parseInt((t||'#3a302a').slice(k,k+2),16)),fb=own&&fp.map.flow?fibers(hr,fp.map,fp.hair,{dark:hex(fp.tone?.dark),light:hex(fp.tone?.light)},crown-eyeY):null;
     const lm=marks(P),fc=face(P,cover.head,{eL,eR,mouth,lips:LIPS.map(i=>lm[i])});for(const i of cover.inner)fc.lip[i]=1;
@@ -176,13 +177,14 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
   }
   make(o){
     const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff,eyeY,half,top}=this.shape(o);
-    const SK=seen(this.tone?.skin||SKIN),HR=this.tone?.hair||HAIR,col=new Float32Array(N*3),C=region.color,tmp=new Color();
+    const SK=seen(this.tone?.skin||SKIN),HR=this.tone?.hair||HAIR,col=new Float32Array(N*3),C=region.color,tmp=new Color(),ash=new Color(),hy=.3*HR.r+.59*HR.g+.11*HR.b||1;
     const pcol=paint&&paint.map(h=>h?lin(h).multiplyScalar(.55):SK);
     const sh=a=>.42+.58*a**1.3;
     for(let i=0;i<N;i++){tmp.copy(SK);
       if(pcol){let r=0,g=0,b=0,s=0;for(let k=0;k<6;k++){const w=C[i*6+k]**2;r+=pcol[k].r*w;g+=pcol[k].g*w;b+=pcol[k].b*w;s+=w}tmp.setRGB(r/s,g/s,b/s)}
       if(!ff){if(fc.cheek[i])tmp.lerp(BLUSH,fc.cheek[i]*.22);if(fc.lip[i])tmp.lerp(LIP,fc.lip[i]*.5);if(fc.brow[i])tmp.lerp(BROW,fc.brow[i]*.9)}
-      tmp.lerp(HR,scalp[i]);const s=sh(ao[i]);col.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
+      tmp.lerp(HR,scalp[i]);if(own&&scalp[i]){const g=.3*tmp.r+.59*tmp.g+.11*tmp.b;tmp.lerp(ash.copy(HR).multiplyScalar(g/hy),.65*smooth(0,.45,scalp[i]))}const s=sh(ao[i]); // 머리카락이 성긴 두피는 살색이 어두워진 붉은 갈색이 아니라 머리카락 빛깔로 보인다
+      col.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
     const fit=OUTFIT[avg?'avg':(minor?(female?'girl':'boy'):(female?'woman':'man'))].map(lin);if(this.dark)fit[1].lerp(new Color('#7d8a96'),.4);
     const wc=new Float32Array(N*3),wc2=new Float32Array(N*3);for(let i=0;i<N;i++){const s=sh(ao[i]);if(pcol)tmp.setRGB(col[i*3]/s,col[i*3+1]/s,col[i*3+2]/s);else tmp.copy(fit[0]);wc.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3);if(!pcol)tmp.copy(fit[1]);wc2.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
     // F: 옷감용 잘게 나눈 면, T: 살의 각진 윤곽을 둥글게 나눈 면
@@ -229,7 +231,7 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     // 얼굴 보기(fz=1): 머리만 화면에 차게 다가간다. 나란히 볼 때는 내 몸 쪽으로 옮겨 간다
     const q=this.fz,me=this.bodies.at(-1),z=q*q*(3-2*q);
     const dist=this.dist=(d+1.5)*(1-z)+(2.05/f/Math.min(1,a*1.25)/this.zoom+1.2)*z,p=this.pitch,ty=(cy+this.py-.1)*(1-z)+((me?.eyeY??H-1.1)-.12)*z,tx=this.px*(1-z)+(me?.g.position.x??0)*z;
-    for(const b of this.bodies)b.g.rotation.y=-0+this.yaw;
+    for(const b of this.bodies)b.g.rotation.y=-0+this.yaw;this.turn.value=smooth(.1,.45,Math.abs(Math.atan2(Math.sin(this.yaw),Math.cos(this.yaw))));
     this.cam.position.set(tx,ty+.1*(1-z)+Math.sin(p)*dist,Math.cos(p)*dist);this.cam.lookAt(tx,ty,0);
     const px=this.r.getDrawingBufferSize(new Vector2());for(const b of this.bodies)b.fib?.fit(px.x,px.y,px.y/(2*f*dist));
     this.r.render(this.scene,this.cam);this.ondraw?.();
