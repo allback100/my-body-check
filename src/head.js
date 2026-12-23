@@ -70,6 +70,17 @@ export function spread(C, D, lam) {
   const Q3 = Float64Array.from(C.flat()); return (x, y, z, out) => { for (let k = 0; k < m; k++) out[k] = W[k][n] + W[k][n + 1] * x + W[k][n + 2] * y + W[k][n + 3] * z; for (let i = 0; i < n; i++) { const a = x - Q3[i * 3], b = y - Q3[i * 3 + 1], c = z - Q3[i * 3 + 2], r = -Math.sqrt(a * a + b * b + c * c); for (let k = 0; k < m; k++) out[k] += W[k][i] * r } return out };
 }
 
+/* 앞 사진 한 장으로는 코와 턱이 얼마나 나왔는지 잴 수 없다. 읽은 깊이가 한국 성인의 평균 옆얼굴에서 벗어난 만큼 평균 쪽으로 당긴다(앞에서 본 모양은 그대로).
+   턱: 미간-코밑-턱이 꺾인 각도 약 10도. 코: 콧대 길이에 대한 코끝 높이 약 .49. M: 3D 얼굴 점, D: 옮길 양(바로 고친다) */
+export function profile(M, D) {
+  const at = i => [M[i][1] + D[i][1], M[i][2] + D[i][2]], g = at(9), s = at(2), p = at(199), root = at(168), ear = (at(234)[1] + at(454)[1]) / 2, tip = [4, 1, 5].map(at).reduce((a, b) => b[1] > a[1] ? b : a), wing = (at(129)[1] + at(358)[1]) / 2;
+  const up = Math.atan2(s[1] - g[1], g[0] - s[0]), down = Math.atan2(s[1] - p[1], s[0] - p[0]), bent = up + down, want = 10.5 * Math.PI / 180, turn = clamp(bent - want, -.07, .16) * .85, chin = (Math.tan(down) - Math.tan(down - turn)) * (s[0] - p[0]);
+  const len = Math.hypot(root[0] - tip[0], root[1] - tip[1]), line = y => root[1] + (s[1] - root[1]) * clamp((root[0] - y) / (root[0] - s[0])), high = tip[1] - line(tip[0]), low = clamp((tip[1] - wing) / len - .495, -.05, .12) * len * .85, thin = clamp(low / (high || 1), -.15, .35);
+  for (let i = 0; i < M.length; i++) { const [y, z] = at(i); let d = 0;
+    if (y < s[0]) d += chin * smooth(0, 1, (s[0] - y) / (s[0] - p[0])) * smooth(ear + .1 * (p[1] - ear), p[1] - .1 * (p[1] - ear), z);
+    const over = z - line(y); if (over > 0 && y < root[0] && y > s[0] - .02) d -= over * thin * smooth(root[0], root[0] - .3 * (root[0] - s[0]), y);
+    D[i][2] += d }
+}
 /* 앱의 얼굴 보기 카메라가 눈에서 떨어진 거리와 눈보다 높은 정도(3D 단위). 사진도 여기서 찍었다고 보고 맞춘다.
    이걸 빼면 뒤로 물러난 볼과 턱이 사진에서 한 번, 화면에서 또 한 번 작아져서 턱이 짧고 좁은 얼굴이 된다 */
 export const CAM = { far: 9, up: .29 };
@@ -94,6 +105,7 @@ export function fitHead(P, verts, eyes, L, hem = []) {
   const D0 = M.map((m, i) => { const u = back(X[i]); return [u[0] - m[0], u[1] - m[1], (u[2] - m[2]) * .55] });
   // 옆을 본 사진은 가려진 쪽을 믿기 어려워서 좌우를 섞는다
   const D = D0.map((d, i) => { const o = D0[MIR[i]], q = [(d[0] - o[0]) / 2, (d[1] + o[1]) / 2, (d[2] + o[2]) / 2], r = d.map((v, k) => v + (q[k] - v) * sym), l = Math.hypot(...r); return l > lim ? r.map(v => v * lim / l) : r });
+  profile(M, D);
   const f = spread(USE.map(i => M[i]), USE.map(i => D[i]), width * .04), o = [0, 0, 0], chin = M[152], y1 = chin[1] - .05 * width, y0 = chin[1] - .75 * width;
   const move = (i, w) => { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; f(x, y, z, o); const k = smooth(y0, y1, y) * w; for (let q = 0; q < 3; q++) P[i * 3 + q] += o[q] * k };
   for (const i of verts) move(i, 1); for (const [i, w] of hem) move(i, w);

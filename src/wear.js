@@ -58,6 +58,6 @@ export function flatten(B, A, jc, o = new Float32Array(B.N * 3), ids = null) {
 
 /* 옷 경계까지의 거리(+면 옷 안쪽). 화면을 그리는 코드(stage.js 의 coverF)와 같은 식이다 */
 export function edge(J, minor) {
-  const nk = J.neck, sh = J['l-shoulder'], e = J[minor ? 'l-hand' : 'l-elbow'], hip = J['l-upper-leg'][1], knee = J['l-knee'][1], ny = nk[1] + .05, nz = nk[2] + .25, d = [e[0] - sh[0], e[1] - sh[1]], dd = d[0] ** 2 + d[1] ** 2, low = minor ? J['l-ankle'][1] + .55 : hip - (hip - knee) * .5;
-  return (x, y, z, arm) => { const ax = Math.abs(x); let f = Math.hypot(ax * .92, y - ny, (z - nz) * .8) - (minor ? .95 : 1.22); if (y > ny + .1) f = Math.min(f, -.2); f = Math.min(f, y - low); if (arm > (minor ? .5 : .3)) { const t = ((ax - sh[0]) * d[0] + (y - sh[1]) * d[1]) / dd; f = Math.min(f, minor ? (.9 - t) * 4 : (.42 - t) * 2.6) } return f };
+  const nk = J.neck, sh = J['l-shoulder'], e = J[minor ? 'l-hand' : 'l-elbow'], hip = J['l-upper-leg'][1], knee = J['l-knee'][1], d = [e[0] - sh[0], e[1] - sh[1]], dd = d[0] ** 2 + d[1] ** 2, low = minor ? J['l-ankle'][1] + .55 : hip - (hip - knee) * .5;
+  return (x, y, z, arm) => { const ax = Math.abs(x), a = ax + .001, b = Math.max(nk[1] - .06 - y, 0), rx = .8, ry = .2 + ((minor ? .55 : .72) - .2) * smooth(-.15, .65, z - nk[2]), l = Math.hypot(a / rx, b / ry); let f = Math.min((l - 1) * l / Math.hypot(a / rx / rx, b / ry / ry), y - low); if (arm > (minor ? .5 : .3)) { const t = ((ax - sh[0]) * d[0] + (y - sh[1]) * d[1]) / dd; f = Math.min(f, minor ? (.9 - t) * 4 : (.42 - t) * 2.6) } return f };
 }

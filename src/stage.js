@@ -67,8 +67,8 @@ float fz=smoothstep(.12,.55,normalize(vNormal).z*(gl_FrontFacing?1.:-1.));float 
   rest(){if(this.low&&performance.now()-this.at>160){this.low=false;this.ms=16;this.r.setPixelRatio(Math.min(devicePixelRatio||1,3));this.draw()}}
   // 얼굴 사진을 입힌다. fc=(사진 좌표 u,v, 섞는 정도, 조명을 받는 정도). 사진에는 이미 빛과 그늘이 들어 있어서 3D 조명은 돌린 만큼, 그것도 k 만큼만 더한다(입술은 더 조금). 정면에서 더하면 그늘을 두 번 칠한 셈이라 다른 사람처럼 보인다
   // 정면에서는 사진 그대로 보이고, 몸을 돌리면 돌린 만큼 빛이 달라진다. 옆으로 돌릴수록(turn) 옆얼굴의 그늘과 얼룩을 고르게 편다. 밝은 화면에서는 같은 색도 어두워 보여서 lift 만큼 밝힌다
-  photo(h,k=.45){Object.assign(h.uniforms,{faceTex:this.faceTex,tintTex:this.tintTex,evenTex:this.evenTex,turn:this.turn,lift:this.lift});h.vertexShader='attribute vec4 fc;varying vec4 vFc;varying vec3 vN0,vN1;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFc=fc;vN0=normal;vN1=mat3(modelMatrix)*normal;');
-    h.fragmentShader='uniform sampler2D faceTex,tintTex,evenTex;uniform float lift,turn;varying vec4 vFc;varying vec3 vN0,vN1;\n'+LIT+h.fragmentShader.replace('#include <colorspace_fragment>','#include <colorspace_fragment>\nif(vFc.z>.001){vec4 ft=texture2D(faceTex,vFc.xy,-.6);ft.rgb*=exp2('+TINT.toFixed(2)+'*mix(texture2D(tintTex,vFc.xy).rgb*2.-1.,vec3(texture2D(evenTex,vFc.xy,-.6).r*2.-1.),turn));float sh=clamp(pow(lit(vN1)/mix(lit(vec3(0.,0.,1.)),lit(vN0),1.-.4*turn),.4545),.5,1.2);vec3 dk=exp2('+TINT.toFixed(2)+'*(1.-turn)*smoothstep(0.,.4,vFc.z)*min(vec3(.1),texture2D(tintTex,vFc.xy).rgb*2.-texture2D(evenTex,vFc.xy,4.).r*2.));gl_FragColor.rgb=mix(gl_FragColor.rgb*dk,ft.rgb*mix(1.,sh,'+k.toFixed(2)+'*vFc.w),ft.a*pow(vFc.z,mix(.3,1.,turn)));}\ngl_FragColor.rgb+=lift*gl_FragColor.rgb*gl_FragColor.rgb*(1.-gl_FragColor.rgb);')}
+  photo(h,k=.45,grain=''){Object.assign(h.uniforms,{faceTex:this.faceTex,tintTex:this.tintTex,evenTex:this.evenTex,turn:this.turn,lift:this.lift});h.vertexShader='attribute vec4 fc;varying vec4 vFc;varying vec3 vN0,vN1;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFc=fc;vN0=normal;vN1=mat3(modelMatrix)*normal;');
+    h.fragmentShader='uniform sampler2D faceTex,tintTex,evenTex;uniform float lift,turn;varying vec4 vFc;varying vec3 vN0,vN1;\n'+LIT+h.fragmentShader.replace('#include <colorspace_fragment>','#include <colorspace_fragment>\nif(vFc.z>.001){vec4 ft=texture2D(faceTex,vFc.xy,-.6);ft.rgb*=exp2('+TINT.toFixed(2)+'*mix(texture2D(tintTex,vFc.xy).rgb*2.-1.,vec3(texture2D(evenTex,vFc.xy,-.6).r*2.-1.),turn));float sh=clamp(pow(lit(vN1)/mix(lit(vec3(0.,0.,1.)),lit(vN0),1.-.4*turn),.4545),.5,1.2);vec3 dk=exp2('+TINT.toFixed(2)+'*(1.-turn)*smoothstep(0.,.4,vFc.z)*min(vec3(.1),texture2D(tintTex,vFc.xy).rgb*2.-texture2D(evenTex,vFc.xy,4.).r*2.));'+(grain?'ft.rgb*=1.+.05*'+grain+'*(.3+.7*vFc.w);':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb*dk,ft.rgb*mix(1.,sh,'+k.toFixed(2)+'*vFc.w),ft.a*pow(vFc.z,mix(.3,1.,turn)));}\ngl_FragColor.rgb+=lift*gl_FragColor.rgb*gl_FragColor.rgb*(1.-gl_FragColor.rgb);')}
   // f: {key, L(얼굴 점), skin:{data,w,h}, hair:{data,w,h}|null, map(머리카락 윤곽)|null, tone} 또는 null
   setFace(f){if(this.fkey===(f?.key??null))return;this.fkey=f?.key??null;this.fp=f||null;for(const[u,q,v,k=4]of[[this.faceTex,f?.skin,0],[this.hairTex,f?.hair,0],[this.tintTex,f?.tint,128],[this.evenTex,f?.even,128,1]]){const d=q||{data:new Uint8Array(k).fill(v),w:1,h:1};u.value.dispose();u.value=tex(d.data,d.w,d.h,k>1?RGBAFormat:RedFormat)}this._k?.clear();this.bright();this.dirty=true}
   bright(){this.lift.value=this.fp&&!this.dark?.4:0}
@@ -79,9 +79,12 @@ float fz=smoothstep(.12,.55,normalize(vNormal).z*(gl_FrontFacing?1.:-1.));float 
   mats(minor){
     const k=minor?1:0;if(this._m[k])return this._m[k];
     const J=this.B.region.J,waist=J['l-upper-leg'][1]+(J.neck[1]-J['l-upper-leg'][1])*.24,v=a=>`vec3(${a.map(x=>x.toFixed(4)).join(',')})`,hip=J['l-upper-leg'][1],knee=J['l-knee'][1],ank=J['l-ankle'][1],sh=J['l-shoulder'],w=J['l-hand'],e=J['l-elbow'];
-    const F=`varying vec3 vB;varying float vArm;
-float coverF(){float ax=abs(vB.x),y=vB.y,z=vB.z;vec3 nk=${v(J.neck)},sh=${v(sh)};float ny=nk.y+.05,nz=nk.z+.25;
-float f=length(vec3(ax*.92,y-ny,(z-nz)*.8))-${minor?'.95':'1.22'};if(y>ny+.1)f=min(f,-.2);
+    const F=`varying vec3 vB;varying float vArm;float neckF;
+vec4 dice(vec4 p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+float gr1(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 a=vec4(0.,1.,57.,58.)+dot(i,vec3(1.,57.,113.)),b=dice(a+113.);a=dice(a);vec4 z=mix(a,b,f.z);vec2 y=mix(z.xy,z.zw,f.y);return mix(y.x,y.y,f.x)*2.-1.;}
+float grain(float k){float w=max(length(dFdx(vB)),length(dFdy(vB)))*k,g=1.-smoothstep(.35,.8,w);return g<=0.?0.:g*(gr1(vB*k)*.6+gr1(vB*k*1.9+7.)*.4*(1.-smoothstep(.2,.45,w)));}
+float coverF(){float ax=abs(vB.x),y=vB.y,z=vB.z;vec3 nk=${v(J.neck)},sh=${v(sh)};
+vec2 np=vec2(ax+.001,max(nk.y-.06-y,0.)),nr=vec2(.8,mix(.2,${minor?'.55':'.72'},smoothstep(-.15,.65,z-nk.z)));float nl=length(np/nr),f=(nl-1.)*nl/length(np/nr/nr);neckF=f;
 ${minor?`f=min(f,y-(${(ank+.55).toFixed(4)}));if(vArm>.5){vec2 d=${v(w)}.xy-sh.xy;float t=dot(vec2(ax,y)-sh.xy,d)/dot(d,d);f=min(f,(.9-t)*4.);}`
 :`f=min(f,y-(${(hip-(hip-knee)*.5).toFixed(4)}));if(vArm>.3){vec2 d=${v(e)}.xy-sh.xy;float t=dot(vec2(ax,y)-sh.xy,d)/dot(d,d);f=min(f,(.42-t)*2.6);}`}
 return f;}
@@ -90,13 +93,13 @@ return f;}
     // 피부: 빛이 살짝 스며드는 느낌(sheen)과 부드러운 반사
     const mat=new MeshPhysicalMaterial({vertexColors:true,roughness:.6,metalness:0,sheen:.16,sheenRoughness:.55,sheenColor:new Color('#f0b8a0'),specularIntensity:.4});
     // 피부결: 아주 작은 얼룩과 혈색 차이를 더해 매끈한 플라스틱처럼 보이지 않게 한다. 옷 바로 옆에는 옷 그늘을 넣는다
-    mat.onBeforeCompile=h=>{cut(h,'if(cf>.16)discard;');h.fragmentShader=h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat sn=sin(vB.x*23.+sin(vB.y*17.))*sin(vB.y*29.+vB.z*13.)*sin(vB.z*31.+vB.x*11.);float sn2=sin(vB.x*91.+vB.y*7.)*sin(vB.y*83.+vB.z*5.)*sin(vB.z*97.);diffuseColor.rgb*=1.+.035*sn+.02*sn2;diffuseColor.r*=1.+.02*sn;diffuseColor.rgb*=1.-.3*smoothstep(-.11,.01,cf);');this.photo(h)};
+    mat.onBeforeCompile=h=>{cut(h,'if(cf>.16)discard;');h.fragmentShader=h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat sn=sin(vB.x*23.+sin(vB.y*17.))*sin(vB.y*29.+vB.z*13.)*sin(vB.z*31.+vB.x*11.);float sn2=sin(vB.x*91.+vB.y*7.)*sin(vB.y*83.+vB.z*5.)*sin(vB.z*97.);diffuseColor.rgb*=1.+.035*sn+.02*sn2;diffuseColor.r*=1.+.02*sn;float pore=grain(62.);diffuseColor.rgb*=1.+.05*pore;diffuseColor.rgb*=1.-.3*smoothstep(-.11,.01,cf);');this.photo(h,.45,'pore')};
     // 옷: 천처럼 거칠고 결이 있는 반사. 끝단에는 접어 박은 자국을 넣는다
     const cloth=soft=>{const m=new MeshPhysicalMaterial({vertexColors:true,roughness:.9,metalness:0,sheen:.3,sheenRoughness:.8,sheenColor:new Color('#dfe6ec'),specularIntensity:.2,transparent:soft,depthWrite:!soft,side:DoubleSide});
       m.onBeforeCompile=h=>{cut(h,'float ca=clamp(cf/max(fwidth(cf),1e-5)+.5,0.,1.);'+(soft?'if(ca>.97||ca<.02)discard;':'if(ca<=.97)discard;'));h.vertexShader='attribute vec3 col2;varying vec3 vCol2;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCol2=col2;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 nearer=projectionMatrix*(mvPosition+vec4(0.,0.,.045,0.));gl_Position.z=nearer.z/nearer.w*gl_Position.w;');
         h.fragmentShader='varying vec3 vCol2;\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 float wd=vArm>.5?-1.:${waist.toFixed(4)}-vB.y,lw=smoothstep(-1.,1.,wd/max(fwidth(vB.y),1e-5)*1.2);diffuseColor.rgb=mix(diffuseColor.rgb,vCol2,lw);
-float hd=min(cf,wd>0.?9.:-wd);diffuseColor.rgb*=1.-.1*smoothstep(.022,.0,abs(hd-.085))-.05*smoothstep(.085,.0,hd);if(wd>0.)diffuseColor.rgb*=1.-.3*smoothstep(.12,0.,wd);if(!gl_FrontFacing&&vB.y>${(J.neck[1]-1).toFixed(3)})diffuseColor.rgb=min(diffuseColor.rgb*2.6,vec3(1.)); // 목 뒤로 보이는 옷 안쪽이 까맣게 보이지 않게
+float hd=min(cf,wd>0.?9.:-wd);{float nb=step(neckF,hd+.001),sm=mix(.085,.19,nb),an=atan(vB.x,vB.z-.05)*150.;diffuseColor.rgb*=1.-.1*smoothstep(.022,.0,abs(hd-sm))-.05*smoothstep(sm,.0,hd)*(1.-nb)-nb*smoothstep(.19,.17,hd)*(.025+.05*(.5+.5*sin(an))*(1.-smoothstep(.8,2.2,fwidth(an))));}if(wd>0.)diffuseColor.rgb*=1.-.3*smoothstep(.12,0.,wd);diffuseColor.rgb*=1.+.07*grain(46.);if(!gl_FrontFacing&&vB.y>${(J.neck[1]-1).toFixed(3)})diffuseColor.rgb=min(diffuseColor.rgb*2.6,vec3(1.)); // 목 뒤로 보이는 옷 안쪽이 까맣게 보이지 않게
 ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;return m};
     const wear=cloth(false),hem=cloth(true);
     mat.customProgramCacheKey=()=>'skin'+k;
