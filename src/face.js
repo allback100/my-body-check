@@ -112,7 +112,7 @@ function first(o, L, seg, edge) { const N = Math.min(o.width, QUICK); let c = o;
 let busy = null;
 export const finishing = () => !!busy && busy === S.face?.img;
 async function finer(f) {
-  if (!f.L || busy === f.img || navigator.connection?.saveData) return; const mine = busy = f.img, same = () => S.face?.img === mine && busy === mine; let done = false;
+  if (!f.L || busy === f.img) return; const mine = busy = f.img, same = () => S.face?.img === mine && busy === mine; let done = false;
   try {
     await new Promise(ok => setTimeout(ok, 600)); if (!same()) return; onWait(); const { o, L, seg, edge } = await opened(f), big = await sharper(o, L); if (!same()) return;
     const c = big || o; if (c.width > QUICK) { const out = await dress(pixels(c), c.width, L, seg, edge, 6e4); if (!same()) return; cache = { src: f.img, seg: f.seg, out } }
