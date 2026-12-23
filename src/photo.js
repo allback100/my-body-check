@@ -97,6 +97,8 @@ export function layers(px, N, L, seg) {
     const w = box(raster(grow(ids, .02 * face), N, N), N, N, Math.max(1, face * .018 | 0)), a = [0, 0, 0]; for (let i = 0; i < n; i++) if (w[i] > .6) for (let k = 0; k < 3; k++) a[k] += C[k][i]; const ay = lum(...a); if (!ay) continue;
     for (let i = 0, c = [0, 0, 0]; i < n; i++) if (w[i] > .02) { for (let k = 0; k < 3; k++) c[k] = C[k][i]; calm(c, lum(...c), a, ay, t * small * w[i]); for (let k = 0; k < 3; k++) C[k][i] = c[k] }
   }
+  // 눈동자가 압축이나 플래시 때문에 붉게 찍혔으면 짙은 갈색으로 되돌린다. 빨갛게 빛난 눈은 어둡게도 한다
+  for (const ids of [EYE_L, EYE_R]) { const w = box(raster(grow(ids, 0), N, N), N, N, Math.max(1, face * .006 | 0)); for (let i = 0; i < n; i++) if (w[i] > .05) { const c = [C[0][i], C[1][i], C[2][i]], y = lum(...c) || 1, red = c[0] / y, k = w[i] * Math.max(smooth(.75, .45, y / gl) * smooth(1.28, 1.55, red), smooth(1.34, 1.5, red)); if (!k) continue; const Y1 = y * (1 - .7 * smooth(1.36, 1.6, red) * smooth(.4, .7, y / gl)); for (let q = 0; q < 3; q++) C[q][i] += ([1.22, .94, .74][q] * Y1 - c[q]) * k * .8 } }
   // 4) 피부층: 앞머리에 가려진 눈썹·이마는 반대쪽에 보이는 모습을 거울처럼 옮기고, 그래도 빈 곳은 둘레 살색으로 메운다
   const lat = q => (q[0] - p[168][0]) * (p[10][1] - p[168][1]) - (q[1] - p[168][1]) * (p[10][0] - p[168][0]), flip = [1, -1].map(s => { // 한쪽 위 얼굴의 점들을 좌우 짝으로 보내는 변환(최소제곱)
     const M = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]; for (let i = 0; i < MIR.length; i++) { const j = MIR[i], a = p[i], b = p[j]; if (high(a) < -.3 * tall || (j !== i && (lat(a) - lat(b)) * s < 0)) continue; const v = [(a[0] - em[0]) / face, (a[1] - em[1]) / face, 1, b[0], b[1]]; for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) M[r][c] += v[r] * v[c] }
@@ -121,10 +123,11 @@ export function layers(px, N, L, seg) {
   // 5) 머리카락층: 살과 머리카락 색 사이 어디쯤인지로 잔머리 끝까지 살린다
   const gh = goal.map((v, k) => clamp(v / ref[k], .7, 1.35)), hl = take(i => h[i] > .75, 5), hw = new Float32Array(n), HC = [0, 1, 2].map(k => { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = Math.min(255, px[i * 4 + k] * gh[k]); return o });
   for (let i = 0; i < n; i++) hw[i] = smooth(.6, .85, h[i]); const hb = box(hw, N, N, Math.max(1, face * .02 | 0)); for (let i = 0; i < n; i++) hw[i] *= .02 + .98 * smooth(.7, .97, hb[i]);
-  const Hf = heal(HC, hw, N, N), ht = hair.map((v, k) => v * gh[k]), hty = lum(...ht) || 1; for (let i = 0, c = [0, 0, 0]; i < n; i++) { for (let k = 0; k < 3; k++) c[k] = Hf[k][i]; const y = lum(...c); calm(c, y, ht, hty, hty < 70 ? .75 : .35); for (let k = 0; k < 3; k++) Hf[k][i] = c[k] } const ha = new Float32Array(n), known = new Float32Array(n), near = box(h, N, N, Math.max(2, face * .05 | 0));
+  const Hf = heal(HC, hw, N, N), ht = hair.map((v, k) => v * gh[k]), hty = lum(...ht) || 1; for (let i = 0, c = [0, 0, 0]; i < n; i++) { for (let k = 0; k < 3; k++) c[k] = Hf[k][i]; const y = lum(...c); calm(c, y, ht, hty, hty < 70 ? .75 : .35); for (let k = 0; k < 3; k++) Hf[k][i] = c[k] } const ha = new Float32Array(n), known = new Float32Array(n), near = box(h, N, N, Math.max(2, face * .05 | 0)), deep = box(h, N, N, Math.max(1, face * .03 | 0)), brow = box(br, N, N, Math.max(1, face * .01 | 0));
   for (let i = 0; i < n; i++) {
-    let a = h[i], dd = 0, e = 0; if (inside[i] && near[i] > .02) for (let k = 0; k < 3; k++) { const v = px[i * 4 + k], z = S[k][i] / Math.max(.2, C[k][i] / Math.max(1, v)), d = Hf[k][i] / gh[k] - z; dd += d * d; e += (v - z) * d }
-    if (dd > 900) a = Math.max(smooth(.6, .92, a), clamp(e / dd) * smooth(.01, .25, a + near[i] * .4)); else a = smooth(.25, .75, a);
+    let a = h[i], dd = 0, e = 0; if (inside[i] && near[i] > .02) for (let k = 0; k < 3; k++) { const v = px[i * 4 + k], z = S[k][i] / Math.max(.2, C0[k][i] / Math.max(1, v)), d = Hf[k][i] / gh[k] - z; dd += d * d; e += (v - z) * d }
+    // 머리선 둘레에서는 찾은 자리보다 사진의 어두운 정도를 더 믿는다. 그래야 이마에서 머리카락으로 서서히 어두워지는 그늘과 잔머리가 살고, 오려 붙인 선처럼 보이지 않는다. 눈썹도 어두우니 눈썹 자리는 찾은 자리를 그대로 믿는다
+    if (dd > 900) a = Math.max(smooth(.6, .92, a) * (1 - .8 * smooth(900, 9000, dd) * (1 - smooth(.86, .99, deep[i])) * (1 - brow[i])), clamp(e / dd) * smooth(.01, .3, a + near[i] * .6) * (1 - brow[i] * smooth(.75, .35, a))); else a = smooth(.25, .75, a);
     if (!inside[i] && !(sk && sk[i] > .3) && h[i] > .3) a = 1; ha[i] = a; known[i] = Math.max(h[i] > .5 ? 1 : 0, inside[i], sk ? smooth(.4, .7, sk[i]) : 0);
   }
   // 얼굴과 이어지지 않은 작은 구멍(앞머리 사이 빈틈, 반사광)은 머리카락으로 메운다

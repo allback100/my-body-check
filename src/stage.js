@@ -49,7 +49,7 @@ export class Stage{
       m.onBeforeCompile=h=>{Object.assign(h.uniforms,{hairTex:this.hairTex,hairA:this.hairA,hairB:this.hairB,strand:this.strand});h.vertexShader='attribute vec3 hs;attribute vec4 hc;varying vec3 vHs;varying vec4 vHc;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHs=hs;vHc=hc;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 nearer=projectionMatrix*(mvPosition+vec4(0.,0.,.09*vHc.w,0.));gl_Position.z=nearer.z/nearer.w*gl_Position.w;'); // 얇은 앞머리 사이로 살이 비집고 나오지 않게
         h.fragmentShader='uniform sampler2D hairTex,strand;uniform vec3 hairA,hairB;varying vec3 vHs;varying vec4 vHc;\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 vec4 ht=texture2D(hairTex,vHc.xy,-.5);float st=texture2D(strand,vec2(vHs.x*6.,vHs.y*.33)).r*.65+texture2D(strand,vec2(vHs.x*17.+.3,vHs.y*.5)).r*.35;
-float ga=smoothstep(.0,.17,vHs.z-.02+(st-.45)*.2),ca=mix(ga,smoothstep(.2,.85,ht.a),vHc.w);${soft?'if(ca>.97||ca<.02)discard;diffuseColor.a=ca;':'if(ca<=.97)discard;'}
+float ga=smoothstep(.0,.17,vHs.z-.02+(st-.45)*.2),ca=mix(ga,smoothstep(.1,.9,ht.a),vHc.w);${soft?'if(ca>.97||ca<.02)discard;diffuseColor.a=ca;':'if(ca<=.97)discard;'}
 diffuseColor.rgb=mix(hairA,hairB,smoothstep(.18,.85,st));`)
         .replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
 vec3 hb=pow(diffuseColor.rgb,vec3(.4545));const vec3 LW=vec3(.3,.59,.11);float h0=dot(hb,LW);gl_FragColor.rgb=mix(gl_FragColor.rgb,hb*mix(dot(gl_FragColor.rgb,LW)/max(.01,h0),1.,.3),.9); // 노란 조명이 머리색을 갈색으로 바꾸지 않게, 밝기만 조명을 따르고 색은 사진 머리색을 지킨다
