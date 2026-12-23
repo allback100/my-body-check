@@ -139,8 +139,46 @@ export function adult(G, it, h) {
   const own = h && it.m >= 24 ? lmsX(lmsAt('height', G.sex, 227), h.z) : null, mid = G.pa && G.ma ? (G.pa + G.ma + (G.sex === 'M' ? 13 : -13)) / 2 : null;
   return { own, mid };
 }
-// 바로 앞 기록(6개월 넘게 떨어진 것)과 비교한 자라는 속도
-export function speed(G, it) {
-  const p = G.items.filter(x => x.cm && it.cm && it.m - x.m >= 6).at(-1); if (!p) return null;
-  const y = (it.m - p.m) / 12, a = lmsAt('height', G.sex, p.m), b = lmsAt('height', G.sex, it.m); return { from: p.m, v: (it.cm - p.cm) / y, avg: (b[1] - a[1]) / y };
+
+/* 기록을 이어서 보기 */
+const VALUE = { height: x => x.cm, weight: x => x.kg, bmi: x => x.cm > 0 && x.kg > 0 ? x.kg / (x.cm / 100) ** 2 : null };
+// 한 항목의 기록만 모아 또래 중간값(med)과 등수를 붙인다. i 는 G.items 에서의 순서
+export function track(G, kind) {
+  return G.items.map((x, i) => { const v = VALUE[kind](x), t = v > 0 && lmsAt(kind, G.sex, x.m); if (!t) return null; const z = lmsZ(t, v), pct = pctOf(z); return { i, m: x.m, v, z, pct, rank: rankOf(pct), med: t[1] } }).filter(Boolean);
+}
+// 기록 사이에서는 등수(z)가 고르게 바뀐 것으로, 첫 기록 앞과 마지막 기록 뒤에서는 그 기록의 등수가 이어지는 것으로 본다
+export function zAt(T, m) {
+  const k = T.findIndex(p => p.m >= m); if (k < 0) return T.at(-1).z; if (!k) return T[0].z;
+  const a = T[k - 1], b = T[k]; return a.z + (b.z - a.z) * (m - a.m) / (b.m - a.m);
+}
+export function sizeAt(G, kind, m, T = track(G, kind)) { const t = T.length ? lmsAt(kind, G.sex, m) : null; return t ? lmsX(t, zAt(T, m)) : null }
+// 기록 사이에 얼마나 늘었는지(v)와 같은 기간 또래 중간이 느는 양(avg). least 개월보다 가까운 기록은 앞 기록과 묶는다(잰 오차가 자란 양보다 클 수 있다)
+export function gains(G, kind, least = 3) {
+  const T = track(G, kind), out = []; let b = T.at(-1);
+  for (const a of T.slice(0, -1).reverse()) { const gap = b.m - a.m; if (gap < least) continue; out.unshift({ from: a, to: b, gap, v: b.v - a.v, avg: b.med - a.med, year: (b.v - a.v) / gap * 12 }); b = a }
+  return out;
+}
+// 다른 아이가 같은 나이였을 때의 값. 기록해 둔 나이 범위(앞뒤 두 달)를 벗어나면 모르는 것으로 둔다
+export function sameAge(K, kind, m) { const T = track(K, kind); return T.length && m >= T[0].m - 2 && m <= T.at(-1).m + 2 ? sizeAt(K, kind, m, T) : null }
+/* 눈여겨볼 점(질병관리청 국가건강정보포털 '성장 장애'): 한 해에 4cm 보다 적게 자람, 성장 곡선에서 계속 내려감.
+   한 해 자란 양은 6개월 넘게 떨어진 기록 가운데 1년에 가장 가까운 것과 견주고, 만 3세부터 사춘기 전(여 10세, 남 11세)까지만 본다 */
+export function watch(G, m) {
+  const T = track(G, 'height').filter(p => p.m <= m), b = T.at(-1), out = []; if (!b || b.m !== m) return out;
+  const a = T.filter(p => b.m - p.m >= 6 && p.m >= 36).sort((p, q) => Math.abs(b.m - p.m - 12) - Math.abs(b.m - q.m - 12))[0];
+  if (a && b.m <= (G.sex === 'M' ? 132 : 120)) { const gap = b.m - a.m, year = (b.v - a.v) / gap * 12; if (year < 4) out.push({ k: 'slow', year, gap }) }
+  const L = T.filter(p => p.m >= 24).slice(-3);
+  if (L.length === 3 && L[2].m - L[0].m >= 12 && L[0].z > L[1].z && L[1].z > L[2].z && L[0].z - L[2].z >= .67) out.push({ k: 'drop', ranks: L.map(p => p.rank) });
+  return out;
+}
+
+/* 날짜 */
+const iso = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+// 태어난 지 n개월이 되는 첫날. 31일에 태어났는데 그 달에 31일이 없으면 다음 달 1일
+export function dayAt(birth, n) { const [y, m, d] = birth.split('-').map(Number), t = new Date(y, m - 1 + n, d); return iso(t.getDate() === d ? t : new Date(y, m + n, 1)) }
+// 오늘 다음에 오는 생일: 몇 살이 되고 언제인지
+export function birthday(birth, now) { const age = Math.floor(monthsBetween(birth, now) / 12) + 1; return { age, d: dayAt(birth, age * 12) } }
+// 생년월일을 바꾸면 잰 날이 있는 기록은 나이를 다시 계산한다. 맞지 않는 기록이 있으면 아무것도 바꾸지 않고 그 날짜를 돌려준다
+export function rebirth(items, birth) {
+  const age = x => birth && x.d ? monthsBetween(birth, x.d) : x.m, bad = items.find(x => age(x) < 0 || age(x) > 227); if (bad) return bad.d;
+  for (const x of items) x.m = age(x); items.sort((a, b) => a.m - b.m || (a.d || '').localeCompare(b.d || '')); return '';
 }

@@ -2,14 +2,14 @@
 --ink:#13222d;--ink2:#526472;--line:#d5e0e7;--page:#edf3f7;--card:#fff;--navy:#1f6a93;--on-navy:#fff;--soft:#e5edf2;--top:#1d5c80;
 --edge:#bfcdd6;--pick:#fff;--float:#fffffff2;--link:#1660a8;--bad:#c2410c;--warn:#a13c12;--warnbg:#fdeee5;
 --sky:linear-gradient(#e6f1f7,#d4e5ef 65%,#bdd4e2);--me:#ea6a2a;--ahead:#cfdbe2;--behind:#1f6a93;--curve:#adc1ce;
---tint:#e1eff7;--shadow:0 1px 2px #12324a0f,0 6px 20px #12324a12;--hero:linear-gradient(135deg,#2a7cab,#1d5c80 60%,#174c6b);
+--peer:#a3b9c6;--mom:#cba6b4;--dad:#9cb4a4;--tint:#e1eff7;--shadow:0 1px 2px #12324a0f,0 6px 20px #12324a12;--hero:linear-gradient(135deg,#2a7cab,#1d5c80 60%,#174c6b);
 --fs:1; /* 글자 크기 설정값. settings.js 가 바꾼다 */
 /* 크기 기준표. rem 은 화면 폭과 글자 크기 설정을 따라간다 */--h-chip:max(2.5rem,40px);--h-btn:max(2.75rem,44px);--h-big:max(3.125rem,48px);--t-s:.8125rem;--t:.9375rem;--t-m:1.0625rem;--t-l:1.3125rem;--r:12px}
 :root[data-theme=dark]{color-scheme:dark;
 --ink:#eef4f7;--ink2:#a3b4c0;--line:#2d3c46;--page:#0e161c;--card:#17222a;--navy:#80c6ee;--on-navy:#0b2232;--soft:#23313b;--top:#123448;
 --edge:#42525d;--pick:#3a4a55;--float:#202e38f0;--link:#8fc8ff;--bad:#ff8a5c;--warn:#ffb592;--warnbg:#40281c;
 --sky:linear-gradient(#142430,#1c3241 65%,#284356);--me:#ff8a4c;--ahead:#384a56;--behind:#9fd2f0;--curve:#4d6170;
---tint:#1a3444;--shadow:0 1px 2px #0006,0 6px 20px #0004;--hero:linear-gradient(135deg,#1b4a66,#123448 60%,#0e2a3b)}
+--peer:#5d7684;--mom:#8d6b79;--dad:#64806f;--tint:#1a3444;--shadow:0 1px 2px #0006,0 6px 20px #0004;--hero:linear-gradient(135deg,#1b4a66,#123448 60%,#0e2a3b)}
 /* 폭 320px 에서 약 15.4px, 390px 에서 16px, 넓은 화면에서 최대 18px. 여기에 글자 크기 설정을 곱한다 */
 html{font-size:calc(clamp(.94rem,.805rem + .8vw,1.125rem)*var(--fs))}
 *{box-sizing:border-box}
@@ -276,15 +276,10 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .dt-sel select:focus{border-color:var(--navy);box-shadow:0 0 0 3px var(--tint);outline:0}
 /* 아이 성장 결과 */
 .gv{margin:4px 0 0;font-weight:700;font-size:var(--t-m)}
-.gv span{font-weight:600;color:var(--ink2);font-size:var(--t-s)}
 .gv.ok{color:#1d7a46}.gv.mid{color:#8a5a00}.gv.far{color:var(--warn)}
 :root[data-theme=dark] .gv.ok{color:#7fd6a1}:root[data-theme=dark] .gv.mid{color:#f0c36a}
-.rec .gv{font-size:var(--t-s);margin:2px 0 0}
 .dotnote{margin-top:10px}
-.gms{display:grid;gap:18px;margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
-.gm-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.gm-v{font-size:var(--t-l);font-weight:800;font-variant-numeric:tabular-nums;color:var(--navy)}
-.gm-bar{position:relative;height:14px;margin:10px 0 4px;border-radius:7px;background:linear-gradient(90deg,#f0c9b4 0 3%,#f6e6b0 3% 15%,#bfe3cc 15% 85%,#f6e6b0 85% 97%,#f0c9b4 97% 100%)}
+.gm-bar{position:relative;height:14px;margin:18px 0 4px;border-radius:7px;background:linear-gradient(90deg,#f0c9b4 0 3%,#f6e6b0 3% 15%,#bfe3cc 15% 85%,#f6e6b0 85% 97%,#f0c9b4 97% 100%)}
 .gm-bar i{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--me);border:3px solid var(--card);box-shadow:0 1px 4px #0004}
 .gm-scale{display:flex;justify-content:space-between;gap:6px;font-size:var(--t-s);color:var(--ink2)}
 .gm-t{margin:6px 0 0}
@@ -311,10 +306,6 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 @media(max-width:345px){.fd-s{grid-template-columns:1fr}}
 /* 등수 그림: 줄 세우기 */
 .lookp{margin:4px 0 10px}
-.lineup svg{display:block;width:100%;height:auto;max-height:190px}
-.lineup .lu-me{font-size:8px;font-weight:800;fill:var(--ink)}
-.lineup .lu-e{font-size:6.5px;fill:var(--ink2)}
-.lub{margin-top:6px}
 
 /* 1.8.0 새 구조: 3D 위 색칠 버튼, 타임머신, 안쪽 메뉴, 아래에서 올라오는 창 */
 .stage .paint{position:absolute;z-index:1;left:50%;top:10px;transform:translateX(-50%);width:auto;margin:0;background:var(--float);box-shadow:0 1px 4px #12324a2e}
@@ -399,3 +390,37 @@ body.hasfab #toast{bottom:calc(4.2rem + 78px + env(safe-area-inset-bottom))}
 .pen{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--card);display:grid;place-items:center}.pen svg{width:1.15rem;height:1.15rem;fill:none;stroke:var(--navy);stroke-width:2;stroke-linejoin:round}
 .fu{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:10px;margin-top:10px}.fu>div{background:var(--tint);border-radius:14px;padding:12px 14px}
 .fu span,.fu small{display:block;font-size:var(--t-s);color:var(--ink2)}.fu b{font-size:1.75rem;font-weight:800;color:var(--navy);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+/* 아이 성장 1.12: 지금·변화·앞으로·기록 */
+.gmenu,.gbar{grid-column:1/-1;margin-bottom:12px}
+.gmenu button{padding:0 2px}
+.gh{background:var(--sky);padding:12px 14px 16px}
+.gh-top{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;text-align:center}
+.gh-top h2{font-size:var(--t-l);font-weight:800;letter-spacing:-.02em;line-height:1.3}
+.gh-n{width:44px;height:44px;border:0;border-radius:50%;background:var(--float);display:grid;place-items:center;padding:0;box-shadow:0 1px 3px #12324a1f}.gh-n:first-child svg{transform:scaleX(-1)}.gh-n:disabled{opacity:.35;cursor:default;box-shadow:none}
+.gh-n svg{width:1.2rem;height:1.2rem;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.gh-s{margin:6px -4px 0}.gh-s svg{display:block;width:100%;height:auto}
+.sc-n{font-size:.8125rem;font-weight:700;fill:var(--ink)}.sc-v{font-size:.8125rem;fill:var(--ink2);font-variant-numeric:tabular-nums}.sc-s{font-size:.6875rem;fill:#51606b}
+.sc-r{fill:#fffdf6;stroke:#d9cfae}.sc-t{stroke:#8d8364}.sc-g{fill:#12324a;opacity:.13}.sc-l{stroke:var(--me);stroke-width:1.5;stroke-dasharray:4 3;fill:none}
+.gh-t{display:flex;align-items:center;gap:14px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--float)}.gh-t>div{flex:1;min-width:0}.gh-t .gv{margin:0;line-height:1.35}
+.gh-r{flex:none}.gh-r span{display:block;font-size:var(--t-s);color:var(--ink2)}.gh-r b{display:block;font-size:2.25rem;line-height:1.1;font-weight:800;letter-spacing:-.04em;color:var(--navy);font-variant-numeric:tabular-nums;white-space:nowrap}.gh-r small{font-size:var(--t-m);letter-spacing:0;margin-left:2px}
+.gh .time{margin-top:12px;box-shadow:none;background:var(--float)}
+.gt{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:0 0 12px}
+.gt button{display:grid;gap:1px;justify-items:center;border:2px solid transparent;border-radius:16px;background:var(--card);box-shadow:var(--shadow);padding:10px 4px 9px;min-height:76px}.gt button[aria-pressed=true]{border-color:var(--navy)}
+.gt span{font-size:var(--t-s);color:var(--ink2);font-weight:600}.gt b{font-size:min(var(--t-m),5.2vw);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}.gt b small{font-size:min(var(--t-s),3.6vw);font-weight:600;letter-spacing:0}.gt em{font-style:normal;font-size:var(--t-s);font-weight:700;color:var(--navy)}
+#p-grow .note{margin:0 0 12px}#p-grow .card .note{margin:12px 0 0}#p-grow .note a{color:inherit;font-weight:700}
+.gbar{display:grid;gap:8px}.gbar .choice{background:var(--card);box-shadow:var(--shadow)}.gbar .choice button[aria-pressed=true]{background:var(--tint);box-shadow:none}.gbar .chips{margin:0;align-items:center}
+.galarm b{font-weight:700}.galarm ul{margin:4px 0 0;padding-left:1.1em;display:grid;gap:4px}.galarm p{margin-top:6px;font-size:var(--t-s)}
+p.gsum{display:block}
+.legend i.k-me,.gg i.k-me{background:var(--me)}.legend i.k-mate{background:var(--navy)}.legend i.k-peer,.gg i.k-peer{background:var(--peer)}.legend i.k-dash{width:1.1rem;height:0;border-radius:0;border-top:2px dashed var(--me);vertical-align:4px}
+.gg{padding:12px 0;border-top:1px solid var(--soft);font-size:var(--t-s);font-variant-numeric:tabular-nums}.legend+.gg{margin-top:10px}.gg p{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:var(--t)}.gg p span,.gg small{color:var(--ink2);font-size:var(--t-s)}.gg p span{white-space:nowrap}
+.gg div{display:grid;grid-template-columns:minmax(0,1fr) 5em;align-items:center;gap:10px;min-height:1.5rem}.gg i{display:block;height:12px;border-radius:0 4px 4px 0;min-width:2px}.gg div>:last-child{text-align:right}
+.gwhat{margin:8px 0 0;padding-left:1.1em;display:grid;gap:6px;font-size:var(--t)}
+.gtab{margin-top:8px;font-size:var(--t)}.gtab td,.gtab small{white-space:nowrap}.gtab th small{display:block;font-size:var(--t-s);color:var(--ink2)}.gtab thead th{font-size:var(--t-s)}
+.gl{position:relative;display:grid;gap:1px;min-width:0;padding:4px 1.8rem 4px 0;border:0;background:none;text-align:left;font-size:var(--t-s);font-variant-numeric:tabular-nums}.gl b{font-weight:700}.gl span:first-child b{font-size:var(--t)}.gl small{color:var(--ink2);font-size:1em}.gl i{font-style:normal;color:var(--navy);font-weight:600;margin-left:4px;white-space:nowrap}
+.gl svg{position:absolute;right:.4rem;top:50%;width:1.1rem;height:1.1rem;margin-top:-.55rem;fill:none;stroke:var(--ink2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#p-grow .rec{gap:4px 6px;padding:8px 0;grid-template-columns:minmax(0,1fr) auto}#p-grow .rec .pen{border:1px solid var(--edge)}.card>h2+.sub+.rec{margin-top:10px}
+.fu-n{margin-top:12px}.fu:empty{display:none}
+.gk{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 10px;margin-bottom:10px;padding:4px 14px;border-radius:12px;background:var(--tint);font-weight:700}
+.lnk{min-height:var(--h-chip);padding:0;border:0;background:none;color:var(--link);font-size:var(--t-s);font-weight:700}
+.glive b{color:var(--navy)}
+.gtip{margin-top:12px;border-top:1px solid var(--soft)}

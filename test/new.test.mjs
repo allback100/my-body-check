@@ -23,11 +23,6 @@ test('예상 키: 중간 키 아이는 성인 중간값, 부모 키 공식', () 
   assert.equal(C.adult({ sex: 'F', pa: 175, ma: 162 }, { m: 100 }, null).mid, 162);
   assert.equal(C.adult({ sex: 'F' }, { m: 10 }, { z: 0 }).own, null);
 });
-test('자라는 속도: 6개월 넘게 떨어진 기록만 쓴다', () => {
-  const now = { m: 96, cm: 128 }, G = { sex: 'M', items: [{ m: 84, cm: 122 }, { m: 93, cm: 127 }, now] };
-  near(C.speed(G, now).v, 6, 1e-9); assert.ok(C.speed(G, now).avg > 4 && C.speed(G, now).avg < 8);
-  assert.equal(C.speed({ sex: 'M', items: [now] }, now), null);
-});
 test('예전 저장값: 아이 한 명, 얼굴 글자열을 새 구조로 옮긴다', () => {
   const o = clean({ grow: { sex: 'F', birth: '2019-03-20', items: [{ m: 60, kg: 18 }] }, face: 'data:image/jpeg;base64,AAAA', tone: { skin: '#aabbcc', hair: '#112233' } });
   assert.equal(o.kids.length, 1); assert.equal(o.grow, o.kids[0]); assert.equal(o.grow.sex, 'F'); assert.equal(o.grow.items.length, 1);

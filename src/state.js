@@ -73,11 +73,14 @@ function cleanFace(f) {
 }
 function cleanKid(g) {
   g = g && typeof g === 'object' ? g : {};
-  const k = { name: typeof g.name === 'string' ? g.name.replace(/[<>&"'`]/g, '').trim().slice(0, 8) : '', sex: g.sex === 'F' ? 'F' : 'M', birth: DATE.test(g.birth) ? g.birth : '', by: g.by === 'date' ? 'date' : 'months', pa: num(g.pa, 120, 230), ma: num(g.ma, 120, 230), items: [] };
+  const k = { name: typeof g.name === 'string' ? g.name.replace(/[<>&"'`]/g, '').trim().slice(0, 8) : '', sex: g.sex === 'F' ? 'F' : 'M', birth: DATE.test(g.birth) ? g.birth : '', by: g.by === 'months' ? 'months' : 'date', pa: num(g.pa, 120, 230), ma: num(g.ma, 120, 230), items: [] };
   for (const i of Array.isArray(g.items) ? g.items.slice(0, 240) : []) {
     const r = { m: num(i?.m, 0, 227), cm: num(i?.cm, 30, 220), kg: num(i?.kg, 1, 200) };
+    // d: 잰 날(1.12 부터). 생년월일과 함께 있으면 나이는 늘 이 날짜로 다시 계산한다
+    if (DATE.test(i?.d)) { r.d = i.d; const q = k.birth ? C.monthsBetween(k.birth, i.d) : -1; if (q >= 0 && q <= 227) r.m = q }
     if (r.m != null && (r.cm || r.kg)) k.items.push(r);
   }
+  if (!k.items.length) k.by = 'date'; // 첫 기록은 생년월일로 넣는 쪽을 먼저 보여 준다
   k.items.sort((a, b) => a.m - b.m); return k;
 }
 export const newKid = () => cleanKid({});
