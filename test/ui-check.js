@@ -19,7 +19,7 @@ export const SAMPLES = {
   full: { face: drawnFace(), goal: { kg: 72, pbf: 17, from: { d: '2025-11-03', kg: 84.6, pbf: 28.1 } },
     me: { sex: 'M', age: 35, cm: 174, kg: 78, pbf: 24, smm: 33, seg: { lean: { ra: 3.4, la: 3.1, tr: 26.2, rl: 9.1, ll: 8.7 }, fat: { ra: 1.1, la: 1.2, tr: 10.4, rl: 2.6, ll: 2.7 } } },
     fit: { group: 'athlete', items: [{ k: 'lift', ex: 'legpress45', kg: 600, reps: 50, sets: 20, spare: '1' }, { k: 'lift', ex: 'bench', kg: 62.5, reps: 10, sets: 3, spare: '1' }, { k: 'cardio', type: 'treadmill', km: 10.25, min: 61.5, inc: 1.5, effort: '2' }, { k: 'cardio', type: 'bikein', km: 22.5, min: 45, watts: 165, effort: '2' }, { k: 'pushup', reps: 25, d: '2026-12-01' }], log: [{ k: 'pushup', reps: 15, d: '2026-06-01' }, { k: 'pushup', reps: 21, d: '2026-09-01' }] },
-    kids: [{ name: '첫째아이이름여덟', sex: 'M', by: 'date', birth: '2019-03-20', pa: 175, ma: 162, items: [{ m: 0, cm: 50, kg: 3.3 }, { m: 70, cm: 116, kg: 21 }, { m: 87, cm: 128.4, kg: 29.5 }] }, { name: '', sex: 'F', by: 'months', birth: '', items: [] }],
+    kids: [{ name: '첫째아이이름여덟', sex: 'M', by: 'date', birth: '2019-03-20', pa: 175, ma: 162, items: [{ m: 0, cm: 50, kg: 3.3 }, { m: 70, cm: 116, kg: 21 }, { m: 87, cm: 128.4, kg: 29.5 }] }, { name: '', sex: 'F', by: 'months', birth: '', items: [] }, { name: '둘째', sex: 'F', by: 'date', birth: '2018-06-05', items: [{ m: 60, cm: 108, kg: 18 }, { m: 72, cm: 112.5, kg: 19.5 }, { m: 84, cm: 115.7, kg: 20.5, d: '2025-06-20' }, { m: 96, cm: 116.9, kg: 22, d: '2026-06-20' }] }, { name: '막내', sex: 'M', by: 'date', birth: '2026-02-10', items: [{ m: 0, cm: 50, kg: 3.4 }, { m: 9, cm: 72, kg: 9 }] }],
     hist: [['2025-11-03', 84.6, 28.1, 31.2], ['2026-02-14', 82.2, 26.9, 31.9], ['2026-05-30', 80.15, 25.4, null], ['2026-12-01', 78, 24, 33]].map(([d, kg, pbf, smm]) => ({ d, sex: 'M', age: 35, cm: 174, kg, pbf, smm, seg: { lean: {}, fat: {} } })),
   },
   female: { me: { sex: 'F', age: 82, cm: 148.5, kg: 92.5, pbf: 48.5, smm: 18.2, seg: { lean: {}, fat: {} } }, fit: { group: 'general', items: [{ k: 'pushup', reps: 3 }] }, grow: { sex: 'F', items: [{ m: 60, kg: 18 }] } },
@@ -66,23 +66,41 @@ function inspect(d, w, width, root = d.body) {
   return out;
 }
 
-export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = ['s', 'm', 'l', 'xl'], themes = ['light', 'dark'], samples = Object.keys(SAMPLES)) {
+// 그림(SVG) 속 글자: 그림 밖으로 나가거나 서로 겹치는지
+function svgText(d) {
+  const out = [];
+  for (const s of d.querySelectorAll('#p-grow svg[role=img]')) {
+    const b = s.getBoundingClientRect(); if (!b.width) continue; const T = [...s.querySelectorAll('text')].map(e => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width), n = (s.closest('[id]')?.id || '점판');
+    T.forEach(([t, r], i) => {
+      if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 2 || r.bottom > b.bottom + 2) out.push(`그림 글자 밖으로 ${n} ${t}`);
+      for (const [u, q] of T.slice(i + 1)) if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) * .4) out.push(`그림 글자 겹침 ${n} ${t}/${u}`);
+    });
+  }
+  return out;
+}
+
+export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = ['s', 'm', 'l', 'xl'], themes = ['light', 'dark'], samples = Object.keys(SAMPLES), tabs = ['body', 'fit', 'grow', 'info']) {
   const keep = [KEY, SKEY].map(k => [k, localStorage.getItem(k)]), bad = {}; let n = 0;
   for (const s of samples) for (const width of widths) for (const text of texts) for (const theme of themes) {
     if (SAMPLES[s]) localStorage.setItem(KEY, JSON.stringify(SAMPLES[s])); else localStorage.removeItem(KEY);
     localStorage.setItem(SKEY, JSON.stringify({ text, theme }));
     const { f, d, w, errs } = await open(width), at = `${s}/${width}/${text}/${theme}`;
-    const look = (p, root) => { n++; for (const b of inspect(d, w, width, root)) (bad[b] ||= []).push(at + '/' + p) };
+    const look = (p, root) => { n++; for (const b of [...inspect(d, w, width, root), ...(root ? [] : svgText(d))]) (bad[b] ||= []).push(at + '/' + p) };
     // 버튼을 눌러 창을 열고, 창 안만 검사한 뒤 닫는다
     const pop = async (p, sel) => { const b = d.querySelector(sel); if (!b || b.hidden || !b.offsetWidth) return; b.click(); await W(20); const x = d.querySelector('.sheet'); if (!x) { (bad['창이 안 열림 ' + sel] ||= []).push(at); return } look(p + '>' + sel, x); d.querySelector('#shX').click(); await W(30) };
-    for (const p of ['body', 'fit', 'grow', 'info']) {
+    for (const p of tabs) {
       d.querySelector('#t-' + p).click(); await W(20);
       d.querySelectorAll('details').forEach(x => { x.open = true });
       look(p);
       if (p === 'body') { for (const v of d.querySelector('#bMenu').hidden ? [] : ['part', 'hist', 'goal', 'sum']) { d.querySelector(`#bMenu [data-v=${v}]`).click(); await W(20); d.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '-' + v) } await pop(p, '#avaB') }
       await pop(p, '#fab');
       if (p === 'fit') await pop(p, '#fAdd1');
-      if (p === 'grow') for (const q of ['#gAdd1', '#kidNew', '#kidEdit', '#fuBtn']) await pop(p, q);
+      if (p === 'grow') {
+        // 아이마다 네 메뉴. 첫째에서 끝나고, 창은 첫째에서만 연다
+        for (let k = d.querySelectorAll('[data-kid]').length - 1; k >= 0; k--) { d.querySelector(`[data-kid="${k}"]`).click(); if (!d.querySelector('#gMenu')) continue;
+          for (const v of ['now', 'change', 'next', 'list']) { d.querySelector(`#gMenu [data-v=${v}]`).click(); if (v === 'now') d.querySelector(`#gLook [data-v=${k % 2 ? 'dots' : 'line'}]`).click(); if (v === 'change') { d.querySelector('[data-mate][aria-pressed=false]')?.click(); d.querySelector('#gMoreB')?.click(); d.querySelector(`#gRange [data-v=${k % 2 ? 'all' : 'near'}]`)?.click() } await W(10); look(`${p}${k}-${v}`) } }
+        await pop(p, '[data-fix="0"]'); d.querySelector('#gMenu [data-v=next]')?.click(); for (const q of ['#gAdd1', '#kidNew', '#kidEdit', '#fuBtn']) await pop(p, q);
+      }
     }
     for (const e of errs) (bad['오류 ' + e] ||= []).push(at);
     f.remove();
@@ -91,13 +109,13 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
   return { 조합: n, 문제: Object.entries(bad).map(([k, v]) => `${k} ×${v.length} (${v[0]})`) };
 }
 
-// 무작위로 누르고 넣는다
-export async function monkey(steps = 300, width = 390) {
+// 무작위로 누르고 넣는다. tab 을 주면 그 화면만 누른다
+export async function monkey(steps = 300, width = 390, tab = '') {
   const keep = [KEY, SKEY].map(k => [k, localStorage.getItem(k)]); localStorage.setItem(KEY, JSON.stringify(SAMPLES.full));
-  const { f, d, w, errs } = await open(width), pick = a => a[Math.random() * a.length | 0], used = new Set(), over = new Set();
+  const { f, d, w, errs } = await open(width), pick = a => a[Math.random() * a.length | 0], used = new Set(), over = new Set(); if (tab) d.querySelector('#t-' + tab).click();
   const vals = ['', '0', '1', '12', '35', '60', '87', '128', '174', '9999', '-3', '24.5', '3,4', 'abc', '2019-03-20', '2026-12-01'];
   for (let i = 0; i < steps; i++) {
-    const el = pick([...(d.querySelector('.sheet') || d).querySelectorAll('button,input,select,summary')].filter(e => (e.offsetParent || (e.offsetWidth && !e.hidden)) && !['save', 'load', 'file', 'faceAdd', 'mixOpen', 'upd'].includes(e.id) && e.type !== 'file')); // 파일 창이 뜨는 버튼은 뺀다
+    const el = pick([...(d.querySelector('.sheet') || d).querySelectorAll('button,input,select,summary')].filter(e => (e.offsetParent || (e.offsetWidth && !e.hidden)) && !['save', 'load', 'file', 'faceAdd', 'mixOpen', 'upd'].includes(e.id) && e.type !== 'file' && !(tab && e.closest('.tabs,header')))); // 파일 창이 뜨는 버튼은 뺀다
     used.add(el.tagName + (el.id || el.dataset.p || el.dataset.v || el.textContent.slice(0, 12)));
     if (el.tagName === 'SELECT') { el.selectedIndex = Math.random() * el.options.length | 0; el.dispatchEvent(new w.Event('change', { bubbles: true })) }
     else if (el.tagName === 'INPUT' && el.type !== 'checkbox') { el.value = pick(vals); el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })) }

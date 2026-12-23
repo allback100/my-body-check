@@ -40,12 +40,13 @@ export function curve(el, { G, kind, on, range, name, mate }) {
   const X = m => L + (m - a) / (b - a) * (W - L - R), Yv = v => top + (y1 - v) / (y1 - y0) * (H - top - D), Y = p => Yv(p.v), sy = [1, 2, 5, 10, 20, 50].find(s => (y1 - y0) / s <= 6) || 50;
   // 선 끝 이름표가 겹치면 위아래로 똑같이 밀어서 한 줄 간격을 만든다
   const ends = curves.map(([, v]) => Yv(v.at(-1))); for (let k = 0; k < 40; k++) for (let i = 1; i < 5; i++) { const d = 12 * fk - (ends[i - 1] - ends[i]); if (d > 0) { ends[i - 1] += d / 2; ends[i] -= d / 2 } }
+  for (let i = 4, y = 11 * fk - 4; i >= 0; i--, y += 12 * fk) y = ends[i] = Math.max(ends[i], y); // 맨 위 이름표가 그림 밖으로 나가지 않게(글자 높이 11, 글자는 4 아래에 쓴다)
   let g = ''; for (let v = Math.ceil(y0 / sy) * sy; v <= y1; v += sy) g += `<line x1="${f1(L)}" x2="${f1(W - R)}" y1="${f1(Yv(v))}" y2="${f1(Yv(v))}" stroke="var(--soft)"/><text x="${f1(L - 6)}" y="${f1(Yv(v) + 4)}" text-anchor="end">${v}</text>`;
   for (const [m, t] of xTicks(a, b, W - L - R, fk)) g += `<text x="${f1(X(m))}" y="${H - 8}" text-anchor="middle">${t}</text>`;
   curves.forEach(([p, v], n) => { g += `<path d="${path(v.map((q, i) => [X(ms[i]), Yv(q)]))}" fill="none" stroke="${p === 50 ? 'var(--ink2)' : 'var(--curve)'}" stroke-width="${p === 50 ? 2 : 1.5}"/><text x="${f1(W - R + 5)}" y="${f1(ends[n] + 4)}">${p === 50 ? 50 : 100 - p}등</text>` });
   if (ahead) { const N = 30; g += `<path d="${path(Array.from({ length: N + 1 }, (_, i) => { const m = last.m + (b - last.m) * i / N; return [X(m), Yv(C.lmsX(C.lmsAt(kind, sex, m), last.z))] }))}" fill="none" stroke="var(--me)" stroke-width="2" stroke-dasharray="5 4"/>` }
   const small = T.length > 14 && range !== 'near' || W / T.length < 14;
-  if (seen.length) g += `<path d="${path(seen.map(p => [X(p.m), Y(p)]))}" fill="none" stroke="var(--navy)" stroke-width="2"/>${dotsOf(seen, X, Y, 'var(--navy)', -1, true)}`;
+  if (seen.length) g += `<path d="${path(seen.map(p => [X(p.m), Y(p)]))}" fill="none" stroke="var(--mate)" stroke-width="2"/>${dotsOf(seen, X, Y, 'var(--mate)', -1, true)}`;
   g += `<path d="${path(T.map(p => [X(p.m), Y(p)]))}" fill="none" stroke="var(--me)" stroke-width="2.5" stroke-linejoin="round"/>${dotsOf(T, X, Y, 'var(--me)', on, small)}`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${NAME[kind]} 성장 곡선. ${name}: ${spoken(T, unit)}">${g}</svg>${key([['k-me', name], ...(ahead ? [['k-dash', '지금 등수를 지킬 때']] : []), ...(mate ? [['k-mate', seen.length ? mate.name : `${mate.name} (이 나이 기록 없음)`]] : [])])}`;
   const tag = (p, who) => `${who}${ageText(p.m)} ${n1(p.v)}${unit}, ${p.rank}등`; tips(el, W, [...T.map(p => ({ x: X(p.m), y: Y(p), t: tag(p, '') })), ...seen.map(p => ({ x: X(p.m), y: Y(p), t: tag(p, mate.name + ' ') }))]);
@@ -59,7 +60,7 @@ export function ranks(el, { G, kind, on, name, mate }) {
   let g = `<rect x="${f1(L)}" y="${f1(Yr(15))}" width="${f1(W - L - R)}" height="${f1(Yr(85) - Yr(15))}" fill="var(--tint)"/>`;
   for (const r of [1, 25, 50, 75, 100]) g += `<line x1="${f1(L)}" x2="${f1(W - R)}" y1="${f1(Yr(r))}" y2="${f1(Yr(r))}" stroke="${r === 50 ? 'var(--curve)' : 'var(--line)'}"/><text x="${f1(L - 6)}" y="${f1(Yr(r) + 4)}" text-anchor="end">${r}등</text>`;
   for (const [m, t] of xTicks(a, b, W - L - R, fk)) g += `<text x="${f1(X(m))}" y="${H - 8}" text-anchor="middle">${t}</text>`;
-  if (M.length) g += `<path d="${path(M.map(p => [X(p.m), Y(p)]))}" fill="none" stroke="var(--navy)" stroke-width="2"/>${dotsOf(M, X, Y, 'var(--navy)', -1, true)}`;
+  if (M.length) g += `<path d="${path(M.map(p => [X(p.m), Y(p)]))}" fill="none" stroke="var(--mate)" stroke-width="2"/>${dotsOf(M, X, Y, 'var(--mate)', -1, true)}`;
   g += `<path d="${path(T.map(p => [X(p.m), Y(p)]))}" fill="none" stroke="var(--me)" stroke-width="2.5" stroke-linejoin="round"/>${dotsOf(T, X, Y, 'var(--me)', on, W / T.length < 14)}`;
   // 처음·마지막·보고 있는 기록에만 숫자를 붙인다. 서로 가까우면 처음 것을 빼고, 선이 위로 지나가면 아래에 쓴다
   const pick = [...new Set([T.at(-1), T.find(p => p.i === on), T[0]].filter(Boolean))], put = []; for (const p of pick) { if (put.some(q => Math.abs(X(q.m) - X(p.m)) < 34 * fk && Math.abs(Y(q) - Y(p)) < 22 * fk)) continue; put.push(p); const j = T.indexOf(p), x = C.clamp(X(p.m), L + 14 * fk, W - R - 8 * fk), up = Y(p) - 11 > 12 * fk && !([T[j - 1], T[j + 1]].filter(Boolean).every(q => Y(q) < Y(p) - 1) && Y(p) + 12 + 11 * fk < H - D); g += `<text x="${f1(x)}" y="${f1(up ? Y(p) - 11 : Y(p) + 12 + 11 * fk)}" text-anchor="middle" class="hv">${p.rank}등</text>` }

@@ -2,14 +2,14 @@
 --ink:#13222d;--ink2:#526472;--line:#d5e0e7;--page:#edf3f7;--card:#fff;--navy:#1f6a93;--on-navy:#fff;--soft:#e5edf2;--top:#1d5c80;
 --edge:#bfcdd6;--pick:#fff;--float:#fffffff2;--link:#1660a8;--bad:#c2410c;--warn:#a13c12;--warnbg:#fdeee5;
 --sky:linear-gradient(#e6f1f7,#d4e5ef 65%,#bdd4e2);--me:#ea6a2a;--ahead:#cfdbe2;--behind:#1f6a93;--curve:#adc1ce;
---peer:#a3b9c6;--mom:#cba6b4;--dad:#9cb4a4;--tint:#e1eff7;--shadow:0 1px 2px #12324a0f,0 6px 20px #12324a12;--hero:linear-gradient(135deg,#2a7cab,#1d5c80 60%,#174c6b);
+--mate:#1b6fa8;--peer:#a3b9c6;--mom:#cba6b4;--dad:#9cb4a4;--tint:#e1eff7;--shadow:0 1px 2px #12324a0f,0 6px 20px #12324a12;--hero:linear-gradient(135deg,#2a7cab,#1d5c80 60%,#174c6b);
 --fs:1; /* 글자 크기 설정값. settings.js 가 바꾼다 */
 /* 크기 기준표. rem 은 화면 폭과 글자 크기 설정을 따라간다 */--h-chip:max(2.5rem,40px);--h-btn:max(2.75rem,44px);--h-big:max(3.125rem,48px);--t-s:.8125rem;--t:.9375rem;--t-m:1.0625rem;--t-l:1.3125rem;--r:12px}
 :root[data-theme=dark]{color-scheme:dark;
 --ink:#eef4f7;--ink2:#a3b4c0;--line:#2d3c46;--page:#0e161c;--card:#17222a;--navy:#80c6ee;--on-navy:#0b2232;--soft:#23313b;--top:#123448;
 --edge:#42525d;--pick:#3a4a55;--float:#202e38f0;--link:#8fc8ff;--bad:#ff8a5c;--warn:#ffb592;--warnbg:#40281c;
---sky:linear-gradient(#142430,#1c3241 65%,#284356);--me:#ff8a4c;--ahead:#384a56;--behind:#9fd2f0;--curve:#4d6170;
---peer:#5d7684;--mom:#8d6b79;--dad:#64806f;--tint:#1a3444;--shadow:0 1px 2px #0006,0 6px 20px #0004;--hero:linear-gradient(135deg,#1b4a66,#123448 60%,#0e2a3b)}
+--sky:linear-gradient(#142430,#1c3241 65%,#284356);--me:#ee7434;--ahead:#384a56;--behind:#9fd2f0;--curve:#4d6170;
+--mate:#3f98d8;--peer:#5d7684;--mom:#8d6b79;--dad:#64806f;--tint:#1a3444;--shadow:0 1px 2px #0006,0 6px 20px #0004;--hero:linear-gradient(135deg,#1b4a66,#123448 60%,#0e2a3b)}
 /* 폭 320px 에서 약 15.4px, 390px 에서 16px, 넓은 화면에서 최대 18px. 여기에 글자 크기 설정을 곱한다 */
 html{font-size:calc(clamp(.94rem,.805rem + .8vw,1.125rem)*var(--fs))}
 *{box-sizing:border-box}
@@ -79,7 +79,7 @@ dl{margin:0}dd{margin:0}
 /* 입력 */
 form .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .f{display:block;min-width:0}
-.f>span,.lab{display:block;font-size:var(--t-s);color:var(--ink2);margin-bottom:4px}
+.f>span,.dt>label>span,.lab{display:block;font-size:var(--t-s);color:var(--ink2);margin-bottom:4px}
 .in{position:relative}
 .in input,.in select,.f select{width:100%;height:var(--h-btn);border:1px solid var(--edge);border-radius:10px;background:var(--card);padding:0 12px;font-size:max(1rem,16px);font-variant-numeric:tabular-nums;min-width:0}
 .in.u input{padding-right:calc(1.7rem + 14px)}
@@ -148,8 +148,8 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
  :root[data-text=xl] :is(.stats,.crowd){grid-template-columns:1fr}:root[data-text=xl] .crowd svg{max-width:220px}
  :root:is([data-text=l],[data-text=xl]) .views button{padding:0 10px}
 }
-.info summary{list-style:none;justify-content:space-between}.info summary::-webkit-details-marker{display:none}
-.info summary:after{content:"+";font-size:1.25rem;font-weight:500;color:var(--ink2);padding:0 4px}.info details[open]>summary:after{content:"−"}
+:is(.info,.gtip) summary{list-style:none;justify-content:space-between}:is(.info,.gtip) summary::-webkit-details-marker{display:none}
+:is(.info,.gtip) summary:after{content:"+";font-size:1.25rem;font-weight:500;color:var(--ink2);padding:0 4px}:is(.info details,.gtip)[open]>summary:after{content:"−"}
 
 /* 디자인 (1.3.0): 파란 머리띠, 하늘색 3D 무대, 둥근 카드, 아이콘 탭 */
 .top{background:var(--hero);color:#fff;align-items:center;max-width:none;padding-left:max(16px,calc(50% - 544px));padding-right:max(16px,calc(50% - 544px))}
@@ -411,7 +411,7 @@ body.hasfab #toast{bottom:calc(4.2rem + 78px + env(safe-area-inset-bottom))}
 .gbar{display:grid;gap:8px}.gbar .choice{background:var(--card);box-shadow:var(--shadow)}.gbar .choice button[aria-pressed=true]{background:var(--tint);box-shadow:none}.gbar .chips{margin:0;align-items:center}
 .galarm b{font-weight:700}.galarm ul{margin:4px 0 0;padding-left:1.1em;display:grid;gap:4px}.galarm p{margin-top:6px;font-size:var(--t-s)}
 p.gsum{display:block}
-.legend i.k-me,.gg i.k-me{background:var(--me)}.legend i.k-mate{background:var(--navy)}.legend i.k-peer,.gg i.k-peer{background:var(--peer)}.legend i.k-dash{width:1.1rem;height:0;border-radius:0;border-top:2px dashed var(--me);vertical-align:4px}
+.legend i.k-me,.gg i.k-me{background:var(--me)}.legend i.k-mate{background:var(--mate)}.legend i.k-peer,.gg i.k-peer{background:var(--peer)}.legend i.k-dash{width:1.1rem;height:0;border-radius:0;border-top:2px dashed var(--me);vertical-align:4px}
 .gg{padding:12px 0;border-top:1px solid var(--soft);font-size:var(--t-s);font-variant-numeric:tabular-nums}.legend+.gg{margin-top:10px}.gg p{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;font-size:var(--t)}.gg p span,.gg small{color:var(--ink2);font-size:var(--t-s)}.gg p span{white-space:nowrap}
 .gg div{display:grid;grid-template-columns:minmax(0,1fr) 5em;align-items:center;gap:10px;min-height:1.5rem}.gg i{display:block;height:12px;border-radius:0 4px 4px 0;min-width:2px}.gg div>:last-child{text-align:right}
 .gwhat{margin:8px 0 0;padding-left:1.1em;display:grid;gap:6px;font-size:var(--t)}
