@@ -8,6 +8,7 @@ import{photoHair,fitSkull,isEar}from'./hairfit.js';
 import{fibers}from'./fiber.js';
 import{strandMesh}from'./strand.js';
 import{tailor,flatten,edge,finer,refine}from'./wear.js';
+import{roundPlan,roundPlace,roundValue}from'./round.js';
 
 const SKIN=new Color('#d4aa90'),HAIR=new Color('#231b17'),BROW=new Color('#3a2a22'),LIP=new Color('#b96a64'),BLUSH=new Color('#e0907f');
 const SCLERA=new Color('#f1ece6'),IRIS=new Color('#4a2f20'),PUPIL=new Color('#0d0a08');
@@ -169,10 +170,10 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     // 부위 이름표가 붙는 자리
     const el=jc('l-elbow'),er=jc('r-elbow'),kl=jc('l-knee'),kr=jc('r-knee'),pv=jc('pelvis'),nk=jc('neck');
     const at={la:[el[0]+1.3,el[1],el[2]],ra:[er[0]-1.3,er[1],er[2]],ll:[kl[0]+1.6,kl[1]+.6,kl[2]],rl:[kr[0]-1.6,kr[1]+.6,kr[2]],tr:[0,(pv[1]+nk[1])/2+.4,1.2]};
-    const out={P,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff:!!ff,eyeY,half,top:y1-y0};this._k.set(ck,out);if(this._k.size>10)this._k.delete(this._k.keys().next().value);return out;
+    const out={P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff:!!ff,eyeY,half,top:y1-y0};this._k.set(ck,out);if(this._k.size>10)this._k.delete(this._k.keys().next().value);return out;
   }
   make(o){
-    const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff,eyeY,half,top}=this.shape(o);
+    const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff,eyeY,half,top}=this.shape(o);
     const SK=seen(this.tone?.skin||SKIN),HR=this.tone?.hair||HAIR,col=new Float32Array(N*3),C=region.color,tmp=new Color();
     const pcol=paint&&paint.map(h=>h?lin(h).multiplyScalar(.55):SK);
     const sh=a=>.42+.58*a**1.3;
@@ -182,10 +183,11 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
       tmp.lerp(HR,scalp[i]);const s=sh(ao[i]);col.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
     const fit=OUTFIT[avg?'avg':(minor?(female?'girl':'boy'):(female?'woman':'man'))].map(lin);if(this.dark)fit[1].lerp(new Color('#7d8a96'),.4);
     const wc=new Float32Array(N*3),wc2=new Float32Array(N*3);for(let i=0;i<N;i++){const s=sh(ao[i]);if(pcol)tmp.setRGB(col[i*3]/s,col[i*3+1]/s,col[i*3+2]/s);else tmp.copy(fit[0]);wc.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3);if(!pcol)tmp.copy(fit[1]);wc2.set([tmp.r*s,tmp.g*s,tmp.b*s],i*3)}
-    const geo=(index,color,more={},F)=>{const g=new BufferGeometry(),put=(k,a,n)=>g.setAttribute(k,new BufferAttribute(F?refine(F,a,n):a,n));if(!F)put('fc',fa,4);for(const k in more)put(k,...more[k]);put('position',P,3);put('color',color,3);put('bpos',flat,3);put('armw',cover.arm,1);g.setIndex(new BufferAttribute(index,1));g.computeVertexNormals();return g};
-    const sl=k=>idx.subarray(parts[k][0],parts[k][0]+parts[k][1]),F=finer(B);
+    // F: 옷감용 잘게 나눈 면, T: 살의 각진 윤곽을 둥글게 나눈 면
+    const geo=(index,color,more={},F,T)=>{const g=new BufferGeometry(),set=(k,a,s)=>g.setAttribute(k,new BufferAttribute(a,s)),put=(k,a,s)=>set(k,F?refine(F,a,s):T?roundValue(T,a,s):a,s);if(!F)put('fc',fa,4);for(const k in more)put(k,...more[k]);if(T){const[p,d]=roundPlace(T,P,n);set('position',p,3);set('normal',d,3)}else put('position',P,3);put('color',color,3);put('bpos',flat,3);put('armw',cover.arm,1);g.setIndex(new BufferAttribute(index,1));if(!T)g.computeVertexNormals();return g};
+    const sl=k=>idx.subarray(parts[k][0],parts[k][0]+parts[k][1]),F=finer(B),nk=region.J.neck,T=this._r??=roundPlan(bodyIdx,B.base,N,i=>B.base[i*3+1]>nk[1]-1.3&&Math.abs(B.base[i*3])<2.4);
     const hg=new BufferGeometry();hg.setAttribute('position',new BufferAttribute(hr.pos,3));hg.setAttribute('hs',new BufferAttribute(hr.uv,own?3:2));if(own)hg.setAttribute('hc',new BufferAttribute(hr.hc,4));hg.setIndex(new BufferAttribute(hr.idx,1));hg.computeVertexNormals();
-    const gs=[geo(bodyIdx,col),geo(F.idx,wc,{col2:[wc2,3]},F),geo(new Uint16Array([...sl('eyeL'),...sl('eyeR')]),cover.eyes),hg];const M=this.mats(minor);
+    const gs=[geo(T.idx,col,{},null,T),geo(F.idx,wc,{col2:[wc2,3]},F),geo(new Uint16Array([...sl('eyeL'),...sl('eyeR')]),cover.eyes),hg];const M=this.mats(minor);
     const g=new Group();const hm=new Mesh(gs[1],M.hem);hm.renderOrder=1;g.add(new Mesh(gs[0],M.mat),new Mesh(gs[1],M.wear),hm,new Mesh(gs[2],this.eye),new Mesh(hg,own?this.hairPh:this.hairMat));if(own){const e=new Mesh(hg,this.hairEd);e.renderOrder=2;g.add(e)}
     const fib=fb&&strandMesh(fb,hr.center);if(fib)g.add(fib.mesh);const move=gs.slice(0,4).map(q=>q.attributes.position);if(fib)move.push(fib.move);
     if(!this.free){const shd=new Mesh(new CircleGeometry(4.2,40),this.shadow);gs.push(shd.geometry);shd.rotation.x=-Math.PI/2;shd.position.y=.02;shd.scale.y=.75;g.add(shd)}
