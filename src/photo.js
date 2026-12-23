@@ -67,6 +67,9 @@ export function layers(px, N, L, seg) {
   // 1) 원래 피부색: 눈·눈썹·입술을 뺀 살
   const take = (f, st = 3) => { const o = []; for (let i = 0; i < n; i += st) if (f(i)) o.push([px[i * 4], px[i * 4 + 1], px[i * 4 + 2], Y[i]]); return o };
   const at = i => high([i % N, i / N | 0]), ref = med(take(i => inside[i] && !feat[i] && h[i] < .05 && at(i) < .25 * tall), .3, .8), refY = lum(...ref) || 1;
+  // 눈썹은 찾은 점과 조금 어긋나 있을 때가 많다. 점 둘레의 어두운 곳까지 눈썹으로 본다. 안 그러면 눈썹 아래쪽을 이마의 잔머리로 여겨 지워서 눈썹이 얇고 흐려진다
+  const tuft = raster(grow(BROW_R, .03 * face), N, N, raster(grow(BROW_L, .03 * face), N, N)), tb = box(tuft, N, N, Math.max(1, face * .045 | 0)), hairy = box(h, N, N, Math.max(1, face * .03 | 0)), Yw = box(Y, N, N, Math.max(1, face * .06 | 0));
+  for (let i = 0; i < n; i++) if (tb[i] > .04 && !feat[i] && hairy[i] < .03 && Y[i] < Math.min(refY * .82, Yw[i] * .93)) feat[i] = tuft[i] = 1;
   const hs = take(i => h[i] > .75), hair = hs.length > 60 ? med(hs, .1, .75) : null, hY = hair ? lum(...hair) : 0;
   // 2) 믿을 수 있는 피부: 머리카락과 그 언저리, 이마 위의 어두운 잔머리, 옆얼굴에 하얗게 비친 빛은 뺀다
   const rx = -up[1], ry = up[0], side = (x, y) => Math.abs((x - c0[0]) * rx + (y - c0[1]) * ry) / (face / 2); // 얼굴 가운데에서 옆으로 떨어진 정도(1이면 얼굴 끝)
@@ -76,7 +79,13 @@ export function layers(px, N, L, seg) {
     if (!sk) return null; let top = null, low = 0, best = null; for (let t = .5 * tall; t > -1.05 * tall; t -= .02 * tall) { let w = 0; for (let l = 1.08; l < 1.36; l += .04) { const i = spot(s * l, t); if (i >= 0 && sk[i] > .5 && h[i] < .5) w++ } if (w > 1) top ??= t; if (w && top != null) low = t; else if (top != null && low - t > .05 * tall) { if (!best || top - low > best[0] - best[1]) best = [top, low]; top = null } }
     return best && best[0] < .45 * tall && best[0] - best[1] > .3 * tall && best[0] - best[1] < .95 * tall ? best.map(t => [c0[0] + rx * s * 1.12 * face / 2 + up[0] * (t - base), c0[1] + ry * s * 1.12 * face / 2 + up[1] * (t - base)].map(v => v / N)) : null });
   const V = new Float32Array(n), dark = seg && hair && hY < refY * .7;
-  for (let i = 0; i < n; i++) { if (!inside[i]) continue; const u = at(i); let v = 1 - smooth(.06, .4, h[i] * (u > -.55 * tall ? 1 : .2)); if (u > .1 * tall && !feat[i]) { const d = Y[i] / refY; if (dark) v *= smooth(.56, .76, d); else if (!seg) v *= smooth(.55, .7, d) } if (!feat[i]) v *= 1 - smooth(1.12, 1.3, Y[i] / refY) * smooth(.62, .8, side(i % N, i / N | 0)); V[i] = v }
+  for (let i = 0; i < n; i++) { if (!inside[i]) continue; const u = at(i); let v = 1 - smooth(.06, .4, h[i] * (u > -.55 * tall ? 1 : .2)); if (u > .1 * tall && !feat[i]) { const d = Y[i] / refY; if (dark) v *= smooth(.56, .76, d); else if (!seg) v *= smooth(.55, .7, d) } if (!feat[i] || tuft[i]) v *= 1 - smooth(1.12, 1.3, Y[i] / refY) * smooth(.62, .8, side(i % N, i / N | 0)); V[i] = v }
+  // 앞머리가 눈썹까지 내려온 쪽은 사진에서 눈썹과 머리카락 끝이 한 덩어리로 어둡게 보인다. 거기는 반대쪽 눈썹을 옮겨 그리지 않고, 눈썹 둘레의 어두운 곳을 사진 그대로 살에 칠한다(머리카락 끝이 이마에 붙어 있는 모습)
+  const held = new Float32Array(n), veil = new Float32Array(n), dx = Math.round(-up[0] * .14 * face), dy = Math.round(-up[1] * .14 * face); if (dark) for (const ids of [BROW_R, BROW_L]) {
+    let w = 0, c = 0; const q = raster(grow(ids, .03 * face), N, N); for (let i = 0; i < n; i++) if (q[i]) { w += q[i]; c += q[i] * h[i] } const k = w ? smooth(.12, .35, c / w) * (1 - smooth(.6, .85, c / w)) : 0; if (!k) continue; // 눈썹이 일부만 덮였을 때. 다 덮였으면 어차피 안 보이니 반대쪽 눈썹을 옮긴다
+    const z = box(q, N, N, Math.max(1, face * .05 | 0)); for (let i = 0; i < n; i++) if (z[i] > .02) { const x = i % N, y = i / N | 0, j = clamp(y + dy, 0, N - 1) * N + clamp(x + dx, 0, N - 1), a = smooth(.02, .15, z[i]) * k * (1 - smooth(.15, .5, h[j])); veil[i] = Math.max(veil[i], a); held[i] = Math.max(held[i], a * (1 - smooth(.5, .7, side(x, y))) * smooth(.2, .5, (refY - Y[i]) / (refY - hY))) } // 눈썹 아래까지 덮고 내려간 머리는 빼고, 눈썹에서 끝난 머리만
+  }
+  const keep = box(held, N, N, Math.max(1, face * .008 | 0)), solo = box(veil, N, N, Math.max(1, face * .015 | 0));
   const er1 = box(V, N, N, Math.max(1, face * .012 | 0)), core = box(raster(OVAL.map(i => { const q = p[i], h = high(q), k = smooth(.25 * tall, .75 * tall, h) * .8 * tall, u = smooth(-1.2 * tall, -.6 * tall, h); return [c0[0] + (q[0] - c0[0]) * (.9 - .05 * u) + up[0] * k, c0[1] + (q[1] - c0[1]) * .95 + up[1] * k] }), N, N), N, N, Math.max(1, face * .025 | 0)); for (let i = 0; i < n; i++) V[i] *= smooth(.75, .98, er1[i]) * core[i];
   // 3) 넓게 퍼진 조명 색을 재서(작은 그림으로) 고르게 편다: 색은 많이, 밝기는 조금만
   const q = 4, m = Math.ceil(N / q), lc = [0, 1, 2].map(() => new Float32Array(m * m)), lw = new Float32Array(m * m);
@@ -89,7 +98,7 @@ export function layers(px, N, L, seg) {
   const up4 = (a, x, y) => { const u = clamp((x + .5) / q - .5, 0, m - 1), v = clamp((y + .5) / q - .5, 0, m - 1), x0 = u | 0, y0 = v | 0, x1 = Math.min(m - 1, x0 + 1), y1 = Math.min(m - 1, y0 + 1), fx = u - x0, fy = v - y0; return (a[y0 * m + x0] * (1 - fx) + a[y0 * m + x1] * fx) * (1 - fy) + (a[y1 * m + x0] * (1 - fx) + a[y1 * m + x1] * fx) * fy };
   const C = [0, 1, 2].map(() => new Float32Array(n)); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; for (let k = 0; k < 3; k++) C[k][i] = Math.min(255, px[i * 4 + k] * up4(gain[k], x, y)) }
   // 평범한 조명에서는 볼·코의 혈색 차이를 사진대로 두고, 색 조명일수록 한 가지 살색에 가깝게 고른다. 얼굴 옆쪽의 얼룩과 그늘은 옆에서 보면 멍처럼 번져 보여서 더 고르게 한다
-  const calmer = .25 + .3 * odd, gl = lum(...goal), ft = box(feat, N, N, Math.max(1, face * .015 | 0)), br = raster(grow(BROW_R, .02 * face), N, N, raster(grow(BROW_L, .02 * face), N, N)), calm = (c, y, tone, ty, t) => { for (let k = 0; k < 3; k++) c[k] += (tone[k] * y / ty - c[k]) * t };
+  const calmer = .25 + .3 * odd, gl = lum(...goal), ft = box(feat, N, N, Math.max(1, face * .015 | 0)), br = tuft.slice(), calm = (c, y, tone, ty, t) => { for (let k = 0; k < 3; k++) c[k] += (tone[k] * y / ty - c[k]) * t };
   for (let i = 0, c = [0, 0, 0]; i < n; i++) { if (!inside[i]) continue; const e = side(i % N, i / N | 0); for (let k = 0; k < 3; k++) c[k] = C[k][i]; const y = lum(...c) || 1, d = Math.hypot(c[0] / y - goal[0] / gl, c[1] / y - goal[1] / gl, c[2] / y - goal[2] / gl); const cz = calmer + (.9 - calmer) * smooth(.5, .85, e); calm(c, y, goal, gl, br[i] ? .45 : (cz + (.97 - cz) * smooth(.08, .28, d)) * (1 - smooth(.05, .5, ft[i]))); for (let k = 0; k < 3; k++) C[k][i] = c[k] }
   // 작은 사진은 압축 때문에 입술·눈·눈썹의 색이 네모나게 뭉친다. 부위마다 한 가지 색으로 고르고 밝기만 사진대로 둔다
   const small = 1 - smooth(180, 340, face);
@@ -108,12 +117,13 @@ export function layers(px, N, L, seg) {
   const rc = [0, 1, 2].map(() => new Float32Array(m * m)), rw = new Float32Array(m * m);
   for (let y = q >> 1; y < N; y += 2) for (let x = q >> 1; x < N; x += 2) { const i = y * N + x; if (!inside[i] || feat[i] || V0[i] < .5 || at(i) < -.45 * tall) continue; const o = other(x, y); if (!o || o[2] < .5 || feat[(o[1] | 0) * N + (o[0] | 0)]) continue; const j = (y / q | 0) * m + (x / q | 0), w = V0[i] * o[2]; rw[j] += w; for (let k = 0; k < 3; k++) rc[k][j] += w * clamp(C0[k][i] / Math.max(8, got(C0[k], o[0], o[1])), .5, 2) }
   const rr = Math.max(1, face * .03 / q | 0), rb = box(rw, m, m, rr), even = heal(rc.map(a => box(a, m, m, rr).map((v, i) => rb[i] > .02 ? v / rb[i] : 0)), rb.map(v => clamp(v)), m, m), some = rb.some(v => v > .02);
-  const firm = box(V0, N, N, Math.max(1, face * .02 | 0)), hairy = box(h, N, N, Math.max(1, face * .03 | 0));
+  const firm = box(V0, N, N, Math.max(1, face * .02 | 0));
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x; if (!inside[i]) continue; const by = smooth(0, .05, hairy[i]) * (1 - smooth(.9, .995, firm[i])); if (V0[i] > .98 && !by) continue; // 머리카락 바로 옆은 가는 그림자가 있어 덜 믿는다
-    const on = smooth(-.45 * tall, -.15 * tall, at(i)), o = on && other(x, y); if (!o) continue; const v = V0[i] * (1 - by * o[2] * on), w = o[2] * (1 - v) * on; if (w < .01) continue;
+    const on = smooth(-.45 * tall, -.15 * tall, at(i)) * (1 - solo[i]), o = on && other(x, y); if (!o) continue; const v = V0[i] * (1 - by * o[2] * on), w = o[2] * (1 - v) * on; if (w < .01) continue;
     for (let k = 0; k < 3; k++) C[k][i] = (C0[k][i] * v + Math.min(255, got(C0[k], o[0], o[1]) * (some ? up4(even[k], x, y) : 1)) * w) / (v + w); V[i] = v + w;
   }
+  for (let i = 0; i < n; i++) if (keep[i] > .01) { for (let k = 0; k < 3; k++) C[k][i] += (C0[k][i] - C[k][i]) * keep[i]; V[i] = Math.max(V[i], keep[i]) }
   const S = heal(C, V, N, N), er2 = Math.max(1, face * .045 | 0), ew = new Float32Array(n), el2 = new Float32Array(n); for (let i = 0; i < n; i++) if (!feat[i]) { ew[i] = 1; el2[i] = lum(S[0][i], S[1][i], S[2][i]) }
   // 얼굴 옆쪽의 얼룩과 그늘은 옆에서 보면 멍처럼 번져 보인다. 둘레 밝기를 재서 살색 밝기로 고르게 편다
   const eb = box(ew, N, N, er2), ey = box(el2, N, N, er2); for (let i = 0; i < n; i++) if (eb[i] > .05) { const f = 1 + (clamp(gl * eb[i] / ey[i], .65, 1.8) - 1) * .9 * smooth(.5, .8, side(i % N, i / N | 0)); if (f !== 1) for (let k = 0; k < 3; k++) S[k][i] = Math.min(255, S[k][i] * f) }
@@ -138,6 +148,8 @@ export function layers(px, N, L, seg) {
   const ext = heal([ha], known, N, N)[0]; for (let i = 0; i < n; i++) ext[i] += (smooth(.3, .6, ext[i]) - ext[i]) * (1 - known[i]);
   // 볼로 가시처럼 삐져나온 가는 가닥은 지운다
   const thick = box(ext, N, N, Math.max(1, face * .03 | 0)); for (let i = 0; i < n; i++) if (inside[i] || (sk && sk[i] > .3) || at(i) < .2 * tall) ext[i] *= smooth(.12, .38, thick[i]);
+  // 앞머리 끝에 좁게 갈라진 틈(머리카락 사이로 비친 살)은 메운다. 3D에서는 손가락처럼 갈라진 덩어리로 보인다. 넓게 벌어진 곳과 성긴 앞머리는 그대로 둔다
+  const shut = box(ext, N, N, Math.max(1, face * .055 | 0)); for (let i = 0; i < n; i++) if (ext[i] < 1) ext[i] = Math.max(ext[i], smooth(.58, .8, shut[i]));
   // 귀 앞에서 가늘어진 구레나룻은 거기서 끝난 것으로 본다. 그 아래 검은 자국은 이어폰이나 귀 그늘이라, 머리카락으로 그리면 귀 앞에 가시가 돋은 것처럼 보인다
   for (const s of [-1, 1]) {
     const wide = t => { let w = 0; for (let l = .6; l < 1.35; l += .02) { const i = spot(s * l, t); if (i >= 0 && h[i] > .5) w += .01 } return w };

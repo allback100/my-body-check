@@ -45,11 +45,12 @@ export class Stage{
     this.hairMat.onBeforeCompile=h=>{h.vertexShader='attribute vec2 hs;varying vec2 vHs;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHs=hs;');
       h.fragmentShader='varying vec2 vHs;\n'+h.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat u=vHs.x;float s=sin(u*610.)*.45+sin(u*1430.+1.7)*.3+sin(u*263.+vHs.y*3.)*.25;diffuseColor.rgb*=.86+.16*s+.08*vHs.y;')};
     // 사진에서 만든 머리카락: 앞은 사진 그대로, 옆과 뒤는 같은 색의 결 무늬. hc=(사진 u,v, 앞쪽 정도, 사진 윤곽으로 자르는 정도)
+    // 윤곽: 앞(hc.w=1)은 사진의 머리카락 자리 pa, 옆(0)은 끝선 ga 를 따르고, 둘이 섞이는 곳은 둘 다 머리카락일 때만 그린다(한쪽만 보고 그리면 이마나 관자놀이에 회색 얼룩이 비친다)
     const hp=soft=>{const m=new MeshPhysicalMaterial({color:'#ffffff',roughness:.62,metalness:0,side:DoubleSide,specularIntensity:.18,transparent:soft,depthWrite:!soft});
       m.onBeforeCompile=h=>{Object.assign(h.uniforms,{hairTex:this.hairTex,hairA:this.hairA,hairB:this.hairB,strand:this.strand});h.vertexShader='attribute vec3 hs;attribute vec4 hc;varying vec3 vHs;varying vec4 vHc;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHs=hs;vHc=hc;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 nearer=projectionMatrix*(mvPosition+vec4(0.,0.,.09*vHc.w,0.));gl_Position.z=nearer.z/nearer.w*gl_Position.w;'); // 얇은 앞머리 사이로 살이 비집고 나오지 않게
         h.fragmentShader='uniform sampler2D hairTex,strand;uniform vec3 hairA,hairB;varying vec3 vHs;varying vec4 vHc;\n'+h.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 vec4 ht=texture2D(hairTex,vHc.xy,-.5);float st=texture2D(strand,vec2(vHs.x*6.,vHs.y*.33)).r*.65+texture2D(strand,vec2(vHs.x*17.+.3,vHs.y*.5)).r*.35;
-float ga=smoothstep(.0,.17,vHs.z-.02+(st-.45)*.2),ca=mix(ga,smoothstep(.1,.9,ht.a),vHc.w);${soft?'if(ca>.97||ca<.02)discard;diffuseColor.a=ca;':'if(ca<=.97)discard;'}
+float ga=smoothstep(.055*vHc.z,.17-.055*vHc.z,vHs.z-.02+(st-.45)*(.2-.17*vHc.z)),pa=smoothstep(.1,.9,ht.a),ca=mix(mix(ga,ga*pa,smoothstep(0.,.5,vHc.w)),pa,smoothstep(.5,1.,vHc.w));${soft?'if(ca>.97||ca<.02)discard;diffuseColor.a=ca;':'if(ca<=.97)discard;'}
 diffuseColor.rgb=mix(hairA,hairB,smoothstep(.18,.85,st));`)
         .replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
 vec3 hb=pow(diffuseColor.rgb,vec3(.4545));const vec3 LW=vec3(.3,.59,.11);float h0=dot(hb,LW);gl_FragColor.rgb=mix(gl_FragColor.rgb,hb*mix(dot(gl_FragColor.rgb,LW)/max(.01,h0),1.,.3),.9); // 노란 조명이 머리색을 갈색으로 바꾸지 않게, 밝기만 조명을 따르고 색은 사진 머리색을 지킨다

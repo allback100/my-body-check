@@ -88,7 +88,7 @@ export function photoHair(P, tri, ear, { crown, eyeY, mouth, eye, proj, map }) {
     let b = null; for (let y = c[1] + .3 * H; y > mouth[1]; y -= .03 * H) { let a = 0; for (const q of [.9, .94, .98]) { const [u, v] = proj(s * half(y) * q, y, zs + (zf - zs) * Math.sqrt(1 - q * q)); a = Math.max(a, tap(ha, u, v) ?? 0) } if (a > .5) b = y; else if (b != null && b - y > .1 * H) break } E[s].edge = b ?? SD[s].end; E[s].burn = clamp(Math.min(E[s].edge, y1 - .3 * tall), y0 + .3 * tall, 9e9) }
   // 귀가 보이는 짧은 머리(1)는 뒷목을 층내어 자른 것으로, 귀를 덮은 단발과 긴 머리(0)는 끝을 맞춰 자른 것으로 본다
   const crop = long ? 0 : [1, -1].filter(s => !E[s].covered).length / 2;
-  const zEdge = zs + (zf - zs) * .44, floor = (x, z) => { const s = x < 0 ? -1 : 1, e = E[s], b = smooth(-.02 * H, .15 * H, e.z0 - z); if (e.covered) return mix(SD[s].end, back, smooth(0, .34 * H, e.z0 - z)); const k = clamp((z - e.z1) / Math.max(.1 * H, zEdge - e.z1)); return mix(mix(e.y1 - .03 * H, mix(e.burn, Math.max(e.edge, e.burn + .26 * H), smooth(.12, .95, k)), smooth(e.z1 - .12 * H, e.z1 + .01 * H, z)), back, b) }; // 구레나룻은 귀 앞에서 가장 길고, 관자놀이로 갈수록 비스듬히 올라간다
+  const zEdge = zs + (zf - zs) * .44, floor = (x, z) => { const s = x < 0 ? -1 : 1, e = E[s], b = smooth(-.02 * H, .15 * H, e.z0 - z); if (e.covered) return mix(SD[s].end, back, smooth(0, .34 * H, e.z0 - z)); const k = clamp((z - e.z1) / Math.max(.1 * H, zEdge - e.z1)); return mix(mix(e.y1 - .03 * H, mix(e.burn, Math.max(e.edge, e.burn + .26 * H), smooth(.12, .95, k)), smooth(e.z1 - .03 * H, e.z1 + .07 * H, z)), back, b) }; // 구레나룻은 귀 앞에서 가장 길고, 관자놀이로 갈수록 비스듬히 올라간다
   const rad = radii(P, E[1].covered && E[-1].covered ? tri : noEar, c, Yt, Zt, 72, 37);
   const thick = (d, y) => { const f = s => { const t = lerpAt(T, 36 + s * Math.acos(clamp(d[1], -1, 1)) / Math.PI * 36), W = SD[s].W, k = smooth(.2 * H, -.3 * H, y - c[1]); if (!k) return t; const h = lerpAt(HS, Math.max(0, (c[1] - y) / DY)), w = W ? clamp(lerpAt(W, (c[1] - y) / DY) - mix(h, Math.max(.4 * H, h * .8), smooth(mouth[1] + .1 * H, mouth[1] - .6 * H, y)), .04 * H, 1.1 * H) : Math.min(t, .1 * H); return mix(t, w, k) }; return mix(f(-1), f(1), smooth(-.55, .55, d[0])) };
   /* 2) 앞쪽: 살이 보이는 창에서 얼마나 떨어졌는지. 머리선에서는 얇고 안쪽으로 갈수록 두툼하게 */
@@ -99,7 +99,12 @@ export function photoHair(P, tri, ear, { crown, eyeY, mouth, eye, proj, map }) {
   // 사진 윤곽을 믿는 정도: 앞을 볼수록 1, 옆면에서는 0(옆은 끝선으로 자른다)
   // 얼굴 끝에 가늘게 붙어 보이는 구레나룻은 실제로는 귀 바로 앞에 있다. 사진대로 두면 눈 옆에 이빨처럼 그려지므로, 얼굴 쪽으로 넓게 들어온 머리카락만 사진을 따르고 가는 띠는 옆면 끝선을 따른다
   const slim = {}; for (const s of [-1, 1]) { const a = [], b = []; for (let j = 0; j < NY; j++) { const y = c[1] - j * DY; let q = .98; for (; q > .5; q -= .03) { const [u, v] = proj(s * half(y) * q, y, zs + (zf - zs) * Math.sqrt(1 - q * q)); if ((tap(ha, u, v) ?? 0) < .5) break } a.push(E[s].covered ? 0 : smooth(.68, .8, q)); b.push(q) } slim[s] = [soft(a, 2), soft(b, 2)] }
-  const ahead = (x, y, z) => { const w = Math.min(smooth(zs + .05 * H, zs + .32 * H, z), 1 - smooth(.9, .985, Math.abs(x) / half(y))); if (!w) return 0; const [a, b] = slim[x < 0 ? -1 : 1], j = (c[1] - y) / DY; return w * (1 - lerpAt(a, j) * smooth(-.18, -.07, Math.abs(x) / half(y) - lerpAt(b, j)) * smooth(.06, -.02, (y - floor(x, z)) / H)) }, front = (x, y, z) => ahead(x, y, z) * smooth(mouth[1] - .5 * H, mouth[1], y);
+  // 관자놀이에서 머리카락이 얼굴 쪽으로 넓게 이어지지 않으면 1(가는 띠이거나 그 바로 옆의 살): 그 자리는 사진이 아니라 옆머리 끝선을 따른다
+  const strip = (x, y, z) => {
+    const h = half(y), q = Math.abs(x) / h, s = Math.sign(x), hairy = (dx, dy) => { const [u, v] = proj(x + s * dx, y + dy, z); return (tap(ha, u, v) ?? 0) >= .5 }; if (E[x < 0 ? -1 : 1].covered || q < .5) return 0;
+    let k = 0; while (k < 12 && hairy(-k * .03 * h, 0)) k++; if (!k && ![.04, .08, .12].some(d => hairy(d * H, 0) || hairy(0, d * H))) return 0; return smooth(.5, .62, q) * smooth(.33, .2, k * .03);
+  };
+  const ahead = (x, y, z) => { const w = Math.min(smooth(zs + .05 * H, zs + .32 * H, z), 1 - smooth(.9, .985, Math.abs(x) / half(y))); if (!w) return 0; const [a, b] = slim[x < 0 ? -1 : 1], j = (c[1] - y) / DY; const d = (y - floor(x, z)) / H; return w * (1 - (d < .06 ? Math.max(lerpAt(a, j) * smooth(-.18, -.07, Math.abs(x) / half(y) - lerpAt(b, j)) * smooth(.06, -.02, d), strip(x, y, z) * smooth(.025, -.03, d)) : 0)) }, front = (x, y, z) => ahead(x, y, z) * smooth(mouth[1] - .5 * H, mouth[1], y);
   /* 3) 가닥 기둥: 정수리 뒤쪽 가마에서 사방으로 내려간다 */
   const M = 112, K = 40, S = (M + 1) * (K + 1), pos = new Float32Array(S * 3), uv = new Float32Array(S * 3), hc = new Float32Array(S * 4), idx = [], fall = (long ? 0 : -58) * DEG, cols = [];
   for (let j = 0; j < M; j++) {
@@ -117,9 +122,10 @@ export function photoHair(P, tri, ear, { crown, eyeY, mouth, eye, proj, map }) {
     for (let i = 0; i <= K; i++) {
       const s = i / K * all; while (q < L.length - 2 && L[q + 1] < s) q++; const w = clamp((s - L[q]) / (L[q + 1] - L[q] || 1)), a = p[q], b = p[q + 1], o = j * (K + 1) + i, g = k => mix(a[k], b[k], w), x = g(0), y = g(1), z = g(2), dx = g(3), dy = g(4), dz = g(5), fr = g(7), e = g(8), u = j / M;
       const e1 = long || e <= 0 ? e : e * mix(1, mix(.75, .4, crop), smooth(-.05 * H, .2 * H, E[x < 0 ? -1 : 1].z0 - z)); // 짧은 머리의 뒷목은 층을 내어 자른 것처럼 넓게 옅어진다
-      const rel = mix(1, .16 + .84 * smooth(0, .42 * H, far(x + dx * .05, y)), smooth(.1, .7, fr)), end = mix(long ? 1 : mix(.1 + .9 * smooth(-.02, .42, e), .05 + .95 * smooth(-.05, 1.2, e), smooth(.15, -.6, dz)), 1, smooth(.2, .7, fr)); // 짧은 머리는 뒤통수에서 뒷목으로 갈수록 서서히 얇아진다
+      const q1 = E[x < 0 ? -1 : 1], lobe = q1.covered ? 0 : smooth(q1.z0 - .02 * H, q1.z0 + .1 * H, z) * smooth(q1.z1 + .3 * H, q1.z1 + .08 * H, z), ex = mix(e, Math.min(e, (y - q1.y1) / H + .03), lobe); // 구레나룻은 귀 위 머리와 같은 두께로 얇아진다. 끝선(귀 중간)만 보고 두께를 정하면 앞에서 볼 때 귀 앞에 다발이 떠서 매달린다
+      const rel = mix(1, .16 + .84 * smooth(0, .42 * H, far(x + dx * .05, y)), smooth(.1, .7, fr)), end = mix(long ? 1 : mix(mix(1, smooth(-.02, .42, ex), mix(.9, .98, lobe)), .05 + .95 * smooth(-.05, 1.2, e), smooth(.15, -.6, dz)), 1, smooth(.2, .7, fr)); // 짧은 머리는 뒤통수에서 뒷목으로 갈수록 서서히 얇아진다
       // 다발마다 두께를 조금씩 달리해 통짜 헬멧처럼 보이지 않게. 기둥이 촘촘한 가마 둘레는 뾰족해지므로 매끈하게 둔다
-      const base = g(6) * rel * end, lump = (noise(u * 26, s / H * 2.2, 26) - .5) * .34 * smooth(.2, 1.1, s / H) + (noise(u * 60 + 9, s / H * 3.4, 60) - .5) * .2 * smooth(.8, 1.7, s / H), t = Math.max(.02 * H, base + Math.min(base, .3 * H) * lump);
+      const base = g(6) * rel * end, lump = (noise(u * 26, s / H * 2.2, 26) - .5) * .34 * smooth(.2, 1.1, s / H) + (noise(u * 60 + 9, s / H * 3.4, 60) - .5) * .2 * smooth(.8, 1.7, s / H), t = Math.max(mix(.008, .02, smooth(-.02, .12, ex)) * H, base + Math.min(base, .3 * H) * lump);
       pos.set([x + dx * t, y + dy * t, z + dz * t], o * 3); uv.set([u, s / H, e1], o * 3); hc.set([0, 0, smooth(zs - .1 * H, zs + .3 * H, z), fr], o * 4);
     }
   }

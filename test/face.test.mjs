@@ -221,3 +221,54 @@ test('사진 가장자리: 사진과 맞닿은 점은 모두 제자리 사진 �
   const was = C.slice(), before = jump(); assert.ok(before > .4, `고치기 전 ${before}`); rim(C, bodyIdx, at); assert.ok(jump() < .08, `고친 뒤 ${jump()}`);
   let edge = 0; for (let i = 0; i < B.N; i++) { if (was[i * 4 + 2]) assert.deepEqual(C.slice(i * 4, i * 4 + 4), was.slice(i * 4, i * 4 + 4)); else { assert.equal(C[i * 4 + 2], 0); if (C[i * 4 + 3]) edge++ } } assert.ok(edge > 20 && edge < 600, `맞닿은 점 ${edge}개`);
 });
+
+/* 1.10.2: 앞머리 끝과 눈썹 */
+const BIG = 384, FX = L0[454][0] - L0[234][0], browTop = Math.min(...[...BROW_L, ...BROW_R].map(i => L0[i][1])), tufts = d => [BROW_L, BROW_R].map(ids => raster(ids.map(i => [L0[i][0] * BIG, (L0[i][1] + d) * BIG]), BIG, BIG)), cellOf = (u, v) => (v * BIG | 0) * BIG + (u * BIG | 0);
+const mean = (a, f) => { let s = 0, n = 0; for (let i = 0; i < BIG * BIG; i++) if (f(i)) { s += lum(...a.slice(i * 4, i * 4 + 3)); n++ } assert.ok(n, '재는 자리가 비었다'); return s / n };
+test('눈썹: 찾은 점보다 조금 아래에 있어도 아래쪽 절반이 지워지지 않는다', () => {
+  for (const d of [0, .035 * FX]) {
+    const [l, r] = tufts(d), { px, seg } = photo({ N: BIG, extra: (u, v, f) => !f || v < browTop - .1 * FX || v > EYE ? null : { c: l[cellOf(u, v)] || r[cellOf(u, v)] ? [70, 50, 42] : SKIN, hair: false } }), s = layers(px, BIG, L0, seg), tone = lum(...s.tone.skin);
+    for (const m of [l, r]) { const a = mean(s.skin, i => m[i]) / tone, b = mean(s.skin, i => m[i] && !m[i + 2 * BIG]) / tone; assert.ok(a < .6 && b < .75, `어긋남 ${d.toFixed(3)}: 눈썹 ${a.toFixed(2)}, 아래쪽 끝 ${b.toFixed(2)}`) }
+  }
+});
+test('앞머리: 눈썹을 일부만 덮고 끝나면 그 자리를 사진 그대로 두고, 반대쪽 눈썹도 건드리지 않는다', () => {
+  const [l, r] = tufts(0), xs = BROW_L.map(i => L0[i][0]), mid = (Math.min(...xs) + Math.max(...xs)) / 2; // 한쪽 눈썹의 안쪽 절반을 앞머리가 덮는다
+  const lock = (u, v) => v < browTop + .035 * FX && u > .5 && u < mid, paint = f => (u, v, face) => !face || v < browTop - .1 * FX || v > EYE ? null : f && lock(u, v) ? { c: HAIR, hair: true } : { c: l[cellOf(u, v)] || r[cellOf(u, v)] ? [70, 50, 42] : SKIN, hair: false };
+  const go = f => { const { px, seg } = photo({ N: BIG, extra: paint(f) }), s = layers(px, BIG, L0, seg); return { px, skin: s.skin, tone: lum(...s.tone.skin) } }, bare = go(false), s = go(true), spot = i => { const u = (i % BIG + .5) / BIG, v = ((i / BIG | 0) + .5) / BIG; return lock(u, v) && v > browTop && u > Math.min(...xs) };
+  const a = mean(s.skin, spot) / s.tone, b = mean(s.px, spot) / lum(...SKIN); near(a, b, .12, '덮인 자리의 밝기(살색에 견줘)'); near(mean(s.skin, i => r[i]) / s.tone, mean(bare.skin, i => r[i]) / bare.tone, .06, '반대쪽 눈썹');
+});
+test('앞머리: 좁게 갈라진 틈은 메우고, 넓게 벌어진 이마는 그대로 둔다', () => {
+  const gap = w => { const { px, seg } = photo({ N: BIG, extra: (u, v, f) => f && v < browTop - .03 * FX ? Math.abs(u - .5) < w * FX / 2 ? { c: SKIN, hair: false } : { c: HAIR, hair: true } : null }), { ha } = layers(px, BIG, L0, seg); return ha[cellOf(.5, browTop - .12 * FX)] };
+  const a = gap(.03), b = gap(.2); assert.ok(a > .8, `좁은 틈 ${a.toFixed(2)}`); assert.ok(b < .05, `넓은 이마 ${b.toFixed(2)}`);
+});
+// 사진 하나로 가닥까지 만든다. turn: 결의 방향(도), tear: 껍데기에 빈칸을 낸다
+const plant = ({ extra, turn, tear, size = BIG }) => {
+  const m = man(ME), f = fitHead(m.P, m.head, [ids('eyeL'), ids('eyeR')], L0), { px, seg } = photo({ N: size, extra }), r = layers(px, size, L0, seg), eyeY = (m.eL[1] + m.eR[1]) / 2, map = { n: size, ha: r.ha, raw: r.raw, out: [0, 0, 0, 0], ears: r.ears, flow: r.flow }, ear = i => isEar(B.base, i);
+  const crown = fitSkull(m.P, m.tri, ear, { crown: m.crown, eyeY, mouth: m.mouth, top: f.marks[10][1], eye: f.eye, proj: f.proj, map }), h = photoHair(m.P, m.tri, ear, { crown, eyeY, mouth: m.mouth, eye: f.eye, proj: f.proj, map }), H = crown - eyeY, a = turn * Math.PI / 90, F = 64;
+  if (turn != null) map.flow = { n: F, c: new Float32Array(F * F).fill(Math.cos(a)), s: new Float32Array(F * F).fill(Math.sin(a)) }; if (tear) for (let j = 0; j < h.M; j++) for (let i = 0; i < h.K; i++) if ((j * 7 + i * 3) % 11 === 0) for (const k of [0, 1]) h.hc[(j * (h.K + 1) + i + k) * 4 + 2] = 0;
+  return { m, f, h, r, H, eyeY, a: fibers(h, map, { data: r.hair, w: size }, { dark: r.tone.dark, light: r.tone.light }, H).pos };
+};
+test('머리카락 가닥: 마디와 마디 사이에서도 이마 위로 삐져나오지 않는다', () => {
+  const soft = (u, v, face) => { const t = (v - .41) / .09 + .5; return face && v < .5 ? { c: SKIN.map((c, k) => HAIR[k] + (c - HAIR[k]) * Math.min(1, Math.max(0, t))), hair: t < .5 } : !face && v > EYE - .1 * FW ? { c: [150, 165, 175], hair: null } : null };
+  for (const turn of [null, 90]) {
+    const { m, f, r, H, eyeY, a } = plant({ extra: soft, turn }); let all = 0, out = 0, thin = 0;
+    for (let i = 0; i < ROWS; i++) for (let k = 0; k < PTS - 1; k++) for (const t of [.25, .5, .75]) { const p = [0, 1, 2, 3].map(q => a[(i * PTS + k) * 4 + q] * (1 - t) + a[(i * PTS + k + 1) * 4 + q] * t); if (p[3] < 1e-6 * H || p[2] < m.eL[2] - .3 * H || p[1] < eyeY) continue; const [u, v] = f.proj(p[0], p[1], p[2]); if (u < 0 || v < 0 || u >= 1 || v >= 1) continue; all++; const q = r.ha[cellOf(u, v)]; if (q < .5) out++; if (q < .8) thin++ }
+    assert.ok(all > 5e4, `앞쪽에서 잰 자리 ${all}`); assert.ok(out <= 3, `이마 위 ${out}곳`); assert.ok(thin < all * .0008, `옅은 머리선 위 ${(thin / all * 100).toFixed(2)}%`);
+  }
+});
+test('머리카락 가닥: 껍데기에 빈칸이 있어도 얼굴을 가로지르는 긴 줄이 생기지 않는다', () => {
+  const { a, H, h } = plant({ extra: short(), tear: true }); let far = 0, deep = 0, seen = 0; for (let i = 0; i < ROWS; i++) { let w = 0; for (let k = 0; k < PTS; k++) w = Math.max(w, a[(i * PTS + k) * 4 + 3]); if (w > 0) seen++; for (let k = 0; k < PTS - 1; k++) { const o = (i * PTS + k) * 4; if (a[o + 3] <= 0 && a[o + 7] <= 0) continue; far = Math.max(far, Math.hypot(a[o] - a[o + 4], a[o + 1] - a[o + 5], a[o + 2] - a[o + 6]) / H); for (const q of [o, o + 4]) if (Math.hypot(a[q] - h.center[0], a[q + 1] - h.center[1], a[q + 2] - h.center[2]) < .45 * H) deep++ } }
+  assert.ok(seen > ROWS * .5, `보이는 가닥 ${seen}`); assert.ok(far < .8, `가장 긴 마디 ${far.toFixed(2)}`); assert.equal(deep, 0, '머리 속으로 튄 마디');
+});
+test('머리카락 가닥: 꼬불꼬불 꺾이지 않고 매끄럽게 이어진다', () => {
+  for (const [turn, most] of [[45, .005], [null, .05]]) { const { a, H } = plant({ extra: short(), turn }); let all = 0, bent = 0; for (let i = 0; i < ROWS; i++) { let big = 0, seen = 0; for (let k = 1; k < PTS - 1; k++) { const o = (i * PTS + k) * 4; if (a[o + 3] < 1e-4 * H) continue; seen = 1; const p = [0, 1, 2].map(q => a[o + q] - a[o - 4 + q]), n = [0, 1, 2].map(q => a[o + 4 + q] - a[o + q]), l = Math.hypot(...p) * Math.hypot(...n); if (l > 1e-9) big = Math.max(big, Math.acos(Math.min(1, Math.max(-1, (p[0] * n[0] + p[1] * n[1] + p[2] * n[2]) / l)))) } all += seen; if (seen && big > Math.PI / 3) bent++ }
+    assert.ok(all > ROWS * .8, `보이는 가닥 ${all}`); assert.ok(bent < all * most, `결 ${turn}: 60도 넘게 꺾인 가닥 ${(bent / all * 100).toFixed(1)}%`) }
+});
+test('이마: 짧은 기둥과 긴 기둥이 비스듬히 이어지는 곳에도 머리카락 얼룩이 비치지 않는다', () => {
+  // 화면에 그리는 식을 그대로 읽어 와서 껍데기의 삼각형 안쪽까지 잰다
+  const line = fs.readFileSync(new URL('../src/stage.js', import.meta.url), 'utf8').match(/float (ga=[^;]+,ca=[^;]+);/)[1], ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }, cover = new Function('vHs', 'vHc', 'ht', 'st', 'smoothstep', 'mix', `let ${line};return ca`);
+  const part = (hi, from, k, lo) => (u, v, face) => { const t = (u - .5) / FW, edge = EYE - FW * (t < 0 ? .12 : Math.max(lo, hi - k * Math.max(0, t - from))); return face && v < EYE - .04 * FW ? { c: v < edge ? HAIR : SKIN, hair: v < edge } : !face && v > EYE - .1 * FW ? { c: [150, 165, 175], hair: null } : null }; // 한쪽은 눈썹까지 내려오고 한쪽은 비스듬히 갈라진 앞머리
+  for (const how of [[.6, .1, 1.2, .1], [.6, .2, 2, .08], [.6, .25, 2.5, .1]]) { const { m, h, r, H, eyeY } = plant({ extra: part(...how) }); let all = 0, bad = 0, worst = 0;
+    for (let t = 0; t < h.idx.length; t += 3) { const I = [h.idx[t], h.idx[t + 1], h.idx[t + 2]], [A, C, D] = I.map(i => h.pos.slice(i * 3, i * 3 + 3)), area = Math.abs((C[0] - A[0]) * (D[1] - A[1]) - (D[0] - A[0]) * (C[1] - A[1])); if (area < 1e-9) continue; for (const w of [[1 / 3, 1 / 3, 1 / 3], [.6, .2, .2], [.2, .6, .2], [.2, .2, .6]]) { const g = (a, n, k) => a[I[0] * n + k] * w[0] + a[I[1] * n + k] * w[1] + a[I[2] * n + k] * w[2], u = g(h.hc, 4, 0), v = g(h.hc, 4, 1); if (g(h.pos, 3, 2) < m.eL[2] - .1 * H || g(h.pos, 3, 1) < eyeY + .1 * H || u < .02 || v < .02 || u > .98 || v > .98) continue; const a = r.ha[cellOf(u, v)]; if (a > .02) continue; const ca = cover({ z: g(h.uv, 3, 2) }, { z: g(h.hc, 4, 2), w: g(h.hc, 4, 3) }, { a }, .45, ss, (x, y, k) => x + (y - x) * k); all += area; if (ca > .1) bad += area; worst = Math.max(worst, ca) } }
+    assert.ok(all > 0, '이마를 재지 못했다'); assert.ok(bad < all * .0005, `이마의 ${(bad / all * 100).toFixed(2)}%에 머리카락이 비친다(가장 진한 곳 ${worst.toFixed(2)})`) }
+});
