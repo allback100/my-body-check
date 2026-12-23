@@ -97,8 +97,8 @@ export function layers(px, N, L, seg) {
     const w = box(raster(grow(ids, .02 * face), N, N), N, N, Math.max(1, face * .018 | 0)), a = [0, 0, 0]; for (let i = 0; i < n; i++) if (w[i] > .6) for (let k = 0; k < 3; k++) a[k] += C[k][i]; const ay = lum(...a); if (!ay) continue;
     for (let i = 0, c = [0, 0, 0]; i < n; i++) if (w[i] > .02) { for (let k = 0; k < 3; k++) c[k] = C[k][i]; calm(c, lum(...c), a, ay, t * small * w[i]); for (let k = 0; k < 3; k++) C[k][i] = c[k] }
   }
-  // 눈동자가 압축이나 플래시 때문에 붉게 찍혔으면 짙은 갈색으로 되돌린다. 빨갛게 빛난 눈은 어둡게도 한다
-  for (const ids of [EYE_L, EYE_R]) { const w = box(raster(grow(ids, 0), N, N), N, N, Math.max(1, face * .006 | 0)); for (let i = 0; i < n; i++) if (w[i] > .05) { const c = [C[0][i], C[1][i], C[2][i]], y = lum(...c) || 1, red = c[0] / y, k = w[i] * Math.max(smooth(.75, .45, y / gl) * smooth(1.28, 1.55, red), smooth(1.34, 1.5, red)); if (!k) continue; const Y1 = y * (1 - .7 * smooth(1.36, 1.6, red) * smooth(.4, .7, y / gl)); for (let q = 0; q < 3; q++) C[q][i] += ([1.22, .94, .74][q] * Y1 - c[q]) * k * .8 } }
+  // 어두운 눈동자가 압축 때문에 붉게 찍혔으면 짙은 갈색으로 되돌린다
+  for (const ids of [EYE_L, EYE_R]) { const w = box(raster(grow(ids, 0), N, N), N, N, Math.max(1, face * .006 | 0)); for (let i = 0; i < n; i++) if (w[i] > .05) { const c = [C[0][i], C[1][i], C[2][i]], y = lum(...c) || 1, k = w[i] * smooth(.75, .45, y / gl) * smooth(1.28, 1.55, c[0] / y) * .8; if (k) for (let q = 0; q < 3; q++) C[q][i] += ([1.22, .94, .74][q] * y - c[q]) * k } }
   // 4) 피부층: 앞머리에 가려진 눈썹·이마는 반대쪽에 보이는 모습을 거울처럼 옮기고, 그래도 빈 곳은 둘레 살색으로 메운다
   const lat = q => (q[0] - p[168][0]) * (p[10][1] - p[168][1]) - (q[1] - p[168][1]) * (p[10][0] - p[168][0]), flip = [1, -1].map(s => { // 한쪽 위 얼굴의 점들을 좌우 짝으로 보내는 변환(최소제곱)
     const M = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]; for (let i = 0; i < MIR.length; i++) { const j = MIR[i], a = p[i], b = p[j]; if (high(a) < -.3 * tall || (j !== i && (lat(a) - lat(b)) * s < 0)) continue; const v = [(a[0] - em[0]) / face, (a[1] - em[1]) / face, 1, b[0], b[1]]; for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) M[r][c] += v[r] * v[c] }

@@ -18,11 +18,11 @@ const base = () => three(BASE).map(p => p.map(v => v / 1000));
 // 얼굴 점 전체를 세 점(두 눈, 입)이 옮겨 간 만큼 따라가게 한다
 const follow = (L, to) => { const from = anchors(L), f = affine(from, to), k = Math.hypot(to[1][0] - to[0][0], to[1][1] - to[0][1]) / (Math.hypot(from[1][0] - from[0][0], from[1][1] - from[0][1]) || 1); return L.map(p => [...f(p), p[2] * k]) };
 
-// 사진 다듬기는 뒤에서 따로 돌린다. 그게 안 되는 기기에서는 그 자리에서 계산한다
+// 사진 다듬기는 뒤에서 따로 돌린다. 그게 안 되는 기기에서는 그 자리에서 계산한다. 뒤에서 천천히 하는 일(wait 이 긴 것)이 너무 늦으면 화면을 멈추지 않고 그만둔다
 const work = (wait, ...a) => new Promise((ok, no) => {
-  let w, url; const here = () => { try { ok(layers(...a)) } catch (e) { no(e) } };
+  let w, url; const late = () => wait > 3e4 ? no(new Error('slow')) : here(), here = () => { try { ok(layers(...a)) } catch (e) { no(e) } };
   try { w = new Worker(url = URL.createObjectURL(new Blob([WORK], { type: 'text/javascript' }))) } catch { return here() }
-  const end = f => { clearTimeout(t); w.terminate(); URL.revokeObjectURL(url); f() }, t = setTimeout(end, wait, here); w.onmessage = e => end(() => ok(e.data)); w.onerror = e => { e.preventDefault?.(); end(here) }; w.postMessage(a);
+  const end = f => { clearTimeout(t); w.terminate(); URL.revokeObjectURL(url); f() }, t = setTimeout(end, wait, late); w.onmessage = e => end(() => ok(e.data)); w.onerror = e => { e.preventDefault?.(); end(here) }; w.postMessage(a);
 });
 /* 다듬은 결과는 기기에 두었다가 앱을 다시 켤 때 바로 쓴다. 얼굴을 지우면 같이 지운다 */
 const LOOK = 'my-body-check-look', idOf = f => { let h = 5381, g = 52711; for (const t of [__VERSION__, f.img, f.seg || '', (f.L || f.pts).join()]) for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h = h * 33 ^ c; g = g * 31 ^ c } return `https://look.local/${(h >>> 0).toString(36)}${(g >>> 0).toString(36)}` };
@@ -117,7 +117,7 @@ async function finer(f) {
     await new Promise(ok => setTimeout(ok, 600)); if (!same()) return; onWait(); const { o, L, seg, edge } = await opened(f), big = await sharper(o, L); if (!same()) return;
     const c = big || o; if (c.width > QUICK) { const out = await dress(pixels(c), c.width, L, seg, edge, 6e4); if (!same()) return; cache = { src: f.img, seg: f.seg, out } }
     cache.out.fine = true; keep(f, cache.out); done = !!big;
-  } catch { /* 먼저 보여 준 얼굴을 그대로 쓴다 */ } finally { if (busy === mine) { busy = null; onWait(cache?.out.fine); if (done) toast('얼굴을 더 또렷하게 다듬었어요') } }
+  } catch (e) { if (e?.message === 'slow' && same() && cache) { cache.out.fine = true; keep(f, cache.out) } /* 먼저 보여 준 얼굴을 그대로 쓴다. 너무 느린 기기에서는 켤 때마다 되풀이하지 않는다 */ } finally { if (busy === mine) { busy = null; onWait(cache?.out.fine); if (done) toast('얼굴을 더 또렷하게 다듬었어요') } }
 }
 export const facePic = () => S.face?.pic || S.face?.img;
 export function avatar() { const a = $('#ava'); a.hidden = !S.face; $('#avaN').hidden = !!S.face; if (S.face) a.src = facePic(); $('#avaB').setAttribute('aria-label', S.face ? '내 얼굴 바꾸기' : '내 얼굴 등록하기') }
@@ -136,9 +136,9 @@ export const faceOld = (f = S.face) => !!f && (!f.L || f.old || !f.seg);
 export function faceTip(f = S.face) {
   if (!f) return '';
   if (!f.L) return '눈과 입의 자리만 맞춘 얼굴이에요. 사진을 다시 골라 주면 얼굴과 머리 모양까지 그대로 입혀요.';
-  if (f.old) return '예전에 저장한 작은 사진이라 흐릿해요. 사진을 다시 골라 주면 훨씬 선명하고 더 닮아요.';
+  if (f.old) return '예전에 저장한 작은 사진이에요. 또렷하게 다듬어 입히지만, 사진을 다시 골라 주면 훨씬 더 닮아요.';
   if (!f.seg) return '머리카락 모양은 아직 못 맞췄어요. 인터넷이 될 때 사진을 다시 골라 주세요.';
-  if (f.w < SMALL) return '사진 속 얼굴이 작아서 흐릿해요. 얼굴이 크게 나온 사진으로 바꾸면 더 닮아요.';
+  if (f.w < SMALL) return '사진 속 얼굴이 작아요. 또렷하게 다듬어 입히지만, 얼굴이 크게 나온 사진으로 바꾸면 더 닮아요.';
   if (facing(three(f.L)) < FRONT) return '고개를 옆으로 돌린 사진이라 안 보이는 쪽은 어림해서 채웠어요. 앞을 보는 사진으로 바꾸면 더 닮아요.';
   return '';
 }
@@ -215,7 +215,7 @@ function adjust(b, src, all, E, why) {
   // 옆얼굴이면 코가 한쪽 볼에 몰린다
   const tellFound = () => { const a = L[234], c = L[454], n = L[1], t = ((n[0] - a[0]) * (c[0] - a[0]) + (n[1] - a[1]) * (c[1] - a[1])) / (wide(L) ** 2 || 1);
     const many = all.length > 1 ? `얼굴 ${all.length}개를 찾았어요. 내 얼굴이 아니면 아래 단추로 바꿔 주세요.` : '';
-    say(many || (t < .3 || t > .7 ? '얼굴을 찾았어요. 그런데 옆을 보고 있어서 정면 사진보다 덜 비슷할 수 있어요.' : wide(L) < SMALL ? '얼굴을 찾았어요. 그런데 얼굴이 작게 나와서 흐릿할 수 있어요. 얼굴이 크게 나온 사진이 더 닮아요.' : L[10][1] - wide(L) * .3 < 0 ? '얼굴을 찾았어요. 머리 위쪽이 잘린 사진이라 안 보이는 머리는 비슷하게 그려요.' : '얼굴을 찾았어요. 선이 얼굴에 맞으면 그대로 누르고, 어긋나면 점을 끌어서 맞춰 주세요.')) };
+    say(many || (t < .3 || t > .7 ? '얼굴을 찾았어요. 그런데 옆을 보고 있어서 정면 사진보다 덜 비슷할 수 있어요.' : wide(L) < SMALL ? '얼굴을 찾았어요. 얼굴이 작게 나온 사진은 또렷하게 다듬어 입혀요. 크게 나온 사진이 더 닮아요.' : L[10][1] - wide(L) * .3 < 0 ? '얼굴을 찾았어요. 머리 위쪽이 잘린 사진이라 안 보이는 머리는 비슷하게 그려요.' : '얼굴을 찾았어요. 선이 얼굴에 맞으면 그대로 누르고, 어긋나면 점을 끌어서 맞춰 주세요.')) };
   const next = () => { $('#fpNext').textContent = `다른 얼굴로 바꾸기 (${n + 1}/${all.length})` }; if (all.length > 1) { next(); $('#fpNext').onclick = () => { if (busy) return; n = (n + 1) % all.length; L = all[n]; P = anchors(L); view = null; moved = false; next(); tellFound(); draw() } }
   if (L && !why) tellFound(); else say(why); draw();
   const ro = new ResizeObserver(draw); ro.observe($('#fpArea'));

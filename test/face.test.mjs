@@ -8,10 +8,13 @@ import BASE from '../src/data/face-base.js';
 import { loadBody, solveBody, lowerArms, shoulders, normals } from '../src/mesh.js';
 import { body, bodyShape } from '../src/calc.js';
 import { anchors, affine, facing, marks, pose, fitHead, lens, hemOf, inMouth, seal, OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R } from '../src/head.js';
-import { layers, raster, heal, lum } from '../src/photo.js';
+import { layers, raster, heal, lum, comb } from '../src/photo.js';
 import { photoHair, fitSkull, isEar } from '../src/hairfit.js';
 import { tailor, finer, refine, flatten, edge } from '../src/wear.js';
 import { clean } from '../src/state.js';
+import { fibers, PTS, ROWS } from '../src/fiber.js';
+import { roundPlan, roundPlace, roundValue } from '../src/round.js';
+import { clearer, parse, tiles } from '../src/clear.js';
 
 const near = (a, b, e, why = '') => assert.ok(Math.abs(a - b) <= e, `${why} ${a} ≈ ${b}`);
 const L0 = Array.from({ length: BASE.length / 3 }, (_, i) => [0, 1, 2].map(k => BASE[i * 3 + k] / 1000));
@@ -24,7 +27,7 @@ const ME = { sex: 'M', age: 35, cm: 174, kg: 78, pbf: 24 };
 
 /* 시험용 사진: 얼굴 점 자리에 살색을 칠하고 그 위에 머리카락을 얹는다 */
 const N = 128, SKIN = [205, 160, 138], HAIR = [38, 30, 26];
-function photo({ skin = SKIN, hair = HAIR, extra } = {}) {
+function photo({ skin = SKIN, hair = HAIR, extra, N = 128 } = {}) {
   const px = new Uint8ClampedArray(N * N * 4), seg = { n: N, hair: new Uint8Array(N * N), skin: new Uint8Array(N * N) }, face = raster(OVAL.map(i => [L0[i][0] * N, L0[i][1] * N]), N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = y * N + x, cap = ((x / N - .5) / .25) ** 2 + ((y / N - .47) / .3) ** 2 < 1 && y / N < .62, brow = y / N < .43; let c = [150, 165, 175];
@@ -167,6 +170,46 @@ test('저장한 얼굴: 새 모양은 그대로, 망가진 값은 버린다', ()
   const v1 = clean({ face: { img: jpg, pts: Array(136).fill(500), skin: '#c39679', hair: '', style: 'bob' } }).face; assert.equal(v1.pts.length, 136); assert.equal(v1.style, 'bob');
 });
 test('얼굴 찾기 파일: 이름·크기가 코드와 같고 풀린다', () => {
-  const src = fs.readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8'), list = [...src.matchAll(/\['([\w.-]+\.gz)', (\d+), (\d+)\]/g)]; assert.equal(list.length, 3); let sum = 0;
-  for (const [, name, size, full] of list) { const b = fs.readFileSync(new URL('../face/' + name, import.meta.url)); assert.equal(b.length, +size, name); assert.equal(gunzipSync(b).length, +full, name); sum += b.length } assert.ok(sum < 10e6, '받는 크기 ' + sum);
+  const src = fs.readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8'), list = [...src.matchAll(/\['([\w.-]+\.gz)', (\d+), (\d+)\]/g)]; assert.equal(list.length, 4); let sum = 0;
+  for (const [, name, size, full] of list) { const b = fs.readFileSync(new URL('../face/' + name, import.meta.url)); assert.equal(b.length, +size, name); assert.equal(gunzipSync(b).length, +full, name); sum += b.length } assert.ok(sum < 10.5e6, '받는 크기 ' + sum);
+});
+
+/* 1.10.0: 작은 얼굴 또렷하게, 실제 머리카락 가닥, 둥근 윤곽 */
+test('또렷하게 키우기: 신경망 계산이 정의대로 곱하고 더한 값과 같고, 망가진 파일은 알아챈다', async () => {
+  let q = 7; const rnd = () => (q = q * 16807 % 2147483647) / 1073741823.5 - 1, spec = [[3, 16, 1], [16, 48, 0]], bin = [Buffer.from('CLR1')], u32 = v => { const b = Buffer.alloc(4); b.writeUInt32LE(v); bin.push(b) }, f32 = a => { bin.push(Buffer.from(Float32Array.from(a).buffer)); return a };
+  u32(spec.length); spec.flat().forEach(u32); const T = spec.map(([ci, co, act]) => ({ ci, co, m: f32(Array.from({ length: co }, () => .001 + .0004 * rnd())), b: f32(Array.from({ length: co }, () => .1 * rnd())), s: act ? f32(Array.from({ length: co }, () => .3 * rnd())) : null })); for (const t of T) { t.w = Int8Array.from({ length: t.ci * t.co * 9 }, () => 127 * rnd()); bin.push(Buffer.from(t.w.buffer)) }
+  const raw = new Uint8Array(Buffer.concat(bin)), W = 7, H = 5, rgb = Float32Array.from({ length: W * H * 3 }, () => .5 + .5 * rnd()), out = await (await clearer(raw))(rgb, W, H); let x = rgb;
+  for (const { ci, co, m, b, s, w } of T) { const y = new Float32Array(W * H * co); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) for (let o = 0; o < co; o++) { let v = b[o]; for (let c = 0; c < ci; c++) for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) { const Y = j + dy - 1, X = i + dx - 1; if (Y >= 0 && X >= 0 && Y < H && X < W) v += x[(Y * W + X) * ci + c] * w[((o * ci + c) * 3 + dy) * 3 + dx] * m[o] } y[(j * W + i) * co + o] = s && v <= 0 ? v * s[o] : v } x = y }
+  assert.equal(out.length, W * H * 64); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) for (let c = 0; c < 3; c++) for (let k = 0; k < 16; k++) near(out[((j * 4 + (k >> 2)) * W * 4 + i * 4 + (k & 3)) * 4 + c], Math.min(255, Math.max(0, (rgb[(j * W + i) * 3 + c] + x[(j * W + i) * 48 + c * 16 + k]) * 255)), .6, `${i},${j}`);
+  assert.throws(() => parse(new Uint8Array(64))); const real = parse(gunzipSync(fs.readFileSync(new URL('../face/clear-1.bin.gz', import.meta.url)))); assert.equal(real.length, 34); assert.ok(real.every(l => l.w.length === l.ci * l.co * 9 && l.m.every(Number.isFinite) && l.b.every(Number.isFinite)));
+});
+test('또렷하게 키우기: 조각은 그림을 빈틈없이 한 번씩만 맡고, 둘레를 넉넉히 읽는다', () => {
+  for (const [W, H] of [[101, 77], [40, 200], [8, 8]]) { const n = new Uint8Array(W * H); for (const t of tiles(W, H, 2, 2)) { for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) n[(t.y + y) * W + t.x + x]++; assert.ok(t.X === Math.max(0, t.x - 14) && t.Y === Math.max(0, t.y - 14) && t.X + t.W === Math.min(W, t.x + t.w + 14) && t.Y + t.H === Math.min(H, t.y + t.h + 14)) } assert.ok(n.every(v => v === 1), `${W}×${H}`) }
+});
+test('머릿결 읽기: 비스듬한 결의 방향을 찾고, 머리카락이 없으면 비워 둔다', () => {
+  const M = 256, one = new Float32Array(M * M).fill(1); for (const deg of [20, 75, 130]) { const a = deg * Math.PI / 180, Y = Float32Array.from(one, (_, i) => 60 + 30 * Math.sin(((i / M | 0) * Math.cos(a) - i % M * Math.sin(a)) * 1.1)), f = comb(Y, one, M, 100), o = (f.n / 2 | 0) * f.n + (f.n / 2 | 0), t = (Math.atan2(f.s[o], f.c[o]) * 90 / Math.PI + 180) % 180; near(t, deg, 4, '결 방향'); assert.ok(Math.hypot(f.s[o], f.c[o]) > .8, '뚜렷한 정도') }
+  assert.equal(comb(new Float32Array(M * M).fill(90), new Float32Array(M * M), M, 100), null);
+});
+test('머리카락 가닥: 늘 같은 자리에 정상인 값으로 심고, 눈과 볼 앞은 가리지 않는다', () => {
+  for (const [name, x] of [['짧은 머리', short()], ['긴 머리', LONG]]) {
+    const { m, h, r, crown, eyeY } = dress(x), H = crown - eyeY, map = { n: N, ha: r.ha, flow: r.flow }, go = () => fibers(h, map, { data: r.hair, w: N }, { dark: r.tone.dark, light: r.tone.light }, H), a = go(), b = go(); assert.ok(r.flow, name + ' 결');
+    assert.equal(a.pos.length, ROWS * PTS * 4); assert.ok(a.pos.every(Number.isFinite), name); assert.deepEqual(a.pos, b.pos); assert.deepEqual(a.col, b.col);
+    let seen = 0, hit = 0, far = 0; for (let i = 0; i < ROWS; i++) { let w = 0; for (let k = 0; k < PTS; k++) { const [X, Y, Z, half] = a.pos.subarray((i * PTS + k) * 4, (i * PTS + k) * 4 + 4); w = Math.max(w, half); if (half > .0006 * H) { if (Z > m.eL[2] - .1 && Math.abs(X) < Math.abs(m.eL[0]) * 1.2 && Y < eyeY + .1 * H && Y > m.mouth[1]) hit++; far = Math.max(far, Math.hypot(X - h.center[0], Z - h.center[2]) / H) } } if (w > 0) seen++ }
+    assert.ok(seen > ROWS * .6, `${name}: 보이는 가닥 ${seen}`); assert.equal(hit, 0, name + ': 눈앞을 가린 마디'); assert.ok(far < 3.2, `${name}: 머리에서 너무 먼 가닥 ${far.toFixed(2)}`);
+  }
+});
+test('이마와 머리카락 경계: 사진에서 서서히 어두워지면 3D에서도 서서히 바뀐다', () => {
+  const M = 384, steps = wide => { const { px, seg } = photo({ N: M, extra: (u, v) => { const t = (v - .41) / wide + .5; return Math.abs(u - .5) < .2 && v > .3 && v < .5 ? { c: SKIN.map((c, k) => HAIR[k] + (c - HAIR[k]) * Math.min(1, Math.max(0, t))), hair: t < .5 } : null } }), { ha } = layers(px, M, L0, seg), a = Array.from({ length: M }, (_, y) => ha[y * M + M / 2]); assert.ok(a[M * .3 | 0] > .97 && a[M * .5 | 0] < .03, '머리카락 안쪽과 이마는 분명하게'); return a.filter((v, y) => y > .3 * M && y < .5 * M && v > .08 && v < .92).length };
+  const a = steps(.09), b = steps(.001); assert.ok(a > b * 1.4, `중간 단계 ${b}칸 → ${a}칸`);
+});
+test('눈동자: 붉게 찍힌 어두운 눈은 갈색으로, 원래 갈색 눈과 흰자는 그대로', () => {
+  const c = EYE_L.reduce((s, i) => [s[0] + L0[i][0] / EYE_L.length, s[1] + L0[i][1] / EYE_L.length], [0, 0]), eye = col => { const { px, seg } = photo({ extra: (u, v) => Math.hypot(u - c[0], v - c[1]) < .02 ? { c: col, hair: false } : null }), s = layers(px, N, L0, seg).skin; return at(s, ...c) }, red = p => p[0] / lum(...p);
+  assert.ok(red(eye([78, 22, 26])) < 1.5 && red([78, 22, 26]) > 1.9, '붉은 눈 ' + red(eye([78, 22, 26]))); for (const k of [[62, 46, 36], [225, 215, 210]]) { const o = eye(k); near(red(o), red(k), .08, '그대로 ' + k) }
+});
+test('둥근 윤곽: 원래 점은 그대로 두고 머리·귀·목만 잘게 나누며, 틈이 없고 덜 각진다', () => {
+  const ny = B.region.J.neck[1], T = roundPlan(bodyIdx, B.base, B.N, i => B.base[i * 3 + 1] > ny - 1.3 && Math.abs(B.base[i * 3]) < 2.4);
+  const border = I => { const e = new Map(); for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3], q = Math.min(a, b) * 1e6 + Math.max(a, b); e.set(q, (e.get(q) || 0) + 1) } return [...e.values()].filter(v => v === 1).length }, bend = (P, I) => { const F = new Map(); let s = 0, n = 0; for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [I[t], I[t + 1], I[t + 2]].map(i => P.subarray(i * 3, i * 3 + 3)); if (a[1] < ny + .3) continue; const u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]), N0 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N0) || 1; for (let k = 0; k < 3; k++) { const x = I[t + k], y = I[t + (k + 1) % 3], q = Math.min(x, y) * 1e6 + Math.max(x, y), w = F.get(q); if (w) { const d = Math.min(1, w.reduce((r, z, j) => r + z * N0[j] / l, 0)); s += Math.acos(d); n++ } else F.set(q, N0.map(z => z / l)) } } return s / n };
+  assert.ok(T.n > B.N + 2000 && T.n < B.N + 12000, '나눈 점 ' + (T.n - B.N)); assert.ok(T.idx.every(i => i < T.n)); assert.equal(border(T.idx), border(bodyIdx), '벌어진 틈');
+  for (const i of [ME, { sex: 'F', age: 50, cm: 158, kg: 98, pbf: 46 }, { sex: 'M', age: 9, cm: 134, kg: 31, pbf: 17 }]) { const { P } = man(i), [Q, D] = roundPlace(T, P, normals(B, P)); assert.equal(Q.length, T.n * 3); assert.ok(Q.every(Number.isFinite) && D.every(Number.isFinite)); assert.deepEqual(Q.slice(0, B.N * 3), P.slice(0, B.N * 3)); const a = bend(P, bodyIdx), b = bend(Q, T.idx); assert.ok(b < a * .75, `각진 정도 ${a.toFixed(3)} → ${b.toFixed(3)}`) }
+  const v = roundValue(T, Float32Array.from({ length: B.N }, (_, i) => i % 7), 1); assert.equal(v.length, T.n); assert.ok(v.every(x => x >= 0 && x <= 6));
 });
