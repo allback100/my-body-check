@@ -67,8 +67,9 @@ float fz=smoothstep(.12,.55,normalize(vNormal).z*(gl_FrontFacing?1.:-1.));float 
   rest(){if(this.low&&performance.now()-this.at>160){this.low=false;this.ms=16;this.r.setPixelRatio(Math.min(devicePixelRatio||1,3));this.draw()}}
   // 얼굴 사진을 입힌다. fc=(사진 좌표 u,v, 섞는 정도, 조명을 받는 정도). 사진에는 이미 빛과 그늘이 들어 있어서 3D 조명은 돌린 만큼, 그것도 k 만큼만 더한다(입술은 더 조금). 정면에서 더하면 그늘을 두 번 칠한 셈이라 다른 사람처럼 보인다
   // 정면에서는 사진 그대로 보이고, 몸을 돌리면 돌린 만큼 빛이 달라진다. 옆으로 돌릴수록(turn) 옆얼굴의 그늘과 얼룩을 고르게 편다. 밝은 화면에서는 같은 색도 어두워 보여서 lift 만큼 밝힌다
+  // 돌렸을 때 화면에 거의 눕는 살(코 옆 볼)은 사진의 밝은 자리가 눌려 세로줄로 보이므로, 사진을 걷고 몸의 살색과 그늘로 칠한다(lay)
   photo(h,k=.45,grain=''){Object.assign(h.uniforms,{faceTex:this.faceTex,tintTex:this.tintTex,evenTex:this.evenTex,turn:this.turn,lift:this.lift});h.vertexShader='attribute vec4 fc;varying vec4 vFc;varying vec3 vN0,vN1;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFc=fc;vN0=normal;vN1=mat3(modelMatrix)*normal;');
-    h.fragmentShader='uniform sampler2D faceTex,tintTex,evenTex;uniform float lift,turn;varying vec4 vFc;varying vec3 vN0,vN1;\n'+LIT+h.fragmentShader.replace('#include <colorspace_fragment>','#include <colorspace_fragment>\nif(vFc.z>.001){vec4 ft=texture2D(faceTex,vFc.xy,-.6);ft.rgb*=exp2('+TINT.toFixed(2)+'*mix(texture2D(tintTex,vFc.xy).rgb*2.-1.,vec3(texture2D(evenTex,vFc.xy,-.6).r*2.-1.),turn));float sh=clamp(pow(lit(vN1)/mix(lit(vec3(0.,0.,1.)),lit(vN0),1.-.4*turn),.4545),.5,1.2);vec3 dk=exp2('+TINT.toFixed(2)+'*(1.-turn)*smoothstep(0.,.4,vFc.z)*min(vec3(.1),texture2D(tintTex,vFc.xy).rgb*2.-texture2D(evenTex,vFc.xy,4.).r*2.));'+(grain?'ft.rgb*=1.+.05*'+grain+'*(.3+.7*vFc.w);':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb*dk,ft.rgb*mix(1.,sh,'+k.toFixed(2)+'*vFc.w),ft.a*pow(vFc.z,mix(.3,1.,turn)));}\ngl_FragColor.rgb+=lift*gl_FragColor.rgb*gl_FragColor.rgb*(1.-gl_FragColor.rgb);')}
+    h.fragmentShader='uniform sampler2D faceTex,tintTex,evenTex;uniform float lift,turn;varying vec4 vFc;varying vec3 vN0,vN1;\n'+LIT+h.fragmentShader.replace('#include <colorspace_fragment>','#include <colorspace_fragment>\nif(vFc.z>.001){float lay='+(grain?'turn*smoothstep(.55,.15,normalize(vN1).z)*smoothstep(.4,.9,vFc.w)':'0.')+',gz=4.*lay-.6;vec4 ft=texture2D(faceTex,vFc.xy,gz);ft.rgb*=exp2('+TINT.toFixed(2)+'*mix(texture2D(tintTex,vFc.xy).rgb*2.-1.,vec3(texture2D(evenTex,vFc.xy,gz).r*2.-1.),turn));float sh=clamp(pow(lit(vN1)/mix(lit(vec3(0.,0.,1.)),lit(vN0),1.-.4*turn),.4545),.5,1.2);vec3 dk=exp2('+TINT.toFixed(2)+'*(1.-turn)*smoothstep(0.,.4,vFc.z)*min(vec3(.1),texture2D(tintTex,vFc.xy).rgb*2.-texture2D(evenTex,vFc.xy,4.).r*2.));'+(grain?'ft.rgb*=1.+.05*'+grain+'*(.3+.7*vFc.w);':'')+'gl_FragColor.rgb=mix(gl_FragColor.rgb*dk,ft.rgb*mix(1.,sh,'+k.toFixed(2)+'*vFc.w),ft.a*pow(vFc.z,mix(.3,1.,turn))*(1.-.8*lay));}\ngl_FragColor.rgb+=lift*gl_FragColor.rgb*gl_FragColor.rgb*(1.-gl_FragColor.rgb);')}
   // f: {key, L(얼굴 점), skin:{data,w,h}, hair:{data,w,h}|null, map(머리카락 윤곽)|null, tone} 또는 null
   setFace(f){if(this.fkey===(f?.key??null))return;this.fkey=f?.key??null;this.fp=f||null;for(const[u,q,v,k=4]of[[this.faceTex,f?.skin,0],[this.hairTex,f?.hair,0],[this.tintTex,f?.tint,128],[this.evenTex,f?.even,128,1]]){const d=q||{data:new Uint8Array(k).fill(v),w:1,h:1};u.value.dispose();u.value=tex(d.data,d.w,d.h,k>1?RGBAFormat:RedFormat)}this._k?.clear();this.bright();this.dirty=true}
   bright(){this.lift.value=this.fp&&!this.dark?.4:0}
@@ -82,7 +83,8 @@ float fz=smoothstep(.12,.55,normalize(vNormal).z*(gl_FrontFacing?1.:-1.));float 
     const F=`varying vec3 vB;varying float vArm;float neckF;
 vec4 dice(vec4 p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float gr1(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 a=vec4(0.,1.,57.,58.)+dot(i,vec3(1.,57.,113.)),b=dice(a+113.);a=dice(a);vec4 z=mix(a,b,f.z);vec2 y=mix(z.xy,z.zw,f.y);return mix(y.x,y.y,f.x)*2.-1.;}
-float grain(float k){float w=max(length(dFdx(vB)),length(dFdy(vB)))*k,g=1.-smoothstep(.35,.8,w);return g<=0.?0.:g*(gr1(vB*k)*.6+gr1(vB*k*1.9+7.)*.4*(1.-smoothstep(.2,.45,w)));}
+const mat3 TW=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
+float grain(float k){float w=max(length(dFdx(vB)),length(dFdy(vB)))*k,g=1.-smoothstep(.35,.8,w);vec3 q=TW*vB*k;return g<=0.?0.:g*(gr1(q)*.6+gr1(TW*q*1.9+7.)*.4*(1.-smoothstep(.2,.45,w)));}
 float coverF(){float ax=abs(vB.x),y=vB.y,z=vB.z;vec3 nk=${v(J.neck)},sh=${v(sh)};
 vec2 np=vec2(ax+.001,max(nk.y-.06-y,0.)),nr=vec2(.8,mix(.2,${minor?'.55':'.72'},smoothstep(-.15,.65,z-nk.z)));float nl=length(np/nr),f=(nl-1.)*nl/length(np/nr/nr);neckF=f;
 ${minor?`f=min(f,y-(${(ank+.55).toFixed(4)}));if(vArm>.5){vec2 d=${v(w)}.xy-sh.xy;float t=dot(vec2(ax,y)-sh.xy,d)/dot(d,d);f=min(f,(.9-t)*4.);}`
@@ -163,6 +165,8 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     // 옷을 다듬고, 옷 경계를 잴 좌표를 만든다(다듬은 옷은 팔을 도로 올린 자세에서 다시 잰다)
     const joint={};for(const k in B.joints)joint[k]=mean(A,B.joints[k]);
     const flat=flatten(B,A,k=>joint[k]),cf=edge(region.J,minor),worn=tailor(B,P,normals(B,P),i=>cf(flat[i*3],flat[i*3+1],flat[i*3+2],cover.arm[i]));flatten(B,lowerArms(B,P.slice(),-deg,sc),k=>joint[k],flat,worn);
+    // 코끝과 뒤통수의 가운데. 얼굴 보기에서 돌릴 때 카메라가 이 자리를 따라간다
+    let zf=-1e9,zb=1e9;for(const i of cover.head){const z=P[i*3+2];zf=Math.max(zf,z);zb=Math.min(zb,z)}for(let i=2;i<hr.pos.length;i+=3)zb=Math.min(zb,hr.pos[i]);
     // 그늘: 몸과 머리카락이 서로 가리는 정도
     const n=normals(B,P),ao=blur(occlusion(P,n,N,[{pos:P,idx:bodyIdx},{pos:hr.pos,idx:hr.idx}]),idx,2);
     // 두피를 머리색으로 칠하는 정도
@@ -176,10 +180,10 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     // 부위 이름표가 붙는 자리
     const el=jc('l-elbow'),er=jc('r-elbow'),kl=jc('l-knee'),kr=jc('r-knee'),pv=jc('pelvis'),nk=jc('neck');
     const at={la:[el[0]+1.3,el[1],el[2]],ra:[er[0]-1.3,er[1],er[2]],ll:[kl[0]+1.6,kl[1]+.6,kl[2]],rl:[kr[0]-1.6,kr[1]+.6,kr[2]],tr:[0,(pv[1]+nk[1])/2+.4,1.2]};
-    const out={P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff:!!ff,eyeY,half,top:y1-y0};this._k.set(ck,out);if(this._k.size>10)this._k.delete(this._k.keys().next().value);return out;
+    const out={P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff:!!ff,eyeY,mid:(zf+zb)/2,half,top:y1-y0};this._k.set(ck,out);if(this._k.size>10)this._k.delete(this._k.keys().next().value);return out;
   }
   make(o){
-    const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff,eyeY,half,top}=this.shape(o);
+    const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff,eyeY,mid,half,top}=this.shape(o);
     const SK=seen(this.tone?.skin||SKIN),HR=this.tone?.hair||HAIR,col=new Float32Array(N*3),C=region.color,tmp=new Color(),ash=new Color(),hy=.3*HR.r+.59*HR.g+.11*HR.b||1;
     const pcol=paint&&paint.map(h=>h?lin(h).multiplyScalar(.55):SK);
     const sh=a=>.42+.58*a**1.3;
@@ -198,7 +202,7 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const g=new Group();const hm=new Mesh(gs[1],M.hem);hm.renderOrder=1;g.add(new Mesh(gs[0],M.mat),new Mesh(gs[1],M.wear),hm,new Mesh(gs[2],this.eye),new Mesh(hg,own?this.hairPh:this.hairMat));if(own){const e=new Mesh(hg,this.hairEd);e.renderOrder=2;g.add(e)}
     const fib=fb&&strandMesh(fb,hr.center);if(fib)g.add(fib.mesh);const move=gs.slice(0,4).map(q=>q.attributes.position);if(fib)move.push(fib.move);
     if(!this.free){const shd=new Mesh(new CircleGeometry(4.2,40),this.shadow);gs.push(shd.geometry);shd.rotation.x=-Math.PI/2;shd.position.y=.02;shd.scale.y=.75;g.add(shd)}
-    return{g,geo:gs,move,fib,top,half,at,eyeY}
+    return{g,geo:gs,move,fib,top,half,at,eyeY,mid}
   }
   // 옷 경계까지의 거리(+면 옷 안쪽). 성인: 반팔+반바지, 미성년: 긴팔 티셔츠+긴바지
   cover(minor){
@@ -233,9 +237,9 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     const H=this.tall||17,a=this.cam.aspect,f=Math.tan(this.cam.fov*Math.PI/360),d=Math.max((H*.5+(this.free?1.75:2.7))/f,(this.span||8)*.5/(f*a))/this.zoom,cy=H*.5-.75+(this.free?0:.8+(this.zoom-1)*H*.2);
     // 얼굴 보기(fz=1): 머리만 화면에 차게 다가간다. 나란히 볼 때는 내 몸 쪽으로 옮겨 간다
     const q=this.fz,me=this.bodies.at(-1),z=q*q*(3-2*q);
-    const dist=this.dist=(d+1.5)*(1-z)+(2.05/f/Math.min(1,a*1.25)/this.zoom+1.2)*z,p=this.pitch,ty=(cy+this.py-.1)*(1-z)+((me?.eyeY??H-1.1)-.12)*z,tx=this.px*(1-z)+(me?.g.position.x??0)*z;
+    const dist=this.dist=(d+1.5)*(1-z)+(2.05/f/Math.min(1,a*1.25)/this.zoom+1.2)*z,p=this.pitch,ty=(cy+this.py-.1)*(1-z)+((me?.eyeY??H-1.1)-.12)*z,mid=(me?.mid??0)*z,tx=this.px*(1-z)+(me?.g.position.x??0)*z+mid*Math.sin(this.yaw),tz=mid*(Math.cos(this.yaw)-1); // 몸은 발 가운데를 축으로 돌아서 머리가 옆으로 밀린다. 앞에서 본 크기 그대로 머리를 따라간다
     for(const b of this.bodies)b.g.rotation.y=-0+this.yaw;this.turn.value=smooth(.1,.45,Math.abs(Math.atan2(Math.sin(this.yaw),Math.cos(this.yaw))));
-    this.cam.position.set(tx,ty+.1*(1-z)+Math.sin(p)*dist,Math.cos(p)*dist);this.cam.lookAt(tx,ty,0);
+    this.cam.position.set(tx,ty+.1*(1-z)+Math.sin(p)*dist,Math.cos(p)*dist+tz);this.cam.lookAt(tx,ty,tz);
     const px=this.r.getDrawingBufferSize(new Vector2());for(const b of this.bodies)b.fib?.fit(px.x,px.y,px.y/(2*f*dist));
     this.r.render(this.scene,this.cam);this.ondraw?.();
   }
