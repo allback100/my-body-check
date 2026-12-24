@@ -87,7 +87,7 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
     const { f, d, w, errs } = await open(width), at = `${s}/${width}/${text}/${theme}`;
     const look = (p, root) => { n++; for (const b of [...inspect(d, w, width, root), ...(root ? [] : svgText(d))]) (bad[b] ||= []).push(at + '/' + p) };
     // 버튼을 눌러 창을 열고, 창 안만 검사한 뒤 닫는다
-    const pop = async (p, sel) => { const b = d.querySelector(sel); if (!b || b.hidden || !b.offsetWidth) return; b.click(); await W(20); const x = d.querySelector('.sheet'); if (!x && sel === '#fab' && d.activeElement?.id === 'pAge') return; /* 나이를 먼저 넣어야 하면 나이 칸으로 간다 */ if (!x) { (bad['창이 안 열림 ' + sel] ||= []).push(at); return } look(p + '>' + sel, x); d.querySelector('#shX').click(); await W(30) };
+    const pop = async (p, sel) => { const b = d.querySelector(sel); if (!b || b.hidden || !b.offsetWidth) return; b.click(); await W(20); const x = d.querySelector('.sheet'); if (!x && sel === '#fab' && ['pAge', 'age'].includes(d.activeElement?.id)) return; /* 나이를 먼저 넣어야 하거나 화면에 이미 입력칸이 있으면 그 칸으로 간다 */ if (!x) { (bad['창이 안 열림 ' + sel] ||= []).push(at); return } look(p + '>' + sel, x); d.querySelector('#shX').click(); await W(30) };
     for (const p of tabs) {
       d.querySelector('#t-' + p).click(); await W(20);
       d.querySelectorAll('details').forEach(x => { x.open = true });
