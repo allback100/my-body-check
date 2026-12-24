@@ -3,6 +3,8 @@ import { OVAL, EYE_L, EYE_R, LIPS, BROW_L, BROW_R, anchors } from './head.js';
 import { MIR } from './data/face478.js';
 import { clamp, smooth } from './mesh.js';
 
+const mix = (a, b, t) => a + (b - a) * t;
+export const IRIS = .218; // 눈 너비에 대한 눈동자 반지름
 export const lum = (r, g, b) => .3 * r + .59 * g + .11 * b;
 let spare = new Float32Array(0); // 가로로 훑은 값을 잠깐 두는 곳. 큰 그림을 수십 번 흐리므로 매번 새로 만들지 않는다
 export function box(a, W, H, r) { // 상자 흐림 두 번. 위아래로도 한 줄씩 훑는다(큰 그림에서 훨씬 빠르다)
@@ -54,12 +56,23 @@ export function comb(Y, h, N, face) {
   if (!known.some(v => v > .1)) return null; [out.c, out.s] = heal([out.c, out.s], known, n, n); return out; // 머리선 가까이는 안쪽의 결을 이어 쓴다
 }
 
-/* px: RGBA N×N, L: 얼굴 점(0~1), seg: {n, hair, skin}(0~255) 또는 null
+/* 눈 안에서 눈동자를 찾는다. 저장한 얼굴 점에는 눈동자 점이 없다. 크기는 눈 너비에 대한 사람의 평균 비율로 두고, 원 안은 가장 어둡고 바로 바깥은 밝은 자리를 고른다.
+   Y: 밝기, ids: 눈 둘레 점, a·b: 눈의 양 끝. 돌려주는 값: [x, y, 반지름] 또는 null(감은 눈) */
+export function iris(Y, N, p, ids, a, b) {
+  const w = Math.hypot(p[b][0] - p[a][0], p[b][1] - p[a][1]), e = [(p[b][0] - p[a][0]) / w, (p[b][1] - p[a][1]) / w], f = e[0] < 0 ? [e[1], -e[0]] : [-e[1], e[0]], R = w * IRIS, q = ids.map(i => p[i]), h = q.map(v => (v[0] - p[a][0]) * f[0] + (v[1] - p[a][1]) * f[1]), top = Math.min(...h), low = Math.max(...h); if (!(R > 2) || low - top < .7 * R) return null;
+  const m = [(p[a][0] + p[b][0]) / 2, (p[a][1] + p[b][1]) / 2], base = (h[ids.indexOf(a)] + h[ids.indexOf(b)]) / 2, lid = raster(q, N, N), s = Math.max(1, R / 9), rim = 1.5 * R; let best = null;
+  for (let j = 0; j <= 6; j++) for (let k = -12; k <= 12; k++) {
+    const u = k / 12 * .3 * w, t = j / 6, v = mix(top + .5 * R, low - .5 * R, t) - base, x = m[0] + e[0] * u + f[0] * v, y = m[1] + e[1] * u + f[1] * v; let i0 = 0, n0 = 0, i1 = 0, n1 = 0;
+    for (let d = -rim; d <= rim; d += s) for (let c = -rim; c <= rim; c += s) { const r = Math.hypot(c, d), i = Math.round(y + d) * N + Math.round(x + c); if (r > rim || !lid[i]) continue; if (r < .9 * R) { i0 += Y[i]; n0++ } else if (r > 1.1 * R) { i1 += Y[i]; n1++ } }
+    if (n0 < 20) continue; const c = (n1 > 8 ? i1 / n1 : i0 / n0) - 1.4 * i0 / n0 - 14 * Math.abs(t - .45) - 10 * (u / (.3 * w)) ** 2; if (!best || c > best[0]) best = [c, x, y] }
+  return best && [best[1], best[2], R];
+}
+/* px: RGBA N×N, L: 얼굴 점(0~1), seg: {n, hair, skin}(0~255) 또는 null, from: 키우거나 줄이기 전 원래 사진의 한 변
    돌려주는 값: skin·hair = 3D 에 입힐 그림(RGBA), tint(앞, 작은 RGBA)·even(옆, 한 칸에 하나) = 보는 쪽에 따라 skin 에 곱할 값, tone = 피부색·머리색, ha = 머리카락이 있는 정도(0~1, 배경까지 이어서 채움) */
 // 밝은 피부부터 어두운 피부까지 실제 살색의 빨강·초록·파랑 비율(밝기로 나눈 값). 사진의 살색이 이 근처면 사진 그대로 쓰고, 색이 있는 조명 때문에 벗어났을 때만 가까운 쪽으로 되돌린다
 const SKINS = [[1.13, .962, .855], [1.12, .98, .78], [1.177, .946, .803], [1.21, .956, .65], [1.29, .914, .665], [1.32, .89, .71]];
 export const TINT = 1.2; // tint 와 even 은 2 의 -TINT ~ +TINT 제곱을 0~255 로 적는다
-export function layers(px, N, L, seg) {
+export function layers(px, N, L, seg, from = N) {
   const n = N * N, p = L.map(q => [q[0] * N, q[1] * N]), [er, el, mo] = anchors(p), em = [(er[0] + el[0]) / 2, (er[1] + el[1]) / 2], tall = Math.hypot(em[0] - mo[0], em[1] - mo[1]), up = [(em[0] - mo[0]) / tall, (em[1] - mo[1]) / tall], face = Math.hypot(p[454][0] - p[234][0], p[454][1] - p[234][1]);
   const high = q => (q[0] - em[0]) * up[0] + (q[1] - em[1]) * up[1], c0 = [(p[234][0] + p[454][0]) / 2, (p[234][1] + p[454][1]) / 2];
   const grow = (ids, k) => { const q = ids.map(i => p[i]), c = [q.reduce((s, v) => s + v[0], 0) / q.length, q.reduce((s, v) => s + v[1], 0) / q.length]; return q.map(v => { const d = Math.hypot(v[0] - c[0], v[1] - c[1]) || 1; return [v[0] + (v[0] - c[0]) / d * k, v[1] + (v[1] - c[1]) / d * k] }) };
@@ -116,6 +129,22 @@ export function layers(px, N, L, seg) {
   }
   // 어두운 눈동자가 압축 때문에 붉게 찍혔으면 짙은 갈색으로 되돌린다
   for (const ids of [EYE_L, EYE_R]) { const w = box(raster(grow(ids, 0), N, N), N, N, Math.max(1, face * .006 | 0)); for (let i = 0; i < n; i++) if (w[i] > .05) { const c = [C[0][i], C[1][i], C[2][i]], y = lum(...c) || 1, k = w[i] * smooth(.75, .45, y / gl) * smooth(1.28, 1.55, c[0] / y) * .8; if (k) for (let q = 0; q < 3; q++) C[q][i] += ([1.22, .94, .74][q] * y - c[q]) * k } }
+  /* 작은 사진의 눈동자는 서너 점뿐이라, 또렷하게 키우면 가운데가 붉은 갈색으로 빛나는 엉뚱한 눈이 된다. 찾은 자리의 눈동자 안쪽만 새로 그린다: 동공은 검고, 그 둘레는 사진 색의 짙은 갈색, 위쪽은 눈꺼풀 그늘, 은은한 빛 하나. 바깥 윤곽은 사진 그대로 둔다(넓게 그리면 눈이 커져 딴사람이 된다).
+     눈 안쪽 끝의 붉은 살은 하얀 점처럼 튀지 않게 살색 밝기까지만 둔다 */
+  const tiny = 1 - smooth(230, 360, face * from / N); if (tiny > 0) for (const [ids, outer, inner] of [[EYE_R, 33, 133], [EYE_L, 263, 362]]) {
+    const o = iris(Y, N, p, ids, outer, inner), R = o?.[2]; if (!o) continue;
+    const lid = box(raster(grow(ids, .004 * face), N, N), N, N, Math.max(1, face * .004 | 0)), a = [0, 0, 0]; let w = 0, x0 = Math.max(0, o[0] - R * 1.3 | 0), x1 = Math.min(N, o[0] + R * 1.3), y0 = Math.max(0, o[1] - R * 1.3 | 0), y1 = Math.min(N, o[1] + R * 1.3);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * N + x; if (lid[i] > .9 && Math.hypot(x - o[0], y - o[1]) < .8 * R) { w++; for (let k = 0; k < 3; k++) a[k] += C[k][i] } } if (w < 12) continue;
+    const l = lum(...a) || 1, tone = [1.3, .92, .82].map((v, k) => v * .5 + a[k] / l * .5), deep = clamp(l / w * .95, 22, 84), at2 = (x, y) => [((x - o[0]) * rx + (y - o[1]) * ry) / R, ((x - o[0]) * up[0] + (y - o[1]) * up[1]) / R]; // 오른쪽·위쪽으로 떨어진 정도
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * N + x, [u, v] = at2(x, y), d = Math.hypot(u, v), k = lid[i] * (1 - smooth(.7, .96, d)) * tiny; if (k < .01) continue;
+      const v1 = deep * mix(.45, 1, smooth(.26, .5, d)) * mix(1, .55, smooth(.62, .95, d)) * mix(1.15, .5, smooth(-.35, .75, v)), g = .42 * (1 - smooth(.05, .26, Math.hypot(u + .16, v - .24))) + .1 * (1 - smooth(.1, .4, Math.hypot(u - .3, v + .42)));
+      for (let q = 0; q < 3; q++) C[q][i] += (mix(tone[q] * v1, [226, 228, 232][q], g) - C[q][i]) * k }
+    // 눈동자가 아래 눈꺼풀까지 번진 자리는 옆에서 보면 살에 묻은 검댕처럼 보인다. 눈꺼풀 끝의 살색으로 되돌린다
+    const slit = box(raster(grow(ids, -.006 * face), N, N), N, N, Math.max(1, face * .003 | 0)); for (let y = Math.max(0, o[1] - R * 1.5 | 0); y < Math.min(N, o[1] + R * 2); y++) for (let x = x0; x < x1; x++) { const i = y * N + x, [u, v] = at2(x, y), l = lum(C[0][i], C[1][i], C[2][i]) || 1, k = (1 - slit[i]) * smooth(-.35, -.6, v) * (1 - smooth(1.1, 1.5, Math.hypot(u, v))) * smooth(.8, .55, l / gl) * tiny * .85; if (k > .01) for (let q = 0; q < 3; q++) C[q][i] += (goal[q] * .8 - C[q][i]) * k }
+    const e = p[inner], b = .035 * face; for (let y = Math.max(0, e[1] - b | 0); y < Math.min(N, e[1] + b); y++) for (let x = Math.max(0, e[0] - b | 0); x < Math.min(N, e[0] + b); x++) { const i = y * N + x, l = lum(C[0][i], C[1][i], C[2][i]), t = .9 * gl; if (l > t) { const k = 1 - (1 - (t + (l - t) * .25) / l) * tiny * (1 - smooth(.5 * b, b, Math.hypot(x - e[0], y - e[1]))); for (let q = 0; q < 3; q++) C[q][i] *= k } }
+  }
+  // 눈썹꼬리 끝도 키우면서 점처럼 뭉친다. 끝으로 갈수록 옅어지게 한다
+  if (tiny > 0) for (const ids of [BROW_R, BROW_L]) { const e = ids.map(i => p[i]).sort((a, b) => side(...b) - side(...a)), t = [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2], b = .055 * face; for (let y = Math.max(0, t[1] - b | 0); y < Math.min(N, t[1] + b); y++) for (let x = Math.max(0, t[0] - b | 0); x < Math.min(N, t[0] + b); x++) { const i = y * N + x, l = lum(C[0][i], C[1][i], C[2][i]) || 1, k = (1 - h[i]) * tiny * .4 * (1 - smooth(.25 * b, b, Math.hypot(x - t[0], y - t[1]))) * smooth(.95, .7, l / gl); if (k > .01) for (let q = 0; q < 3; q++) C[q][i] += (goal[q] * .92 - C[q][i]) * k } }
   // 콧구멍은 살이 비쳐 짙은 붉은 갈색으로 보인다. 어두운 살을 살색 비율로 맞추면 둘레의 붉은 살 옆에서 푸르스름한 검정으로 보이므로 붉은 쪽으로 되돌린다
   { const turned = Math.abs((p[4][0] - c0[0]) * rx + (p[4][1] - c0[1]) * ry) / (face / 2), q = [98, 327].map(i => p[i]), w = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) || 1, a = [(q[1][0] - q[0][0]) / w, (q[1][1] - q[0][1]) / w], c = [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], R = Math.ceil(w * .8);
     for (let y = Math.max(0, c[1] - R | 0); y < Math.min(N, c[1] + R); y++) for (let x = Math.max(0, c[0] - R | 0); x < Math.min(N, c[0] + R); x++) { const i = y * N + x, u = Math.abs((x - c[0]) * a[0] + (y - c[1]) * a[1]) / w, v = ((x - c[0]) * a[1] - (y - c[1]) * a[0]) / w, g = [C[0][i], C[1][i], C[2][i]], l = lum(...g) || 1, k = (1 - smooth(.55, .72, u)) * smooth(-.3, -.12, v) * (1 - smooth(.3, .5, v)) * smooth(.55, .28, l / gl) * .85 * smooth(.45, .2, turned); if (k > 0) for (let q = 0; q < 3; q++) C[q][i] += ([1.75, .72, .5][q] * l - g[q]) * k } }
@@ -152,11 +181,12 @@ export function layers(px, N, L, seg) {
   /* tint: 다 만든 피부 그림을 사진과 견줘, 위에서 줄인 넓은 명암과 혈색을 되살리는 값(작은 그림). 살이 보이는 자리만 양쪽 똑같이 잰다. hid: 그 자리를 덮은 머리카락
      하얗게 날아간 빛, 아주 짙은 그늘, 색이 있는 조명까지 되살리면 부자연스러우니 한도를 둔다 */
   const front = hid => {
-    const pc = [0, 1, 2].map(() => new Float32Array(m * m)), sc = [0, 1, 2].map(() => new Float32Array(m * m)), sw = new Float32Array(m * m), tint = new Uint8Array(m * m * 4), limit = (x, from, more) => x <= from ? x : from + more * (1 - Math.exp((from - x) / more));
+    const pc = [0, 1, 2].map(() => new Float32Array(m * m)), sc = [0, 1, 2].map(() => new Float32Array(m * m)), sw = new Float32Array(m * m), fw = new Float32Array(m * m), tint = new Uint8Array(m * m * 4), limit = (x, from, more) => x <= from ? x : from + more * (1 - Math.exp((from - x) / more));
+    for (let i = 0; i < n; i++) if (feat[i]) fw[(i / N / q | 0) * m + (i % N / q | 0)] += 1 / (q * q); const fb = box(fw, m, m, 1);
     for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) if (inside[i] && !feat[i]) { const w = (1 - smooth(.04, .3, Math.max(h[i], hid ? hid[i] : 0))) * (1 - smooth(.04, .3, halo[i])), j = (y / q | 0) * m + (x / q | 0); if (w) { sw[j] += w; for (let k = 0; k < 3; k++) { pc[k][j] += px[i * 4 + k] * w; sc[k][j] += skin[i * 4 + k] * w } } }
     const was = soft(pc, sw, .1), now = soft(sc, sw, .1); for (let i = 0; i < m * m; i++) {
       const a = was.map((c, k) => c[i] * goal[k] / Math.max(8, ref[k])), b = now.map(c => c[i]), ya = lum(...a) || 1, yb = lum(...b) || 1, v = Math.log2(ya / gl), full = ya / yb, t = v > 0 ? 2 ** limit(v, .15, .15) * gl / yb : Math.max(full, Math.min(2 ** -limit(-v, .5, .3) * gl / yb, 1)), c = a.map((v, k) => Math.log2(v / ya / (b[k] / yb)) || 0);
-      const hue = (.8 - .55 * smooth(.62, .98, side((i % m + .5) * q, ((i / m | 0) + .5) * q))) * Math.min(1, .1 / Math.max(...c.map(Math.abs))); // 얼굴 끝의 혈색은 줄여야 돌렸을 때 옆얼굴 살색과 띠로 갈리지 않는다
+      const hue = (.8 - .55 * smooth(.62, .98, side((i % m + .5) * q, ((i / m | 0) + .5) * q))) * Math.min(1, .1 / Math.max(...c.map(Math.abs))) * (1 - clamp(fb[i])); // 얼굴 끝의 혈색은 줄여야 돌렸을 때 옆얼굴 살색과 띠로 갈리지 않는다. 입술·눈·눈썹은 색을 고르게 펴지 않고 사진대로 두었으니, 둘레 살의 혈색을 한 번 더 얹지 않는다(얹으면 입술이 분홍으로, 눈동자가 붉게 뜬다)
       for (let k = 0; k < 3; k++) tint[i * 4 + k] = code(t * 2 ** (c[k] * hue)); tint[i * 4 + 3] = 255;
     }
     return tint;

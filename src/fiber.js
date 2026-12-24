@@ -2,7 +2,7 @@
 import { clamp, smooth } from './mesh.js';
 
 export const PTS = 8, KIDS = 12; // 가닥 하나의 마디 수, 다발 하나의 가닥 수
-const FRONT = 420, BACK = 420, Q = 128, mix = (a, b, t) => a + (b - a) * t;
+const FRONT = 420, TIPS = 60, BACK = 420, Q = 128, mix = (a, b, t) => a + (b - a) * t;
 export const ROWS = (FRONT + BACK) * KIDS;
 // 언제나 같은 순서로 나오는 무작위 수(같은 사진이면 가닥도 늘 같은 자리에 난다)
 const dice = seed => { let a = seed; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } };
@@ -49,8 +49,11 @@ export function fibers(h, map, pic, tone, H) {
   const put = (o, x, y, z, up, half) => { const a = x - c[0], b = y - c[1], d = z - c[2], l = Math.hypot(a, b, d) || 1; if (up > 0) up *= 1 - .8 * smooth(.75, .97, b / l); pos[o * 4] = x + a / l * up; pos[o * 4 + 1] = y + b / l * up; pos[o * 4 + 2] = z + d / l * up; pos[o * 4 + 3] = half };
   const deepen = 1 - .65 * smooth(45, 130, .15 * (tone.dark[0] + tone.light[0]) + .295 * (tone.dark[1] + tone.light[1]) + .055 * (tone.dark[2] + tone.light[2])), lock = r => 1 + (.7 + .62 * r() - 1) * deepen, kin = (r, l) => ({ mix: .12 + .76 * r() ** 1.4, lum: .86 + r() * .28, lock: l }), slim = t => smooth(0, .2, t) * (1 - .85 * smooth(.4, 1, t)), WIDE = .0044 * H, stray = up => 1 - .7 * smooth(.012, .032, up / H); // stray: 두피에서 멀리 뜬 가닥일수록 가늘다(굵으면 머리 둘레에 따로 노는 선으로 보인다)
   /* 3) 앞쪽: 사진 위에 고르게 씨를 뿌리고 결을 따라간다. 옆으로 돌아가는 곳에서는 앞쪽 가닥을 드물게, 옆쪽 가닥을 그만큼 배게 심어 두 가지가 섞이게 한다 */
-  let row = 0; const r = dice(7), cells = [], g = 40; for (let y = 0; y < g; y++) for (let x = 0; x < g; x++) { const u = (x + r()) / g, v = (y + r()) / g, k = r(), w = .05 + .95 * r(); if (tap(ha, n, u, v) > .6 && has(u, v) && smooth(.3, .85, tap(G[6], Q, u, v)) > w) cells.push([k, u, v]) } cells.sort((a, b) => a[0] - b[0]);
-  for (let q = 0; q < FRONT; q++) {
+  // 눈썹 가까이까지 내려온 앞머리의 끝자락(아래가 살인 자리)
+  const hem = []; for (let y = 2; y < Q - 2; y++) for (let x = 2; x < Q - 2; x++) { const o = y * Q + x; if (Z[o] < -1e8 || Math.abs(near[o] - .5) > .12 || G[1][o] > c[1] + .2 * H || G[1][o] < c[1] - .12 * H) continue; const gx = near[o + 1] - near[o - 1], gy = near[o + Q] - near[o - Q], l = Math.hypot(gx, gy); if (l > .02 && -gy / l > .3) hem.push([(x + .5) / Q, (y + .5) / Q]) }
+  const tips = hem.length > 12 ? TIPS : 0;
+  let row = 0; const r = dice(7), cells = [], g = 40; for (let y = 0; y < g; y++) for (let x = 0; x < g; x++) { const u = (x + r()) / g, v = (y + r()) / g, k = r(), w = .05 + .95 * r(); if (tap(ha, n, u, v) > .6 && has(u, v) && smooth(.45, .95, tap(G[6], Q, u, v)) > w) cells.push([k, u, v]) } cells.sort((a, b) => a[0] - b[0]);
+  for (let q = 0; q < FRONT - tips; q++) {
     const s = cells[q % Math.max(1, cells.length)], len = (.45 + r() * .75) * un, step = len / (PTS - 1); if (!s) break;
     // 씨에서 뿌리 쪽으로 조금, 끝 쪽으로 길게
     const go = (sg, k) => { const o = []; let u = s[1], v = s[2], d = dir(u, v), a = sg < 0 ? [-d[0], -d[1]] : d; for (let i = 0; i < k; i++) { const m = dir(u + a[0] * step / 2, v + a[1] * step / 2, a); u += m[0] * step; v += m[1] * step; a = dir(u, v, m); o.push([u, v]) } return o }, back = 2, path = [...go(-1, back).reverse(), [s[1], s[2]], ...go(1, PTS - 1 - back)];
@@ -74,8 +77,22 @@ export function fibers(h, map, pic, tone, H) {
       const way = Array.from({ length: PTS }, (_, i) => spot(mix(t0, t1, i / (PTS - 1)))); if (way.some(p => !has(...p))) continue; // 껍데기에 빈칸이 있으면 마디가 엉뚱한 곳으로 튀어 긴 줄이 된다
       let run = 0, turn = 0; for (let i = 1; i < PTS; i++) { const [a, b] = way[i - 1], [e, f] = way[i]; run += Math.hypot(e - a, f - b); if (i > 1) { const [y, z] = way[i - 2], p = a - y, m = b - z, v = e - a, w = f - b; turn += Math.abs(Math.atan2(p * w - m * v, p * v + m * w)) } } if (run < (fine ? .06 : .16) * un || turn > 1.9) continue; // 머리선 모서리에서 꼬부라진 토막은 뺀다
       for (let i = 0; i < PTS; i++) { // 사진의 머리선은 서서히 옅어진다. 머리선에 가까운 가닥일수록 가늘게 해서 그 부드러운 바탕이 비쳐 보이게 한다
-        const t = i / (PTS - 1), [u, v] = way[i], o = (row + q) * PTS + i, on = deep(u, v), rimmed = tap(near, Q, u, v), f = tap(G[5], Q, u, v), x = tap(G[0], Q, u, v), y = tap(G[1], Q, u, v), z = tap(G[2], Q, u, v); put(o, x, y, z, (mix(-.03 * H, up, smooth(0, .3, t)) + tip * t ** 2) * (.3 + .7 * on), WIDE * (fine ? .12 + .3 * smooth(.25, .8, rimmed) : mix(.35, 1, smooth(.5, .9, rimmed))) * slim(t) * stray(up - lift * .8) * smooth(0, .15, tap(G[6], Q, u, v)) * on); paint(o, u, v, smooth(.15, .6, f), k);
+        const t = i / (PTS - 1), [u, v] = way[i], o = (row + q) * PTS + i, on = deep(u, v), rimmed = tap(near, Q, u, v), f = tap(G[5], Q, u, v), x = tap(G[0], Q, u, v), y = tap(G[1], Q, u, v), z = tap(G[2], Q, u, v); put(o, x, y, z, (mix(-.03 * H, up, smooth(0, .3, t)) + tip * t ** 2) * (.3 + .7 * on), WIDE * (fine ? .12 + .3 * smooth(.25, .8, rimmed) : mix(.35, 1, smooth(.5, .9, rimmed))) * slim(t) * stray(up - lift * .8) * smooth(.2, .5, tap(G[6], Q, u, v)) * on); paint(o, u, v, smooth(.15, .6, f), k);
       }
+    }
+    row += KIDS;
+  }
+  /* 앞머리 끝자락: 짧은 가닥이 결을 따라 흐르다 아래로 휘며 저마다 다른 길이로 끝난다. 끝선을 넘으면 가늘어진다. 없으면 앞머리 아래가 자로 그은 선처럼 보인다 */
+  for (let q = 0; q < tips; q++) {
+    const [hu, hv] = hem[Math.min(hem.length - 1, (q + r()) / tips * hem.length | 0)], shade = lock(r), lean = .35 + r() * .75, reach = r();
+    for (let k = 0; k < KIDS; k++) {
+      const kid = kin(r, shade), u0 = hu + (r() - .5) * .13 * un, len = (.16 + r() * .16) * un, past = (-.02 + .075 * reach * r() ** .7) * un, bend = lean + (r() - .5) * .35, up = (.006 + r() * .016) * H, o0 = (row + k) * PTS;
+      let v0 = hv + .06 * un; while (v0 > hv - .1 * un && !(has(u0, v0) && tap(near, Q, u0, v0) > .5)) v0 -= .5 / Q; if (!has(u0, v0)) continue; // 이 자리의 끝선 높이
+      let bend1 = bend; const d = dir(u0, clamp(v0 - .05 * un, 0, 1), [0, 1]), sx = Math.sign(d[0] || 1) * Math.min(1, Math.abs(d[0]) + .2), at = t => { const s = 1 - t; return [u0 - sx * bend1 * len * s ** 1.35, v0 + past - len * s * (.35 + .65 * s) * .9] };
+      while (bend1 > .05 && [0, .2, .4, .6].some(t => !(tap(near, Q, ...at(t)) > .55))) bend1 -= .12; if ([0, .3].some(t => !(tap(near, Q, ...at(t)) > .55))) continue; // 시작하는 쪽이 살 위로 나가면 더 곧게 세운다
+      const way = Array.from({ length: PTS }, (_, i) => { const [u, v] = at(i / (PTS - 1)); let a = v; for (let w = 0; w < 14 && !has(u, a); w++) a -= .5 / Q; return [u, v, a] }); if (way.some(([u, , a]) => !has(u, a))) continue; // 껍데기 아래로 넘어간 만큼(v - a)은 곧게 내린다
+      for (let i = 0; i < PTS; i++) { const t = i / (PTS - 1), [u, v, a] = way[i], o = o0 + i;
+        put(o, tap(G[0], Q, u, a), tap(G[1], Q, u, a) - (v - a) / un * H, tap(G[2], Q, u, a), mix(.3, 1, smooth(0, .4, t)) * up, WIDE * .8 * slim(t) * mix(.5, 1, smooth(.12, .7, tap(ha, n, u, v)))); paint(o, u, Math.min(v, v0 - .05 * un), .8, kid) }
     }
     row += KIDS;
   }
@@ -89,12 +106,12 @@ export function fibers(h, map, pic, tone, H) {
     const unit = Math.max(1e-3, (grid(uv, Sg, j0, K) - grid(uv, Sg, j0, 0)) * H / K), lie = i => .12 + .88 * smooth(.1, .75, grid(uv, Sg, j0, clamp(i, 0, K))); // lie: 가마 가까이에 심은 가닥일수록 두피에 눕는다
     const shade = lock(r), ph = r() * 6.283, wa = .3 + r() * .7, lift = r() ** 2 * .045 * H, curl = (r() - .4) * .09 * H;
     for (let k = 0; k < KIDS; k++) {
-      const oj = (r() - .5) * 3.4, oi = (r() - .5) * 3, up = (.004 + r() ** 2 * .018) * H + lift, tip = (r() - .4) * .02 * H + curl, kid = kin(r, shade), nape = long ? 0 : smooth(.05, -.4, Math.cos((j0 + oj) / M * Math.PI * 2)), low = mix(-.035 + r() * .09, r() ** 1.2 * mix(.3, .4, crop) + mix(-.02, .06, crop), nape), long1 = len / unit * (.7 + r() * .5), sway = drift * (1 - .7 * nape), last = j0 + oj * .4 + sway; let to = clamp(i0 + oi - len / unit * .35 + long1, 1.5, K);
+      const oj = (r() - .5) * 3.4, oi = (r() - .5) * 3, up = (.004 + r() ** 2 * .018) * H + lift, tip = (r() - .4) * .02 * H + curl, kid = kin(r, shade), nape = long ? 0 : smooth(.05, -.4, Math.cos((j0 + oj) / M * Math.PI * 2)), low = mix(-.045 + r() ** .8 * .2, r() ** 1.2 * mix(.3, .4, crop) + mix(-.02, .06, crop), nape), long1 = len / unit * (.7 + r() * .5), sway = drift * (1 - .7 * nape), last = j0 + oj * .4 + sway; let to = clamp(i0 + oi - len / unit * .35 + long1, 1.5, K);
       for (let it = 0; it < 9; it++) { const m = Math.min(grid(uv, E, last, to), grid(uv, E, j0 + oj, to) + .06); if (m >= low) break; to = Math.max(1.5, to - Math.max(.4, (low - m) * H / unit * .8)) } const from = Math.max(.5, to - long1), flat = lie(from + len / unit * .35); // 끝나는 기둥(last)에서 끝나는 높이를 먼저 찾고, 길이는 지킨 채 위로 올려 심는다
       // 뿌리에서 끝까지 t(0~1) 만큼 간 자리, 그 자리가 머리카락인 정도(귀와 사진 속 살 위에서는 0). 앞쪽 가닥처럼 머리선에 닿기 전에 끝낸다
       const low1 = smooth(.55, .15, grid(uv, E, last, to)), spot = t => [j0 + oj * (1 - (.6 + .25 * low1) * t ** 1.4) + sway * t * t + wa * (1 - .85 * Math.max(nape, low1)) * Math.sin(ph + t * (to - from) * unit / H / .5 * 6.283) * smooth(0, .3, t), mix(from, to, t)], hairy = (j, s) => { const x = grid(P, X, j, s), y = grid(P, Y, j, s), z = grid(P, Zz, j, s), ea = h.ear[x < 0 ? -1 : 1]; return !ea.covered && y < ea.y1 && z > ea.z0 && z < ea.z1 - .12 * H ? 0 : smooth(.2, .8, mix(1, smooth(.3, .7, tap(ha, n, grid(hc, Uc, j, s), grid(hc, Vc, j, s))), smooth(0, .5, grid(hc, Wc, j, s)))) };
       let t1 = 1; for (let t = .28; t < 1.01; t += .04) if (hairy(...spot(Math.min(1, t))) < .05 || grid(uv, E, ...spot(Math.min(1, t))) < low - .03) { t1 = t - .04; break } if (t1 < .3) continue;
-      for (let i = 0; i < PTS; i++) { const t = i / (PTS - 1), [j, s] = spot(t * t1), o = (row + k) * PTS + i, e = grid(uv, E, j, s), thin = smooth(-.08, .4, e), f = grid(hc, Fz, j, s), pu = grid(hc, Uc, j, s), pv = grid(hc, Vc, j, s), x = grid(P, X, j, s), y = grid(P, Y, j, s), z = grid(P, Zz, j, s), ea = h.ear[x < 0 ? -1 : 1], lay = ea.covered ? 1 : mix(1, .1 + .9 * smooth(ea.y1 - .05 * H, ea.y1 + .35 * H, y), smooth(ea.z0 - .02 * H, ea.z0 + .1 * H, z) * smooth(ea.z1 + .3 * H, ea.z1 + .08 * H, z)), on = hairy(j, s); put(o, x, y, z, (mix(-.03 * H, up, smooth(0, .3, t)) + tip * t ** 2) * (.25 + .75 * thin) * flat * lay, WIDE * slim(t) * stray(up - lift * .8) * (1 - smooth(.6, .95, grid(lead, Ld, j, s))) * on * (e < -.12 ? 0 : 1) * (1 - .5 * crop * nape * smooth(.75, .2, e))); paint(o, pu, pv, smooth(.3, .8, f), kid) }
+      for (let i = 0; i < PTS; i++) { const t = i / (PTS - 1), [j, s] = spot(t * t1), o = (row + k) * PTS + i, e = grid(uv, E, j, s), thin = smooth(-.08, .4, e), f = grid(hc, Fz, j, s), pu = grid(hc, Uc, j, s), pv = grid(hc, Vc, j, s), x = grid(P, X, j, s), y = grid(P, Y, j, s), z = grid(P, Zz, j, s), ea = h.ear[x < 0 ? -1 : 1], lay = ea.covered ? 1 : mix(1, .1 + .9 * smooth(ea.y1 - .05 * H, ea.y1 + .35 * H, y), smooth(ea.z0 - .02 * H, ea.z0 + .1 * H, z) * smooth(ea.z1 + .3 * H, ea.z1 + .08 * H, z)), on = hairy(j, s); put(o, x, y, z, (mix(-.03 * H, up, smooth(0, .3, t)) + tip * t ** 2) * (.25 + .75 * thin) * flat * lay, WIDE * slim(t) * stray(up - lift * .8) * (1 - smooth(.6, .95, grid(lead, Ld, j, s))) * on * (e < -.12 ? 0 : 1) * (1 - .5 * crop * nape * smooth(.75, .2, e))); paint(o, pu, pv, smooth(.3, .8, f) * smooth(.05, .6, grid(lead, Ld, j, s)), kid) }
     }
     row += KIDS;
   }

@@ -41,9 +41,9 @@ async function kept(f) {
     return { key: ++key, L, tone, fine, skin: { data: take(m * 4), w: N, h: N }, tint: { data: take(K * K * 4), w: K, h: K }, even: { data: take(m), w: N, h: N }, hair: out ? { data: take(m * 4), w: N, h: N } : null, map: out ? { n: N, ha: unit(take(m)), raw: unit(take(m)), out, ears, flow: k ? { n: k, c: way(take(kk)), s: way(take(kk)) } : null } : null };
   } catch { return null }
 }
-/* 3D 에 넘길 얼굴을 만든다. out: 사진에서 비어 있는 가장자리 비율 */
-async function dress(px, N, L, seg, edge, wait = 12e3) {
-  const r = await work(wait, px, N, L, seg), t = r.tone, K = Math.sqrt(r.tint.length / 4);
+/* 3D 에 넘길 얼굴을 만든다. out: 사진에서 비어 있는 가장자리 비율, from: 원래 사진의 한 변 */
+async function dress(px, N, L, seg, edge, from, wait = 12e3) {
+  const r = await work(wait, px, N, L, seg, from), t = r.tone, K = Math.sqrt(r.tint.length / 4);
   return { key: ++key, L, skin: { data: r.skin, w: N, h: N }, tint: { data: r.tint, w: K, h: K }, even: { data: r.even, w: N, h: N }, hair: r.hair && { data: r.hair, w: N, h: N }, map: r.hair && { n: N, ha: r.ha, raw: r.raw, out: edge, ears: r.ears, flow: r.flow }, tone: { skin: hex(t.skin), hair: hex(t.hair), dark: hex(t.dark), light: hex(t.light) } };
 }
 
@@ -108,7 +108,7 @@ async function opened(f) {
 }
 const pixels = o => o.getContext('2d').getImageData(0, 0, o.width, o.width).data;
 /* 먼저 보여 줄 얼굴. 큰 사진은 줄여서 빨리 만들고, 제대로 된 것은 finer 가 뒤에서 만든다 */
-function first(o, L, seg, edge) { const N = Math.min(o.width, QUICK); let c = o; if (N < o.width) { let g; [c, g] = canvas(N); g.imageSmoothingQuality = 'high'; g.drawImage(o, 0, 0, N, N) } return dress(pixels(c), N, L, seg, edge) }
+function first(o, L, seg, edge) { const N = Math.min(o.width, QUICK); let c = o; if (N < o.width) { let g; [c, g] = canvas(N); g.imageSmoothingQuality = 'high'; g.drawImage(o, 0, 0, N, N) } return dress(pixels(c), N, L, seg, edge, o.width) }
 /* 더 또렷한 얼굴: 작은 얼굴은 신경망으로 키우고 큰 얼굴은 원래 크기 그대로 다시 다듬는다. 다 되면 바꿔 끼운다. 인터넷이 없어서 모델을 못 받으면 다음에 켤 때 다시 한다 */
 let busy = null;
 export const finishing = () => !!busy && busy === S.face?.img;
@@ -116,7 +116,7 @@ async function finer(f) {
   if (!f.L || busy === f.img) return; const mine = busy = f.img, same = () => S.face?.img === mine && busy === mine; let done = false;
   try {
     await new Promise(ok => setTimeout(ok, 600)); if (!same()) return; onWait(); const { o, L, seg, edge } = await opened(f), big = await sharper(o, L); if (!same()) return;
-    const c = big || o; if (c.width > QUICK) { const out = await dress(pixels(c), c.width, L, seg, edge, 6e4); if (!same()) return; cache = { src: f.img, seg: f.seg, out } }
+    const c = big || o; if (c.width > QUICK) { const out = await dress(pixels(c), c.width, L, seg, edge, o.width, 6e4); if (!same()) return; cache = { src: f.img, seg: f.seg, out } }
     cache.out.fine = true; keep(f, cache.out); done = !!big;
   } catch (e) { if (e?.message === 'slow' && same() && cache) { cache.out.fine = true; keep(f, cache.out) } /* 먼저 보여 준 얼굴을 그대로 쓴다. 너무 느린 기기에서는 켤 때마다 되풀이하지 않는다 */ } finally { if (busy === mine) { busy = null; onWait(cache?.out.fine); if (done) toast('얼굴을 더 또렷하게 다듬었어요') } }
 }
