@@ -84,7 +84,7 @@ float fz=smoothstep(.12,.55,normalize(vNormal).z*(gl_FrontFacing?1.:-1.));float 
 vec4 dice(vec4 p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float gr1(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 a=vec4(0.,1.,57.,58.)+dot(i,vec3(1.,57.,113.)),b=dice(a+113.);a=dice(a);vec4 z=mix(a,b,f.z);vec2 y=mix(z.xy,z.zw,f.y);return mix(y.x,y.y,f.x)*2.-1.;}
 const mat3 TW=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
-float grain(float k){float w=max(length(dFdx(vB)),length(dFdy(vB)))*k,g=1.-smoothstep(.35,.8,w);vec3 q=TW*vB*k;return g<=0.?0.:g*(gr1(q)*.6+gr1(TW*q*1.9+7.)*.4*(1.-smoothstep(.2,.45,w)));}
+float grain(float k){float w=max(length(dFdx(vB)),length(dFdy(vB)))*k,g=1.-smoothstep(.35,.8,w);vec3 q=TW*vB*k+11.3;return g<=0.?0.:g*(gr1(q)*.6+gr1(TW*q*1.9+7.)*.4*(1.-smoothstep(.2,.45,w)));}
 float coverF(){float ax=abs(vB.x),y=vB.y,z=vB.z;vec3 nk=${v(J.neck)},sh=${v(sh)};
 vec2 np=vec2(ax+.001,max(nk.y-.06-y,0.)),nr=vec2(.8,mix(.2,${minor?'.55':'.72'},smoothstep(-.15,.65,z-nk.z)));float nl=length(np/nr),f=(nl-1.)*nl/length(np/nr/nr);neckF=f;
 ${minor?`f=min(f,y-(${(ank+.55).toFixed(4)}));if(vArm>.5){vec2 d=${v(w)}.xy-sh.xy;float t=dot(vec2(ax,y)-sh.xy,d)/dot(d,d);f=min(f,(.9-t)*4.);}`
