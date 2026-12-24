@@ -9,7 +9,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 const HOME = 'https://allback100.github.io/my-body-check/';
-const LIGHT = '#1d5c80'; // 웹의 위쪽 띠 색과 같게(처음 켤 때)
+const LIGHT = '#eaf1ee'; // 웹의 바탕색과 같게(처음 켤 때)
 
 // 웹의 화면색(theme-color)이 바뀌면 앱의 위쪽 막대 색도 맞춘다
 const WATCH_THEME = `(function(){
@@ -117,6 +117,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   title: { fontSize: 20, fontWeight: '700', color: '#1d2a33', marginBottom: 12 },
   sub: { fontSize: 16, lineHeight: 24, color: '#40505c', textAlign: 'center', marginBottom: 24 },
-  btn: { minHeight: 48, paddingHorizontal: 28, borderRadius: 12, backgroundColor: '#2a6f97', justifyContent: 'center' },
+  btn: { minHeight: 48, paddingHorizontal: 28, borderRadius: 12, backgroundColor: '#1b7a58', justifyContent: 'center' },
   btnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
 });

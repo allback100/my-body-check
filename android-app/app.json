@@ -2,21 +2,21 @@
   "expo": {
     "name": "내몸체크",
     "slug": "my-body-check",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#dfe6ea",
+    "backgroundColor": "#eaf1ee",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#dfe6ea"
+      "backgroundColor": "#eaf1ee"
     },
     "android": {
       "package": "io.github.allback100.mybodycheck",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#50bef9",
+        "backgroundColor": "#9edac2",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

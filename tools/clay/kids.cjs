@@ -16,4 +16,6 @@ O.hello={zoom:2.36,yaw:-.20,pitch:-.08,cen:[0,-.07,0],pre:person('a1',{age:18,se
 // 앱 아이콘: 웃는 사람과 체크한 하트
 O.logo={zoom:2.06,yaw:-.12,pitch:-.04,cen:[0,0,0],shadow:0,pre:person('a1',{age:9,sex:'M',shirt:'0x3fae86',pants:'0x3d5a66',hair:'0x5a3f33'}),map:`vec4 d=vec4(9.);{vec3 q=(p-vec3(-.06,-1.98,0))/2.86;vec4 r=a1(q);r.x*=2.86;d=U(d,r);}
   vec3 h=p-vec3(.33,-.50,.66);h.xy=rot(-.10)*h.xy;d=U(d,C(heart(h,.80,.18),0xff6f62));vec3 k=h-vec3(.0,-.02,.185);d=U(d,C(min(cap(k,vec3(-.17,.02,0),vec3(-.05,-.11,.0),.056),cap(k,vec3(-.05,-.11,.0),vec3(.18,.14,.0),.056)),0xffffff));return d;`};
+// 안드로이드 아이콘 앞그림: 가장자리가 잘려도 몸이 이어지게 넓게 그린다
+O.logowide={...O.logo,zoom:2.06*1.5};
 module.exports=O;

@@ -262,7 +262,6 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .top h1 .logo{width:1.9rem;height:1.9rem;flex:none;border-radius:22%;box-shadow:0 1px 4px #0003}
 .tabs button .ti{width:1.6rem;height:1.6rem;object-fit:contain;flex:none;filter:saturate(.55) opacity(.8);transition:filter .15s,transform .15s}
 .tabs button[aria-selected=true] .ti{filter:none;transform:scale(1.08)}
-.card>h2 .hi{height:1.5em;width:auto;margin-left:auto;flex:none}
 .ill{display:block;flex:none;height:auto;object-fit:contain}
 .illrow{display:flex;align-items:center;gap:12px}
 .illrow>div{flex:1;min-width:0}
@@ -377,8 +376,6 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--navy);displ
 /* 넣기 버튼: 어느 화면에서나 같은 자리 */
 .fab{position:fixed;z-index:4;right:max(16px,calc(50% - 544px));bottom:calc(4.2rem + 14px + env(safe-area-inset-bottom));min-height:50px;padding:0 17px;border:0;border-radius:999px;background:var(--me);color:#1d0c02;font-weight:800;font-size:1rem;box-shadow:0 6px 18px #0003;white-space:nowrap}
 .fab[hidden]{display:none}
-body.hasfab{padding-bottom:calc(4.2rem + 78px + env(safe-area-inset-bottom))}
-body.hasfab #toast{bottom:calc(4.2rem + 78px + env(safe-area-inset-bottom))}
 /* 목표: 막대를 움직이는 동안 3D 가 위에 붙어 있다 */
 @media(max-width:899px){#p-body.goal .stage{position:sticky;top:0;z-index:4;height:42vh;min-height:270px;box-shadow:0 6px 18px #12324a26}}
 #p-body.goal .stage .paint,#p-body.goal .views,#p-body.goal .opts{display:none}
