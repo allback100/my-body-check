@@ -2,7 +2,7 @@
   "expo": {
     "name": "내몸체크",
     "slug": "my-body-check",
-    "version": "2.2.0",
+    "version": "2.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
       "package": "io.github.allback100.mybodycheck",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#9edac2",
+        "backgroundColor": "#2fb389",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
