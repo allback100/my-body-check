@@ -74,7 +74,7 @@ export function renderSet() {
   <div class="btns col"><button class="btn2" id="save">${bi('export')}백업 파일 만들기</button><button class="btn2" id="load">${bi('import')}백업 파일 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></div><div id="ask"></div>
   <div class="btns col"><button class="btn2 danger" id="wipe">${bi('trash')}<span>입력한 값 모두 지우기</span></button></div><p class="sub" style="margin-top:8px">화면색과 글자 크기는 그대로 남아요.</p></div>
   <div class="card info"><h2>앱 정보${ico('heart')}</h2><p class="ver"><img src="${IMG.logo}" alt="" aria-hidden="true">내몸체크 ${__VERSION__}</p><button type="button" class="btn2 full" id="upd">${bi('update')}새 버전 확인하기</button><details><summary>순위 계산 방법</summary>${BASIS}</details><details><summary>자료 출처</summary>${SOURCES}</details>
-  <p class="note">건강 상태를 진단하는 앱이 아니에요. 몸에 이상이 있거나 아이 성장이 걱정되면 병원에서 확인하세요.</p><p class="sub" id="device" style="margin-top:12px"></p></div>`;
+  <p class="note">건강 상태를 진단하는 앱이 아니에요. 몸에 이상이 있거나 아이 성장이 걱정되면 병원에서 확인하세요.</p><p class="sub">${link('https://allback100.github.io/my-body-check/privacy.html', '개인정보처리방침')}</p><p class="sub" id="device" style="margin-top:12px"></p></div>`;
   showDevice();
   for (const k in A.OPT) onChoice('s-' + k, v => A.set(k, v));
   $('#setFace').onclick = faceSheet; $('#upd').onclick = () => checkUpdate(true);

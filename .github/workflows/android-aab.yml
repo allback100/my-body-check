@@ -1,0 +1,88 @@
+# Play 스토어에 올릴 AAB 만들기
+# Actions 화면에서 "Run workflow"를 누르면 업로드 키로 서명한 AAB를 만든다(비밀 설정 두 개가 필요하다. store/key.html 참고).
+# 작업 가지에 이 파일을 올릴 때는 임시 키로 만들어지는지만 확인하고 파일은 남기지 않는다.
+name: Android AAB (Play)
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - '.github/workflows/android-aab.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: 업로드 키 준비
+        env:
+          KEY_B64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          KEY_PASS: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ -z "$KEY_B64" ] || [ -z "$KEY_PASS" ]; then
+              echo "::error::UPLOAD_KEYSTORE_BASE64 와 UPLOAD_KEY_PASSWORD 비밀 설정을 먼저 넣어 주세요"; exit 1
+            fi
+            printf '%s' "$KEY_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/upload.p12"
+          else
+            KEY_PASS="check-only-$RANDOM$RANDOM"
+            keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/upload.p12" -storepass "$KEY_PASS" -alias upload -keyalg RSA -keysize 2048 -validity 30 -dname CN=check
+          fi
+          keytool -list -keystore "$RUNNER_TEMP/upload.p12" -storepass "$KEY_PASS" -alias upload >/dev/null
+          echo "::add-mask::$KEY_PASS"
+          echo "KEY_PASS=$KEY_PASS" >> "$GITHUB_ENV"
+
+      - name: 패키지 설치
+        run: npm ci --no-audit --no-fund
+
+      - name: 안드로이드 프로젝트 만들기
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: npx expo prebuild -p android --no-install
+
+      - name: AAB 빌드
+        working-directory: android-app/android
+        run: |
+          ./gradlew bundleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.p12" \
+            -Pandroid.injected.signing.store.password="$KEY_PASS" \
+            -Pandroid.injected.signing.key.alias=upload \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+
+      - name: 서명 확인
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/bundle/release/app-release.aab out/my-body-check.aab
+          keytool -printcert -jarfile out/my-body-check.aab | grep -E "Owner|SHA256"
+          if keytool -printcert -jarfile out/my-body-check.aab | grep -q "Android Debug"; then echo "::error::디버그 키로 서명됐어요"; exit 1; fi
+
+      - name: 키 지우기
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.p12"
+
+      - uses: actions/upload-artifact@v5
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: my-body-check-aab-${{ github.run_number }}
+          path: android-app/out/my-body-check.aab
+          retention-days: 14
