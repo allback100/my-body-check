@@ -1,4 +1,0 @@
-// out/ 그림들을 파스텔 동그라미 위에 모아 보기: node sheet.cjs <파일> <칸 크기> 이름...
-const{chromium}=require('playwright'),fs=require('fs');process.chdir(__dirname);const[,,out,cell,...names]=process.argv;const P=['#d8f0e4','#ffe2d3','#fff0c4','#d9ecf9','#e7e0f8','#ffe0e0'];
-(async()=>{const b=await chromium.launch();const c=+cell,n=names.length,cols=Math.min(n,6);const p=await b.newPage({viewport:{width:cols*(c+16)+16,height:Math.ceil(n/cols)*(c+16)+16},deviceScaleFactor:1});
-await p.setContent(`<body style="margin:8px;background:#EAF1EE;display:flex;flex-wrap:wrap;gap:16px;align-content:flex-start">${names.map((k,i)=>`<div style="width:${c}px;height:${c}px;border-radius:50%;background:${P[i%6]};display:grid;place-items:center"><img src="data:image/png;base64,${fs.readFileSync('out/'+k+'.png').toString('base64')}" style="max-width:92%;max-height:92%"></div>`).join('')}</body>`);await p.waitForTimeout(150);await p.screenshot({path:out});await b.close()})();

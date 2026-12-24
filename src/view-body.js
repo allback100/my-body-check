@@ -10,7 +10,7 @@ import { foundNames } from './sheet.js';
 import { openMix } from './view-mix.js';
 import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark, today, DATE, putHist, dateField, dateVal, bindDate } from './state.js';
 import { renderHist, bindHist, initHist } from './view-hist.js';
-import { ico, ill } from './img.js';
+import { ico, ill, bi, IMG } from './img.js';
 
 const PALS = {
   light: { '-2': '#1b64be', '-1': '#84b9f3', 0: '#c4ccd1', 1: '#f9b48d', 2: '#e0621f' },
@@ -151,7 +151,7 @@ export function menuTo(v) {
 }
 function summary(m, r) {
   const kid = m.age < 19;
-  return `<div class="card"><h2>100명 중 내 자리${ico('scale')}</h2><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교한 결과예요. 등수는 양이 많은 사람부터 세요.</p>
+  return `<div class="card"><h2>100명 중 내 자리${ico('balance')}</h2><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교한 결과예요. 등수는 양이 많은 사람부터 세요.</p>
   <dl class="stats"><div><dt>제지방량 (지방을 뺀 무게)</dt><dd><b>${r.lean.rank}등</b><small>${n1(r.ffm)}kg, 같은 키 평균 ${n1(r.lean.avg)}kg</small></dd></div>
   <div><dt>체지방량</dt><dd><b>${r.fatty.rank}등</b><small>${n1(r.fat)}kg, 같은 키 평균 ${n1(r.fatty.avg)}kg</small></dd></div>
   <div><dt>체질량지수(BMI)</dt><dd><b>${n1(r.bmi)}</b><small>${kid ? '아이 성장 탭에서 순위를 볼 수 있어요' : bmiText(r.bmi) + ' (대한비만학회)'}</small></dd></div>
@@ -165,7 +165,7 @@ function parts(r) {
   if (r.hasFat) h += `<div class="card"><h2>부위별 지방${ico('fat')}</h2>${sub}${segRows(r, 'fat')}${legend()}</div>`;
   if (!r.hasLean || !r.hasFat) {
     const what = !r.hasLean && !r.hasFat ? '근육과 지방' : !r.hasLean ? '근육' : '지방';
-    h += `<div class="card"><h2>부위별 ${what}도 비교해 보세요</h2><p class="sub">인바디 결과지의 ${!r.hasLean ? '부위별 근육분석' : ''}${!r.hasLean && !r.hasFat ? '과 ' : ''}${!r.hasFat ? '부위별 체지방분석' : ''}에 적힌 kg 값을 넣으면, 팔·다리·몸통이 평균보다 많은지 적은지 알려드려요.</p></div>`;
+    h += `<div class="card"><h2>부위별 ${what}도 비교해 보세요${ico('look')}</h2><p class="sub">인바디 결과지의 ${!r.hasLean ? '부위별 근육분석' : ''}${!r.hasLean && !r.hasFat ? '과 ' : ''}${!r.hasFat ? '부위별 체지방분석' : ''}에 적힌 kg 값을 넣으면, 팔·다리·몸통이 평균보다 많은지 적은지 알려드려요.</p></div>`;
   }
   return h;
 }
@@ -181,7 +181,7 @@ function coach(m, r) {
   if (days > 45) T.push([`인바디를 잰 지 ${days}일 됐어요`, '새로 재면 변화를 볼 수 있어요.', 'form']);
   if (!S.face) T.push(['3D 몸에 내 얼굴을 입혀 보세요', '사진 한 장이면 돼요.', 'face']);
   else if (faceOld()) T.unshift(['얼굴 사진을 한 번 다시 골라 주세요', '더 선명하고 닮은 얼굴로 바꿔 드려요.', 'face']);
-  return `<div class="card"><h2>오늘의 한마디</h2><ul class="coach">${T.slice(0, 3).map(([t, d, g, p]) => `<li><button type="button" data-go="${g}">${ico({ goal: 'goal', hist: 'chart', part: 'muscle', form: 'sheet', face: 'camera' }[g])}<span><b>${t}</b><small>${d}</small>${p != null ? `<i class="pg"><i style="width:${Math.max(3, Math.min(100, p))}%"></i></i>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></li>`).join('')}</ul></div>`;
+  return `<div class="card"><h2>오늘의 한마디</h2><ul class="coach">${T.slice(0, 3).map(([t, d, g, p]) => `<li><button type="button" data-go="${g}">${ico({ goal: 'goal', hist: 'folder', part: 'look', form: 'inbody', face: 'face' }[g])}<span><b>${t}</b><small>${d}</small>${p != null ? `<i class="pg"><i style="width:${Math.max(3, Math.min(100, p))}%"></i></i>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></li>`).join('')}</ul></div>`;
 }
 const coachGo = g => g === 'form' ? openForm() : g === 'face' ? faceSheet() : (menuTo(g), $('#bMenu').scrollIntoView({ block: 'start', behavior: 'smooth' }));
 
@@ -189,10 +189,10 @@ const coachGo = g => g === 'form' ? openForm() : g === 'face' ? faceSheet() : (m
 const progress = m => C.progress(S.goal, m);
 function goalView(m, r) {
   const el = $('#bodyOut');
-  if (m.age < 19) { el.innerHTML = '<div class="card"><h2>목표 몸</h2><p class="note">만 19세가 되기 전에는 키와 근육이 계속 자라서 목표 체중을 정하지 않는 게 좋아요. 또래와의 비교는 아이 성장 화면에서 볼 수 있어요.</p></div>'; return }
+  if (m.age < 19) { el.innerHTML = `<div class="card"><h2>목표 몸${ico('goal')}</h2><p class="note">만 19세가 되기 전에는 키와 근육이 계속 자라서 목표 체중을 정하지 않는 게 좋아요. 또래와의 비교는 아이 성장 화면에서 볼 수 있어요.</p></div>`; return }
   const e = r.expect, kg0 = Math.round(m.kg * 2) / 2, lo = Math.max(30, Math.floor(m.kg * .6)), hi = Math.ceil(m.kg * 1.35), plo = m.sex === 'M' ? 5 : 12, phi = Math.max(40, Math.ceil(m.pbf) + 5);
   preview ??= S.goal ? { kg: S.goal.kg, pbf: S.goal.pbf } : { kg: kg0, pbf: Math.round(m.pbf * 2) / 2 };
-  el.innerHTML = `<div class="card"><h2>목표 몸 미리 보기${ico('goal')}</h2><p class="sub">막대를 움직이면 위쪽 3D에서 지금 몸과 목표 몸을 나란히 보여 드려요.</p>
+  el.innerHTML = `<div class="card"><h2>목표 몸 미리 보기${ico('before')}</h2><p class="sub">막대를 움직이면 위쪽 3D에서 지금 몸과 목표 몸을 나란히 보여 드려요.</p>
   <div class="chips" id="gPre"><button type="button" data-v="fat">지방만 3kg 빼기</button><button type="button" data-v="mus">근육 2kg 늘리기</button><button type="button" data-v="avg">같은 키 평균</button></div>
   <label class="gsl"><span>목표 체중 <b id="gKgT"></b></span><input type="range" id="gKgR" min="${lo}" max="${hi}" step=".5"></label>
   <label class="gsl"><span>목표 체지방률 <b id="gPbT"></b></span><input type="range" id="gPbR" min="${plo}" max="${phi}" step=".5"></label>
@@ -224,14 +224,18 @@ function goalText(m, r, g) {
 }
 
 /* 값 넣기 창 */
-export function openForm() { sheet(ready() && !S.demo ? (S.hist.at(-1)?.d === today() ? '오늘 인바디 고치기' : '인바디 새로 넣기') : '인바디 정보 입력', '<div id="bodyFormS"></div>'); formBody($('#bodyFormS')) }
+export function openForm() {
+  // 처음에는 화면에 입력칸이 이미 있다. 창을 또 열면 같은 칸이 두 벌이 되어 단추가 엉뚱한 쪽에 붙으므로, 있는 칸으로 데려간다
+  if ($('#bodyForm').firstChild) { $('#bodyForm').scrollIntoView({ block: 'start', behavior: 'smooth' }); $('#age').focus({ preventScroll: true }); return }
+  sheet(ready() && !S.demo ? (S.hist.at(-1)?.d === today() ? '오늘 인바디 고치기' : '인바디 새로 넣기') : '인바디 정보 입력', '<div id="bodyFormS"></div>'); formBody($('#bodyFormS'))
+}
 
 export function formBody(el = $('#bodyForm')) {
   const has = ready(); if (has && el.id === 'bodyForm') { el.textContent = ''; return }
   // 오늘 넣은 기록이 있으면 고치는 것으로 보고 채워 둔다. 새로 잰 것이면 나이·키만 두고, 지난 값은 흐리게 보여 준다
   const real = has && !S.demo, fix = real && S.hist.at(-1)?.d === today(), m = !real || fix ? (S.demo ? { sex: S.me.sex, seg: { lean: {}, fat: {} } } : S.me) : { sex: S.me.sex, age: S.me.age, cm: S.me.cm, seg: { lean: {}, fat: {} } }, was = v => real && !fix && v != null ? `지난번 ${n1(v, 2)}` : '';
-  el.innerHTML = `<form class="card" id="fb" novalidate><div class="illrow"><div><h2>${has ? '입력값 바꾸기' : '인바디 정보 입력'}</h2><p class="sub">인바디 결과지에 있는 숫자를 그대로 옮기세요. 입력값은 이 기기에만 저장돼요.</p></div>${ill('hello')}</div>
-  <div class="photo"><button type="button" class="btn2 cam" id="bPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>결과지 사진으로 채우기</button><input type="file" id="bFile" accept="image/*" hidden>
+  el.innerHTML = `<form class="card" id="fb" novalidate><div class="illrow"><div><h2>${has ? '입력값 바꾸기' : '인바디 정보 입력'}</h2><p class="sub">인바디 결과지에 있는 숫자를 그대로 옮기세요. 입력값은 이 기기에만 저장돼요.</p></div>${ill(m.sex === 'F' ? 'hellof' : 'hellom', 'guide')}</div>
+  <div class="photo"><button type="button" class="btn2 cam" id="bPhoto">${bi('scan')}결과지 사진으로 채우기</button><input type="file" id="bFile" accept="image/*" hidden>
   <p class="sub">사진은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 처음 한 번은 글자 인식 자료(약 5MB)를 받아요.</p><div id="bOcr" role="status" aria-live="polite"></div></div>
   <div class="grid" style="margin-top:12px"><div class="wide"><span class="lab">성별</span>${choice('bSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>
   ${field('age', '만 나이', '세', m.age)}${field('cm', '키', 'cm', m.cm)}${field('kg', '체중', 'kg', m.kg, '', was(S.me.kg))}${field('pbf', '체지방률', '%', m.pbf, '', was(S.me.pbf))}${field('smm', '골격근량 (선택)', 'kg', m.smm, 'wide', was(S.me.smm))}${dateField('bDay', '인바디를 잰 날', today(), { minY: new Date().getFullYear() - 10, maxY: new Date().getFullYear(), x: 'wide' })}</div>
@@ -240,7 +244,7 @@ export function formBody(el = $('#bodyForm')) {
   <p class="err" id="bErr" role="alert"></p><button class="btn">${has ? '저장하기' : '내 몸 보기'}</button>${has ? '' : '<div class="btns"><button type="button" class="btn2" id="bSample">예시로 먼저 보기</button></div>'}</form>`;
   bindDate('bDay');
   let sex = m.sex;
-  onChoice('bSex', v => { sex = v; if (!ready()) { S.me.sex = v; drawBody() } });
+  onChoice('bSex', v => { sex = v; el.querySelector('.guide').src = IMG[v === 'F' ? 'hellof' : 'hellom']; if (!ready()) { S.me.sex = v; drawBody() } });
   const top = () => scrollTo({ top: 0, behavior: 'smooth' });
   $('#bSample')?.addEventListener('click', () => { S.me = structuredClone(SAMPLE); S.demo = true; save(); refresh(); toast('예시 몸이에요. ‘+ 기록’을 눌러 내 값을 넣어 보세요'); top() });
   $('#bPhoto').onclick = () => $('#bFile').click();

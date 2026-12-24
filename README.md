@@ -45,7 +45,7 @@ node tools/build.mjs      # src → index.html
 | `src/wear.js`, `src/look.js` | 옷, 그늘, 기본 머리카락 |
 | `src/ui.js` | 아래에서 올라오는 창 |
 | `src/img.js`, `src/img/` | 화면에 쓰는 그림 |
-| `tools/clay/` | 화면 그림과 앱 아이콘을 그리는 도구 |
+| `tools/art/` | 원본 그림판과, 그림을 오려 화면 그림·앱 아이콘으로 만드는 도구 |
 | `src/settings.js` | 화면색, 글자 크기, 시작 화면의 저장과 적용 |
 | `src/data/` | 기준 자료 |
 | `face/` | 얼굴을 찾고 또렷하게 하는 프로그램 네 개(약 10MB). 얼굴 사진을 처음 등록할 때 한 번만 받아요 ([설명](face/README.md)) |

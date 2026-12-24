@@ -27,7 +27,7 @@ function describe(i, r) {
 
 function askProfile(el) {
   const m = S.me, young = m.age != null && m.age < 14;
-  el.innerHTML = `<form class="card" id="fp" novalidate><div class="illrow"><div><h2>누구와 비교할까요?</h2><p class="sub">${young ? '체력 순위는 만 14세부터 볼 수 있어요.' : '같은 성별과 나이대 사람들과 비교하려면 세 가지가 필요해요.'}</p></div>${ico('dumbbell', 'huge')}</div><div class="grid" style="margin-top:12px"><div class="wide">${choice('pSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>${field('pAge', '만 나이', '세', m.age)}${field('pKg', '체중', 'kg', m.kg)}</div><p class="err" id="pErr" role="alert"></p><button class="btn">다음</button></form>`;
+  el.innerHTML = `<form class="card" id="fp" novalidate><div class="illrow"><div><h2>누구와 비교할까요?</h2><p class="sub">${young ? '체력 순위는 만 14세부터 볼 수 있어요.' : '같은 성별과 나이대 사람들과 비교하려면 세 가지가 필요해요.'}</p></div>${ico('people', 'huge')}</div><div class="grid" style="margin-top:12px"><div class="wide">${choice('pSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>${field('pAge', '만 나이', '세', m.age)}${field('pKg', '체중', 'kg', m.kg)}</div><p class="err" id="pErr" role="alert"></p><button class="btn">다음</button></form>`;
   let sex = m.sex;
   onChoice('pSex', v => { sex = v });
   $('#fp').addEventListener('submit', e => {
@@ -52,7 +52,7 @@ export function renderFit() {
   if (!fitReady()) return askProfile(el);
   const items = S.fit.items, res = items.map(i => rankFit(i, g)), o = C.overall(res);
   const people = `${ageBand(m.age)} ${SEX[m.sex]}${g === 'athlete' ? ' 운동선수' : ''}`;
-  const grp = `<div class="set flat"><b>누구와 비교할까요?</b>${choice('gSel', [['general', '일반'], ['athlete', '운동선수']], g, '비교할 집단')}<p class="sub">${g === 'general' ? '체력 검사를 받은 일반 성인과 비교해요.' : '파워리프팅 대회 선수, 꾸준히 훈련하는 러너·사이클 선수와 비교해요. 국가대표만 모은 집단은 아니에요.'}</p></div>`;
+  const grp = `<div class="set flat vs">${ico(g === 'general' ? 'people' : 'athletes', 'big')}<b>누구와 비교할까요?</b>${choice('gSel', [['general', '일반'], ['athlete', '운동선수']], g, '비교할 집단')}<p class="sub">${g === 'general' ? '체력 검사를 받은 일반 성인과 비교해요.' : '파워리프팅 대회 선수, 꾸준히 훈련하는 러너·사이클 선수와 비교해요. 국가대표만 모은 집단은 아니에요.'}</p></div>`;
   let h = '<div>';
   if (o) {
     const c = o.rank, other = C.overall(items.map(i => rankFit(i, g === 'general' ? 'athlete' : 'general'))), miss = C.CATS.filter(([k]) => !o.cats.some(x => x.k === k)).map(x => x[1]);
@@ -62,7 +62,7 @@ export function renderFit() {
     ${m.age < 20 ? '<p class="note">심폐 기준 자료가 20세부터라서 심폐는 20대와 비교했어요. 근력은 10대 기준이에요.</p>' : m.age >= 70 ? '<p class="note">이 나이대는 기준 자료의 사람 수가 적어서 오차가 커요.</p>' : ''}${grp}</div>`;
   } else h += `<div class="card"><div class="illrow"><div><h2>아직 기록이 없어요</h2><p class="sub">헬스장에서 드는 무게나 달린 시간을 하나만 넣어도 순위가 나와요.</p></div>${ico('dumbbell', 'huge')}</div><button type="button" class="btn" id="fAdd1">첫 운동 기록 넣기</button>${grp}</div>`;
   h += '</div><div>';
-  if (o) h += `<div class="card"><h2>기록별 순위${ico('dumbbell')}</h2>${items.map((i, n) => { const [a, b] = describe(i, res[n]); return `<div class="rec">${ico(PIC(i))}<div><b>${a}</b><p>${b}</p>${delta(i, g)}</div><div class="n">${res[n].rank}등<small>${res[n].real ? '측정 기준' : '추정 기준'}</small></div><button class="x" data-del="${n}" aria-label="${a} 기록 지우기">×</button><details class="rec-d"><summary>자세히 보기</summary>${trend(i, g)}${detail(i, res[n], v => rankFit(v, g), m)}</details></div>` }).join('')}<p class="sub">측정 기준은 그 운동을 직접 잰 자료와 비교한 순위예요. 추정 기준은 비슷한 운동의 자료에서 환산했거나 전력이 아닌 기록이라 오차가 더 커요.</p></div>`;
+  if (o) h += `<div class="card"><h2>기록별 순위${ico('cards')}</h2>${items.map((i, n) => { const [a, b] = describe(i, res[n]); return `<div class="rec">${ico(PIC(i))}<div><b>${a}</b><p>${b}</p>${delta(i, g)}</div><div class="n">${res[n].rank}등<small>${res[n].real ? '측정 기준' : '추정 기준'}</small></div><button class="x" data-del="${n}" aria-label="${a} 기록 지우기">×</button><details class="rec-d"><summary>자세히 보기</summary>${trend(i, g)}${detail(i, res[n], v => rankFit(v, g), m)}</details></div>` }).join('')}<p class="sub">측정 기준은 그 운동을 직접 잰 자료와 비교한 순위예요. 추정 기준은 비슷한 운동의 자료에서 환산했거나 전력이 아닌 기록이라 오차가 더 커요.</p></div>`;
   el.innerHTML = h + '</div>';
   onChoice('gSel', v => { S.fit.group = v; save(); renderFit() });
   $('#fAdd1')?.addEventListener('click', openFit);
@@ -74,7 +74,8 @@ export function renderFit() {
 }
 
 // 기록 옆에 붙는 그림
-const PIC = i => i.k === 'pushup' ? 'pushup' : i.k === 'lift' ? C.LIFTS[i.ex].g === 'up' ? 'muscle' : 'leg' : i.type.startsWith('bike') ? 'bike' : 'shoe';
+const PIC = i => i.k === 'pushup' ? 'pushup' : i.k === 'lift' ? { bench: 'bench', shoulder: 'shoulder', curl: 'dumbbell', legpress: 'press', legpress45: 'press', squat: 'squat', deadlift: 'plates' }[i.ex] || (C.LIFTS[i.ex].g === 'up' ? 'muscle' : 'leg') : { treadmill: 'tread', run: 'run', walk: 'walk', bikein: 'spin', bikeout: 'bike' }[i.type];
+const showEx = i => { const e = $('#exPic'); if (e) e.innerHTML = ico(PIC(i), 'big') };
 /* 운동별 지난 기록 */
 const past = i => S.fit.log.filter(x => sameFit(x, i));
 const score = (i, g) => { const r = rankFit(i, g); return i.k === 'lift' ? [r.rm, 'kg', '1회 최대'] : i.k === 'pushup' ? [i.reps, '회', '횟수'] : [r.vo2, '', '심폐 점수'] };
@@ -102,7 +103,7 @@ export function openFit() {
 }
 function done(i, was) {
   const g = S.fit.group, r = rankFit(i, g), [nm] = describe(i, r);
-  sheet('기록을 넣었어요', `<div class="done"><p class="fd-t"><b>${nm}</b> <span>${r.rank}등</span></p>${was ? delta(i, g) + trend(i, g) : ''}${detail(i, r, v => rankFit(v, g), S.me)}</div><div class="btns two"><button type="button" class="btn2" id="fMore">하나 더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div>`);
+  sheet('기록을 넣었어요', `<div class="done">${ico(PIC(i), 'huge')}<p class="fd-t"><b>${nm}</b> <span>${r.rank}등</span></p>${was ? delta(i, g) + trend(i, g) : ''}${detail(i, r, v => rankFit(v, g), S.me)}</div><div class="btns two"><button type="button" class="btn2" id="fMore">하나 더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div>`);
   $('#fMore').onclick = openFit; $('#fDone').onclick = closeSheet;
 }
 export const fitReady = () => S.me.age != null && S.me.kg != null && S.me.age >= 14;
@@ -111,15 +112,15 @@ function drawFields() {
   const el = $('#fFields'); $('#fErr').textContent = '';
   if (kind === 'lift') {
     const L = C.LIFTS, grp = (g, n) => `<optgroup label="${n}">${Object.entries(L).filter(([, v]) => v.g === g).map(([k, v]) => `<option value="${k}"${k === lastEx ? ' selected' : ''}>${v.name}</option>`).join('')}</optgroup>`;
-    el.innerHTML = `<div class="grid" style="margin-top:12px"><label class="f wide"><span>기구</span><select id="ex">${grp('up', '상체')}${grp('low', '하체')}</select></label><p class="sub wide" id="exHint"></p>${field('lkg', '무게', 'kg', '', 'wide')}${field('reps', '횟수', '회', '')}${field('sets', '세트', '세트', '3')}${select('spare', '마지막 세트를 끝냈을 때', C.SPARE, '1', 'wide')}</div>`;
-    const hint = () => { lastEx = $('#ex').value; const t = L[lastEx].hint; $('#exHint').textContent = t || ''; $('#exHint').hidden = !t };
+    el.innerHTML = `<div class="grid" style="margin-top:12px"><div class="wide exr"><span id="exPic"></span><label class="f"><span>기구</span><select id="ex">${grp('up', '상체')}${grp('low', '하체')}</select></label></div><p class="sub wide" id="exHint"></p>${field('lkg', '무게', 'kg', '', 'wide')}${field('reps', '횟수', '회', '')}${field('sets', '세트', '세트', '3')}${select('spare', '마지막 세트를 끝냈을 때', C.SPARE, '1', 'wide')}</div>`;
+    const hint = () => { lastEx = $('#ex').value; const t = L[lastEx].hint; $('#exHint').textContent = t || ''; $('#exHint').hidden = !t; showEx({ k: 'lift', ex: lastEx }) };
     $('#ex').onchange = hint; hint();
   } else if (kind === 'pushup') {
-    el.innerHTML = `<p class="sub" style="margin:12px 0">쉬지 않고 한 번에 할 수 있는 최대 횟수를 넣으세요.${S.me.sex === 'F' ? ' 여성 기준 자료는 무릎을 대고 하는 자세예요.' : ''}</p>${field('reps', '횟수', '회', '')}`;
+    el.innerHTML = `<div class="exr" style="margin:12px 0">${ico('pushup', 'big')}<p class="sub">쉬지 않고 한 번에 할 수 있는 최대 횟수를 넣으세요.${S.me.sex === 'F' ? ' 여성 기준 자료는 무릎을 대고 하는 자세예요.' : ''}</p></div>${field('reps', '횟수', '회', '')}`;
   } else {
     const bike = lastType.startsWith('bike'), indoor = lastType === 'bikein', slope = lastType === 'treadmill' || lastType === 'walk';
-    el.innerHTML = `<div class="grid" style="margin-top:12px">${select('ctype', '종류', Object.entries(C.CARDIO), lastType, 'wide')}${field('km', indoor ? '표시된 거리 (선택)' : '거리', 'km', '')}${field('min', '걸린 시간', '분', '')}${slope ? field('inc', '경사 (선택)', '%', '', 'wide') : ''}${bike ? field('watts', indoor ? '평균 파워' : '평균 파워 (선택)', 'W', '', 'wide') : ''}${select('eff', '얼마나 힘들었나요', C.EFFORT, '2', 'wide')}${bike ? `<p class="sub wide">${indoor ? '기구마다 거리 계산이 달라서 파워(W)를 넣으면 훨씬 정확해요.' : '파워를 모르면 평지, 바람 없는 날로 보고 계산해요.'}</p>` : ''}</div>`;
-    $('#ctype').onchange = () => { lastType = $('#ctype').value; drawFields() };
+    el.innerHTML = `<div class="grid" style="margin-top:12px"><div class="wide exr"><span id="exPic"></span>${select('ctype', '종류', Object.entries(C.CARDIO), lastType)}</div>${field('km', indoor ? '표시된 거리 (선택)' : '거리', 'km', '')}${field('min', '걸린 시간', '분', '')}${slope ? field('inc', '경사 (선택)', '%', '', 'wide') : ''}${bike ? field('watts', indoor ? '평균 파워' : '평균 파워 (선택)', 'W', '', 'wide') : ''}${select('eff', '얼마나 힘들었나요', C.EFFORT, '2', 'wide')}${bike ? `<p class="sub wide">${indoor ? '기구마다 거리 계산이 달라서 파워(W)를 넣으면 훨씬 정확해요.' : '파워를 모르면 평지, 바람 없는 날로 보고 계산해요.'}</p>` : ''}</div>`;
+    showEx({ k: 'cardio', type: lastType }); $('#ctype').onchange = () => { lastType = $('#ctype').value; drawFields() };
   }
 }
 

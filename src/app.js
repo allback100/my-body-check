@@ -27,7 +27,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { go(b.
 // 위쪽 앱 이름을 누르면 처음 화면(내 몸)의 맨 위로
 $('#home').onclick = () => { go('body'); save(); scrollTo({ top: 0, behavior: 'smooth' }) };
 // 넣기 단추: 보고 있는 화면의 기록을 바로 넣는다. 설정에서는 무엇을 넣을지 먼저 고른다
-const ADD = { body: ['인바디 결과', 'sheet', openForm], fit: ['운동 기록', 'dumbbell', () => fitReady() ? openFit() : ($('#t-fit').click(), $('#pAge')?.focus())], grow: ['아이 키와 몸무게', 'cake', openGrow] };
+const ADD = { body: ['인바디 결과', 'inbody', openForm], fit: ['운동 기록', 'dumbbell', () => fitReady() ? openFit() : ($('#t-fit').click(), $('#pAge')?.focus())], grow: ['아이 키와 몸무게', 'measure', openGrow] };
 $('#fab').onclick = () => {
   if (ADD[S.tab]) return ADD[S.tab][2]();
   sheet('무엇을 기록할까요?', `<div class="pick">${Object.entries(ADD).map(([k, [t, p]]) => `<button type="button" data-v="${k}">${ico(p, 'big')}<b>${t}</b></button>`).join('')}</div>`);

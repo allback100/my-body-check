@@ -59,12 +59,12 @@ test('저장: 잰 날은 지키고 이상한 날짜는 버린다. 예전 기록�
   assert.deepEqual(clean(JSON.parse(JSON.stringify(o))), o);
 });
 test('사람 그림: 어느 나이·성별이나 숫자가 온전하고 발에서 정수리까지가 키와 같다', () => {
-  // 정수리 위와 신발 아래의 빈칸은 그림마다 조금씩 달라서 그림(src/img)에서 잰 값을 figure.js 가 들고 있다
+  // 그림(480칸)은 정수리 위와 신발 아래를 2칸씩만 비워 둔다(tools/art/pack.py)
   const used = new Set();
   for (const sex of ['M', 'F']) for (const soft of [false, true]) for (let m = 0; m <= 227; m += 7) {
     const cm = C.lmsAt('height', sex, m)[1], s = figure({ cm, m, sex, soft }); assert.ok(!/NaN|undefined|Infinity/.test(s), `${sex} ${m}`);
     const [, n, x, y, w, h] = s.match(/^<image href="img:([a-z0-9]+)\.webp" x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"/); used.add(n);
-    assert.equal(n.slice(0, 2), 'k' + sex.toLowerCase()); near(-2 * x, +w, .02, '가운데'); const over = -y - cm, under = +y + +h; assert.ok(over > h * .05 && over < h * .08 && under > h * .009 && under < h * .018, `정수리와 발바닥 자리 ${sex} ${m}`); assert.equal(s.includes('#soft'), soft);
+    assert.equal(n.slice(0, 2), 'k' + sex.toLowerCase()); near(-2 * x, +w, .02, '가운데'); const over = -y - cm, under = +y + +h; near(over, h / 240, .02, `정수리 자리 ${sex} ${m}`); near(under, h / 240, .02, `발바닥 자리 ${sex} ${m}`); assert.equal(s.includes('#soft'), soft);
   }
   assert.equal(used.size, 16); for (const who of ['mom', 'dad']) assert.ok(figure({ cm: 170, m: 420, sex: 'M', who }).includes(`img:${who}.webp`));
 });

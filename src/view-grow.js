@@ -35,7 +35,7 @@ export function growTitle() {
   const r = rankAll(G, it), k = KINDS.find(q => r[q]), o = r[k]; return [`${josa(who(G), '은', '는')} ${say(k, o.pct)}`, `${ageText(it.m)}, ${it.cm ? `키 ${n1(it.cm)}cm` : `몸무게 ${n1(it.kg)}kg`}. 또래 100명 중 ${o.rank}등이에요.`];
 }
 const goTo = v => { part = v; if (v !== 'next') at = null; renderGrow() };
-const intro = () => `<div><div class="card"><div class="illrow"><div><h2>키만 넣어도 바로 알 수 있어요</h2><p class="sub">태어난 날부터 만 18세 11개월까지, 개월 수가 같은 한국 아이들과 키와 몸무게를 비교해요.</p></div>${ill('ruler')}</div><button type="button" class="btn" id="gAdd1">키와 몸무게 넣기</button></div></div>
+const intro = () => `<div><div class="card"><div class="illrow"><div><h2>키만 넣어도 바로 알 수 있어요</h2><p class="sub">태어난 날부터 만 18세 11개월까지, 개월 수가 같은 한국 아이들과 키와 몸무게를 비교해요.</p></div>${ill('measure')}</div><button type="button" class="btn" id="gAdd1">키와 몸무게 넣기</button></div></div>
   <div><div class="card"><h2>이런 걸 볼 수 있어요</h2><ul class="gwhat"><li><b>지금</b> 또래 100명 중 몇 등인지, 또래 옆에 세우면 얼마나 차이 나는지</li><li><b>변화</b> 등수가 어떻게 바뀌는지, 또래만큼 자라고 있는지</li><li><b>앞으로</b> 생일마다 키가 얼마쯤 될지, 다 크면 엄마·아빠와 얼마나 차이 날지</li></ul></div></div>`;
 
 /* ---------- 지금 ---------- */
@@ -69,7 +69,7 @@ function talk(G, it) {
   if (newest && !G.birth) L.push(['생년월일을 넣어 두면 편해요', '다음부터는 잰 날만 고르면 나이를 저절로 계산해요.', 'kid']);
   if (newest && me && me.m < 216 && !(G.pa && G.ma)) L.push(['부모 키로도 예상해 보세요', '아빠·엄마 키를 넣으면 다 컸을 때의 키를 견줘 볼 수 있어요.', 'parents']);
   if (!L.length) return '';
-  return `<div class="card"><h2>오늘의 한마디</h2><ul class="coach">${L.slice(0, 4).map(([t, d, g]) => `<li><button type="button" data-go="${g}" data-f="g-${g}">${ico({ change: 'chart', form: 'scale', next: 'cake', kid: 'cal', parents: 'heart' }[g] || 'chart')}<span><b>${t}</b><small>${d}</small></span>${ARROW}</button></li>`).join('')}</ul></div>`;
+  return `<div class="card"><h2>오늘의 한마디</h2><ul class="coach">${L.slice(0, 4).map(([t, d, g]) => `<li><button type="button" data-go="${g}" data-f="g-${g}">${ico({ change: 'curve', form: it.m < 24 ? 'baby' : 'measure', next: 'cake', kid: 'bday', parents: 'parents' }[g] || 'sibs')}<span><b>${t}</b><small>${d}</small></span>${ARROW}</button></li>`).join('')}</ul></div>`;
 }
 function talkTo(g) {
   if (g === 'form') return openGrow(); if (g === 'kid') return kidSheet(false); if (g === 'parents') return parents();
@@ -84,7 +84,7 @@ function change(G) {
   const L = metric === 'bmi' ? [] : C.gains(G, metric).reverse(), top = Math.max(.1, ...L.flatMap(g => [g.v, g.avg])), w = v => Math.max(0, v / top * 100).toFixed(1);
   const gain = g => `<div class="gg"><p><b>${ageText(g.from.m)} → ${ageText(g.to.m)}</b><span>${g.gap}개월</span></p><div><i class="k-me" style="width:${w(g.v)}%"></i><b>${signed(g.v, unit)}</b></div><div><i class="k-peer" style="width:${w(g.avg)}%"></i><span>${signed(g.avg, unit)}</span></div>${metric === 'height' && g.gap >= 6 && g.gap !== 12 ? `<small>한 해로 치면 ${n1(g.year)}cm예요</small>` : ''}</div>`;
   const grew = L.length ? `<div class="card"><h2>얼마나 ${metric === 'height' ? '자랐나요' : '늘었나요'}?${ico('ruler')}</h2><p class="legend"><span><i class="k-me"></i>${who(G)}</span><span><i class="k-peer"></i>같은 기간 또래 중간</span></p>${L.slice(0, 4).map(gain).join('')}${L.length > 4 ? `<div id="gMore" hidden>${L.slice(4).map(gain).join('')}</div><button type="button" class="btn2 full" id="gMoreB">앞 기록도 보기</button>` : ''}<p class="sub fu-n">세 달이 안 된 기록은 앞 기록과 묶어서 계산해요. 키는 재는 때와 자세에 따라 1cm쯤 달라질 수 있어요.</p></div>` : '';
-  const big = `<div class="card"><h2>성장 곡선${ico('chart')}</h2><div class="lookp">${choice('gRange', [['near', '기록 가까이'], ['all', '만 18세까지']], range, '성장 곡선에서 볼 나이')}</div><div class="chart" id="gChart"></div><p class="sub">회색 선은 또래 100명 중 그 등수인 아이의 ${NAME[metric]}예요. 진한 선이 또래 중간(50등)이에요.</p></div>`;
+  const big = `<div class="card"><h2>성장 곡선${ico('curve')}</h2><div class="lookp">${choice('gRange', [['near', '기록 가까이'], ['all', '만 18세까지']], range, '성장 곡선에서 볼 나이')}</div><div class="chart" id="gChart"></div><p class="sub">회색 선은 또래 100명 중 그 등수인 아이의 ${NAME[metric]}예요. 진한 선이 또래 중간(50등)이에요.</p></div>`;
   return `${bar}<div>${flow}${big}</div><div>${grew}</div>`;
 }
 
@@ -95,7 +95,7 @@ function next(G) {
   const T = C.track(G, 'height'); if (!T.length) return `<div><div class="card"><h2>앞으로 얼마나 클까요?</h2><p class="sub">키를 넣으면 앞으로의 예상 키를 보여 드려요.</p><button type="button" class="btn" id="gAdd2">키 넣기</button></div></div><div></div>`;
   const { from, now, to, baby } = span(T), last = T.at(-1), { own, mid } = C.adult(G, last, last), grown = now >= 216; at = C.clamp(at ?? now, from, to);
   const stageCard = `<section class="card gh"><div class="gh-s" id="gStage"></div><div class="time"><button type="button" class="tl-play" id="gPlay" aria-label="자라는 모습 이어서 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button><div class="tl-m"><p id="gAt" role="status"></p><input type="range" id="gAge" min="${from}" max="${to}" step="1" value="${at}" aria-label="볼 나이"><div class="tl-e"><span>${ageText(from)}</span><span>${ageText(to)}</span></div></div></div></section>`;
-  const nums = `<div class="card"><h2>다 크면 얼마나 될까요?${ico('family')}</h2>${grown ? '<p class="sub">거의 다 자란 나이예요.</p>' : ''}<div class="fu">${own != null && !grown ? `<div><span>지금 등수를 지키면</span><b>${n1(own)}cm</b><small>만 18세 11개월 때</small></div>` : ''}${mid ? `<div><span>부모 키로 보면</span><b>${n1(mid)}cm</b><small>보통 ${Math.round(mid - 8.5)}~${Math.round(mid + 8.5)}cm</small></div>` : ''}</div>${baby ? '<p class="note">두 돌 전에는 등수가 자주 바뀌어서, 지금 등수로는 만 6세까지만 보여 드려요.</p>' : ''}<button type="button" class="btn2 full" id="fuBtn">${mid ? '부모 키 고치기' : '부모 키를 넣어 비교하기'}</button><p class="sub fu-n">사춘기가 빠르거나 늦으면 많이 달라질 수 있어요. 참고만 해 주세요.</p></div>`;
+  const nums = `<div class="card"><h2>다 크면 얼마나 될까요?${ico('adult')}</h2>${grown ? '<p class="sub">거의 다 자란 나이예요.</p>' : ''}<div class="fu">${own != null && !grown ? `<div><span>지금 등수를 지키면</span><b>${n1(own)}cm</b><small>만 18세 11개월 때</small></div>` : ''}${mid ? `<div><span>부모 키로 보면</span><b>${n1(mid)}cm</b><small>보통 ${Math.round(mid - 8.5)}~${Math.round(mid + 8.5)}cm</small></div>` : ''}</div>${baby ? '<p class="note">두 돌 전에는 등수가 자주 바뀌어서, 지금 등수로는 만 6세까지만 보여 드려요.</p>' : ''}<button type="button" class="btn2 full" id="fuBtn">${mid ? '부모 키 고치기' : '부모 키를 넣어 비교하기'}</button><p class="sub fu-n">사춘기가 빠르거나 늦으면 많이 달라질 수 있어요. 참고만 해 주세요.</p></div>`;
   const today0 = G.birth ? C.clamp(C.monthsBetween(G.birth, today()), now, 227) : now, k0 = Math.floor(today0 / 12) + 1, ages = []; // 이미 지난 생일은 빼고
    for (let a = k0; a * 12 <= to && a <= 18; a++) ages.push(a); const few = ages.length > 7 ? 5 : 7;
   const row = a => { const m = a * 12, v = C.sizeAt(G, 'height', m, T), q = C.lmsAt('height', G.sex, m)[1]; return `<tr><th scope="row">만 ${a}세${G.birth ? `<small>${C.dayAt(G.birth, m).slice(0, 7).replace('-', '.')}</small>` : ''}</th><td><b>${n1(v)}</b></td><td>${n1(q)}</td></tr>` };
@@ -120,8 +120,8 @@ function list(G) {
     return `<div class="rec"><button type="button" class="gl" data-see="${n}" data-f="s-${n}"><span><b>${ageText(x.m)}</b>${x.d ? ` <small>${dot(x.d)}</small>` : ''}</span>${line('height', 'cm', 'cm')}${line('weight', 'kg', 'kg')}${ARROW}</button><button type="button" class="pen" data-fix="${n}" data-f="x-${n}" aria-label="${ageText(x.m)} 기록 고치기">${PEN}</button></div>`;
   }).reverse().join('');
   const a = G.items[0], b = G.items[N - 1], g = [a.cm && b.cm && `키 <b>${signed(b.cm - a.cm, 'cm')}</b>`, a.kg && b.kg && `몸무게 <b>${signed(b.kg - a.kg, 'kg')}</b>`].filter(Boolean).join(', ');
-  const sum = N > 1 && g ? `<div class="card"><h2>지금까지 이만큼 자랐어요${ico('heart')}</h2><p class="gsum">${ageText(a.m)}부터 ${ageText(b.m)}까지 ${g}</p></div>` : '';
-  return `<div><div class="card"><h2>기록 ${N}개${ico('cal')}</h2><p class="sub">누르면 그때의 등수를 자세히 볼 수 있어요.${N > 1 ? ' 색이 있는 숫자는 바로 앞 기록보다 늘어난 양이에요.' : ''}</p>${rows}</div></div><div>${sum}<div class="card"><h2>키를 정확히 재려면${ico('ruler')}</h2>${TIPS}</div></div>`;
+  const sum = N > 1 && g ? `<div class="card"><h2>지금까지 이만큼 자랐어요${ico('family')}</h2><p class="gsum">${ageText(a.m)}부터 ${ageText(b.m)}까지 ${g}</p></div>` : '';
+  return `<div><div class="card"><h2>기록 ${N}개${ico('folder')}</h2><p class="sub">누르면 그때의 등수를 자세히 볼 수 있어요.${N > 1 ? ' 색이 있는 숫자는 바로 앞 기록보다 늘어난 양이에요.' : ''}</p>${rows}</div></div><div>${sum}<div class="card"><h2>키를 정확히 재려면${ico('measure')}</h2>${TIPS}</div></div>`;
 }
 const TIPS = '<ul class="gwhat"><li>3~6개월마다, 되도록 비슷한 아침 시간에 재요. 키는 저녁이 되면 조금 줄어요.</li><li>신발과 양말을 벗고 머리 장식을 풀어요.</li><li>뒤꿈치·엉덩이·등을 벽에 붙이고 정면을 봐요. 두 번 재서 비슷하면 가운데 값을 써요.</li><li>두 돌 전에는 눕혀서 재요.</li></ul>';
 
@@ -161,7 +161,7 @@ function kidSheet(isNew) {
 }
 function parents() {
   const G = S.grow, like = S.kids.find(k => k.pa && k.ma) || {}; // 형제자매에 넣어 둔 부모 키가 있으면 채워 둔다
-  sheet('부모 키', `<form id="fp2" novalidate><div class="grid">${field('pPa', '아빠 키', 'cm', G.pa ?? like.pa)}${field('pMa', '엄마 키', 'cm', G.ma ?? like.ma)}</div><p class="err" id="p2Err" role="alert"></p><button class="btn">예상 키 보기</button>${G.pa || G.ma ? '<button type="button" class="btn2 danger full" id="pDel">부모 키 지우기</button>' : ''}</form>`);
+  sheet('부모 키', `<form id="fp2" novalidate><div class="exr">${ico('parents', 'huge')}<p class="sub">엄마와 아빠의 키로 아이가 다 컸을 때의 키를 어림해요.</p></div><div class="grid">${field('pPa', '아빠 키', 'cm', G.pa ?? like.pa)}${field('pMa', '엄마 키', 'cm', G.ma ?? like.ma)}</div><p class="err" id="p2Err" role="alert"></p><button class="btn">예상 키 보기</button>${G.pa || G.ma ? '<button type="button" class="btn2 danger full" id="pDel">부모 키 지우기</button>' : ''}</form>`);
   const done = (a, b, t) => { G.pa = a; G.ma = b; save(); closeSheet(); if (part !== 'next') goTo('next'); else renderGrow(); if (t) toast(t) };
   $('#fp2').addEventListener('submit', e => {
     e.preventDefault(); const a = num(val('pPa'), 120, 230), b = num(val('pMa'), 120, 230); mark('pPa', a == null); mark('pMa', b == null);
