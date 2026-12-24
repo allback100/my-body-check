@@ -31,8 +31,8 @@ export function renderHist() {
   let h = `<div class="card" id="histCard"><h2>변화 기록${ico('chart')}</h2>`;
   if (prev) h += `<p class="sub">${full(prev.d)}과 ${full(last.d)} 비교 (${Math.round(days(prev.d, last.d))}일 사이)</p><ul class="chg">${change(prev, last).map(t => `<li>${t}</li>`).join('')}</ul>
     <div style="margin-top:10px">${choice('hMet', opts, metric, '그래프 항목').replace('class="choice"', `class="choice n${opts.length}"`)}</div><div class="chart" id="hChart"></div>`;
-  else h += `<div class="illrow"><div><p class="sub">기록이 1개예요. 다음에 인바디를 재고 아래에 '잰 날짜'와 함께 넣으면, 지난번보다 얼마나 변했는지 그래프로 보여 드려요.</p></div>${ill('graph')}</div>`;
-  if (H.length > 1 && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30)) h += `<div class="note">${ico('sync')}${S.bk ? '마지막 백업이 30일도 더 지났어요.' : '아직 백업 파일이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라져요.<div class="btns"><button class="btn2" id="hBk">설정에서 백업하기</button></div></div>`;
+  else h += `<div class="illrow"><div><p class="sub">기록이 1개예요. 다음에 인바디를 재고 아래에 '잰 날짜'와 함께 넣으면, 지난번보다 얼마나 변했는지 그래프로 보여 드려요.</p></div>${ill('trophy')}</div>`;
+  if (H.length > 1 && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30)) h += `<div class="note">${ico('backup')}${S.bk ? '마지막 백업이 30일도 더 지났어요.' : '아직 백업 파일이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라져요.<div class="btns"><button class="btn2" id="hBk">설정에서 백업하기</button></div></div>`;
   h += `<ul class="hlist" aria-label="잰 날짜별 기록">${H.map((x, i) => `<li class="hrow"><span class="hd">${short(x.d)}<small>${x.d.slice(0, 4)}</small></span><span class="hvals"><span>체중 <b>${n1(x.kg)}</b>kg</span><span>체지방률 <b>${n1(x.pbf)}</b>%</span>${x.smm != null ? `<span>골격근 <b>${n1(x.smm)}</b>kg</span>` : ''}</span><span class="hb"><button class="btn2" data-use="${i}" aria-label="${full(x.d)} 몸을 3D로 보기">3D로</button><button class="btn2 danger" data-hdel="${i}" aria-label="${full(x.d)} 기록 지우기">지우기</button></span></li>`).reverse().join('')}</ul></div>`;
   return h;
 }

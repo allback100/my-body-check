@@ -1,33 +1,38 @@
 // 화면 전환
-import { $, n1, SEX, S, save, ready, claudeDownloads } from './state.js';
-import { initBody, renderBody, formBody, drawBody, loadFace, stageCap, openForm, resizeStage, resetMode } from './view-body.js';
-import { initFit, renderFit, openFit, fitReady } from './view-fit.js';
-import { renderGrow, growChart, resetGrow, openGrow } from './view-grow.js';
+import { $, S, save, claudeDownloads } from './state.js';
+import { initBody, renderBody, formBody, drawBody, loadFace, stageCap, openForm, resizeStage, resetMode, bodyTitle } from './view-body.js';
+import { initFit, renderFit, openFit, fitReady, fitTitle } from './view-fit.js';
+import { renderGrow, growChart, resetGrow, openGrow, growTitle } from './view-grow.js';
 import { initSet, renderSet, showDevice } from './view-set.js';
 import { histChart } from './view-hist.js';
 import { avatar, initFace, upgrade } from './face.js';
 import { checkUpdate } from './update.js';
+import { sheet, closeSheet } from './ui.js';
+import { ico } from './img.js';
 
 function go(p) {
   S.tab = p;
   for (const b of document.querySelectorAll('.tabs button')) { const on = b.dataset.p === p; b.setAttribute('aria-selected', on); $('#p-' + b.dataset.p).hidden = !on }
-  const m = S.me; avatar();
-  $('#who').textContent = (p === 'body' || p === 'fit') && m.age != null && m.kg != null ? `${SEX[m.sex]} ${m.age}세, ${n1(m.kg)}kg` : '';
+  avatar();
   ({ body: () => { renderBody(); resizeStage() }, fit: renderFit, grow: renderGrow, info: renderSet })[p]();
-  fab();
+  title();
 }
-// 넣기 버튼: 내용이 이미 있을 때만(처음에는 화면 가운데의 버튼을 쓴다)
-function fab() {
-  const f = { body: [ready() && !$('#p-body').classList.contains('goal'), '인바디 넣기'], fit: [fitReady() && S.fit.items.length, '운동 기록 넣기'], grow: [S.grow.items.length, '키와 몸무게 넣기'] }[S.tab], on = !!f?.[0];
-  $('#fab').hidden = !on; document.body.classList.toggle('hasfab', on); if (on) { $('#fab').textContent = '+ 기록'; $('#fab').setAttribute('aria-label', f[1]) }
-}
-addEventListener('saved', fab); addEventListener('fab', fab);
+// 맨 위 큰 제목: 그 화면에서 가장 알고 싶은 한마디
+const TITLE = { body: bodyTitle, fit: fitTitle, grow: growTitle, info: () => ['설정', '화면과 기록을 내게 맞게 바꿔요.'] };
+function title() { const [t, d] = TITLE[S.tab](); if ($('#hiT').textContent !== t) $('#hiT').textContent = t; $('#hiS').textContent = d; $('#fab').setAttribute('aria-label', { body: '인바디 넣기', fit: '운동 기록 넣기', grow: '키와 몸무게 넣기', info: '기록 넣기' }[S.tab]) }
+addEventListener('saved', title); addEventListener('title', title);
 function all(morph) { formBody(); renderBody(); drawBody(morph === true); go(S.tab) }
 
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { go(b.dataset.p); save(); scrollTo(0, 0) });
 // 위쪽 앱 이름을 누르면 처음 화면(내 몸)의 맨 위로
 $('#home').onclick = () => { go('body'); save(); scrollTo({ top: 0, behavior: 'smooth' }) };
-$('#fab').onclick = () => ({ body: openForm, fit: openFit, grow: openGrow })[S.tab]?.();
+// 넣기 단추: 보고 있는 화면의 기록을 바로 넣는다. 설정에서는 무엇을 넣을지 먼저 고른다
+const ADD = { body: ['인바디 결과', 'sheet', openForm], fit: ['운동 기록', 'dumbbell', () => fitReady() ? openFit() : ($('#t-fit').click(), $('#pAge')?.focus())], grow: ['아이 키와 몸무게', 'cake', openGrow] };
+$('#fab').onclick = () => {
+  if (ADD[S.tab]) return ADD[S.tab][2]();
+  sheet('무엇을 기록할까요?', `<div class="pick">${Object.entries(ADD).map(([k, [t, p]]) => `<button type="button" data-v="${k}">${ico(p, 'big')}<b>${t}</b></button>`).join('')}</div>`);
+  $('.pick').onclick = e => { const k = e.target.closest('button')?.dataset.v; if (!k) return; closeSheet(); $('#t-' + k).click(); setTimeout(ADD[k][2], 60) };
+};
 let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'grow') growChart(); if (S.tab === 'body') histChart(); showDevice() }, 150) });
 addEventListener('settingschange', () => { renderBody(); drawBody(); growChart(); showDevice() });

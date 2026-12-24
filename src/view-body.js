@@ -55,6 +55,7 @@ export function drawBody(morph) {
   let names = ['나'];
   if (goal) { const g = C.goalBody(S.me, preview), q = C.body(g); list.push({ ...shapes(g, q)[0], paint: colors(q) }); names = ['지금', '목표'] }
   else if ($('#cmp').checked) { list.unshift({ ...avg(), paint: paint && [...Array(5).fill(PAL[0]), 0] }); names = ['평균', cur ? cur.t : '나'] }
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; stage.pad = (goal ? [2.5, 1.8] : names[1] ? [4.9, 3.8] : [3.4, 3.8]).map(v => v * rem); // 위아래로 비워 둘 폭(px): 색칠 단추·이름표, 아래 보기 단추 자리
   stage.set(list, morph);
   putTags(known ? (goal ? C.body(C.goalBody(S.me, preview)) : r) : null, me.top, names);
   stageCap();
@@ -89,7 +90,7 @@ function putTags(r, H, names) {
   const count = names.length;
   const box = $('#tags'); box.textContent = ''; tagList = [];
   const add = (text, pos, body, title) => { const e = document.createElement('span'); e.className = title ? 'tag ttl' : 'tag'; e.textContent = text; e.style.left = '50%'; e.style.opacity = 0; box.append(e); tagList.push({ e, pos, body, title }) };
-  if (count > 1) { add(names[0], [0, H + .8, 0], 0, 1); add(names[1], [0, H + .8, 0], 1, 1) }
+  if (count > 1) { add(names[0], [0, H + .1, 0], 0, 1); add(names[1], [0, H + .1, 0], 1, 1) }
   if (mode !== 'look' && r) for (const [k, name] of C.SEGS) { const o = r.seg[k][mode]; if (o) add(`${name} ${C.LEVEL_TEXT[o.level]}`, stage.bodies[count - 1].at[k], count - 1) }
   stage.dirty = true;
 }
@@ -142,13 +143,15 @@ export function renderBody() {
   else if (menu === 'hist') { el.innerHTML = renderHist(); bindHist() }
   else goalView(m, r);
 }
+// 화면 맨 위의 큰 제목과 한 줄 설명
+export const bodyTitle = () => ready() ? [headline(C.body(S.me)), `남이 보는 내 몸이에요. ${ageBand(S.me.age)} ${SEX[S.me.sex]} 100명과 견줬어요.`] : ['내 몸은 어떤 모습일까요?', '인바디 숫자를 넣으면 3D로 보여 드려요.'];
 export function menuTo(v) {
   const was = menu; menu = v; if (v !== 'goal') preview = null; if (v === 'goal') { at = null; look(false) }
-  renderBody(); dispatchEvent(new Event('fab')); if ((v === 'goal') !== (was === 'goal')) requestAnimationFrame(resizeStage); if (was === 'goal' || v === 'goal' || was === 'part' || at !== null) drawBody(true);
+  renderBody(); if ((v === 'goal') !== (was === 'goal')) requestAnimationFrame(resizeStage); if (was === 'goal' || v === 'goal' || was === 'part' || at !== null) drawBody(true);
 }
 function summary(m, r) {
   const kid = m.age < 19;
-  return `<div class="card"><p class="sub">남이 보는 내 몸</p><p class="lead">${headline(r)}</p><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교한 결과예요. 등수는 양이 많은 사람부터 세요.</p>
+  return `<div class="card"><h2>100명 중 내 자리${ico('scale')}</h2><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교한 결과예요. 등수는 양이 많은 사람부터 세요.</p>
   <dl class="stats"><div><dt>제지방량 (지방을 뺀 무게)</dt><dd><b>${r.lean.rank}등</b><small>${n1(r.ffm)}kg, 같은 키 평균 ${n1(r.lean.avg)}kg</small></dd></div>
   <div><dt>체지방량</dt><dd><b>${r.fatty.rank}등</b><small>${n1(r.fat)}kg, 같은 키 평균 ${n1(r.fatty.avg)}kg</small></dd></div>
   <div><dt>체질량지수(BMI)</dt><dd><b>${n1(r.bmi)}</b><small>${kid ? '아이 성장 탭에서 순위를 볼 수 있어요' : bmiText(r.bmi) + ' (대한비만학회)'}</small></dd></div>
@@ -178,7 +181,7 @@ function coach(m, r) {
   if (days > 45) T.push([`인바디를 잰 지 ${days}일 됐어요`, '새로 재면 변화를 볼 수 있어요.', 'form']);
   if (!S.face) T.push(['3D 몸에 내 얼굴을 입혀 보세요', '사진 한 장이면 돼요.', 'face']);
   else if (faceOld()) T.unshift(['얼굴 사진을 한 번 다시 골라 주세요', '더 선명하고 닮은 얼굴로 바꿔 드려요.', 'face']);
-  return `<div class="card"><h2>오늘의 한마디</h2><ul class="coach">${T.slice(0, 3).map(([t, d, g, p]) => `<li><button type="button" data-go="${g}"><span><b>${t}</b><small>${d}</small>${p != null ? `<i class="pg"><i style="width:${Math.max(3, Math.min(100, p))}%"></i></i>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></li>`).join('')}</ul></div>`;
+  return `<div class="card"><h2>오늘의 한마디</h2><ul class="coach">${T.slice(0, 3).map(([t, d, g, p]) => `<li><button type="button" data-go="${g}">${ico({ goal: 'goal', hist: 'chart', part: 'muscle', form: 'sheet', face: 'camera' }[g])}<span><b>${t}</b><small>${d}</small>${p != null ? `<i class="pg"><i style="width:${Math.max(3, Math.min(100, p))}%"></i></i>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></li>`).join('')}</ul></div>`;
 }
 const coachGo = g => g === 'form' ? openForm() : g === 'face' ? faceSheet() : (menuTo(g), $('#bMenu').scrollIntoView({ block: 'start', behavior: 'smooth' }));
 
@@ -189,7 +192,7 @@ function goalView(m, r) {
   if (m.age < 19) { el.innerHTML = '<div class="card"><h2>목표 몸</h2><p class="note">만 19세가 되기 전에는 키와 근육이 계속 자라서 목표 체중을 정하지 않는 게 좋아요. 또래와의 비교는 아이 성장 화면에서 볼 수 있어요.</p></div>'; return }
   const e = r.expect, kg0 = Math.round(m.kg * 2) / 2, lo = Math.max(30, Math.floor(m.kg * .6)), hi = Math.ceil(m.kg * 1.35), plo = m.sex === 'M' ? 5 : 12, phi = Math.max(40, Math.ceil(m.pbf) + 5);
   preview ??= S.goal ? { kg: S.goal.kg, pbf: S.goal.pbf } : { kg: kg0, pbf: Math.round(m.pbf * 2) / 2 };
-  el.innerHTML = `<div class="card"><h2>목표 몸 미리 보기</h2><p class="sub">막대를 움직이면 위쪽 3D에서 지금 몸과 목표 몸을 나란히 보여 드려요.</p>
+  el.innerHTML = `<div class="card"><h2>목표 몸 미리 보기${ico('goal')}</h2><p class="sub">막대를 움직이면 위쪽 3D에서 지금 몸과 목표 몸을 나란히 보여 드려요.</p>
   <div class="chips" id="gPre"><button type="button" data-v="fat">지방만 3kg 빼기</button><button type="button" data-v="mus">근육 2kg 늘리기</button><button type="button" data-v="avg">같은 키 평균</button></div>
   <label class="gsl"><span>목표 체중 <b id="gKgT"></b></span><input type="range" id="gKgR" min="${lo}" max="${hi}" step=".5"></label>
   <label class="gsl"><span>목표 체지방률 <b id="gPbT"></b></span><input type="range" id="gPbR" min="${plo}" max="${phi}" step=".5"></label>
@@ -227,7 +230,7 @@ export function formBody(el = $('#bodyForm')) {
   const has = ready(); if (has && el.id === 'bodyForm') { el.textContent = ''; return }
   // 오늘 넣은 기록이 있으면 고치는 것으로 보고 채워 둔다. 새로 잰 것이면 나이·키만 두고, 지난 값은 흐리게 보여 준다
   const real = has && !S.demo, fix = real && S.hist.at(-1)?.d === today(), m = !real || fix ? (S.demo ? { sex: S.me.sex, seg: { lean: {}, fat: {} } } : S.me) : { sex: S.me.sex, age: S.me.age, cm: S.me.cm, seg: { lean: {}, fat: {} } }, was = v => real && !fix && v != null ? `지난번 ${n1(v, 2)}` : '';
-  el.innerHTML = `<form class="card" id="fb" novalidate><div class="illrow"><div><h2>${has ? '입력값 바꾸기' : '인바디 정보 입력'}</h2><p class="sub">인바디 결과지에 있는 숫자를 그대로 옮기세요. 입력값은 이 기기에만 저장돼요.</p></div>${ill('clip')}</div>
+  el.innerHTML = `<form class="card" id="fb" novalidate><div class="illrow"><div><h2>${has ? '입력값 바꾸기' : '인바디 정보 입력'}</h2><p class="sub">인바디 결과지에 있는 숫자를 그대로 옮기세요. 입력값은 이 기기에만 저장돼요.</p></div>${ill('hello')}</div>
   <div class="photo"><button type="button" class="btn2 cam" id="bPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>결과지 사진으로 채우기</button><input type="file" id="bFile" accept="image/*" hidden>
   <p class="sub">사진은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 처음 한 번은 글자 인식 자료(약 5MB)를 받아요.</p><div id="bOcr" role="status" aria-live="polite"></div></div>
   <div class="grid" style="margin-top:12px"><div class="wide"><span class="lab">성별</span>${choice('bSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>

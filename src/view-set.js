@@ -68,12 +68,12 @@ async function restore(e) {
 
 export function renderSet() {
   const now = A.get(), row = (k, label, note = '') => `<div class="set"><b>${label}</b>${choice('s-' + k, A.OPT[k], now[k], label).replace('class="choice"', `class="choice n${A.OPT[k].length}"`)}${note && `<p class="sub">${note}</p>`}</div>`;
-  $('#p-info').innerHTML = `<div class="card"><h2>내 얼굴</h2><div class="facerow">${S.face ? `<img class="facepic" src="${facePic()}" alt="등록한 얼굴">` : ''}<p class="sub">${S.face ? faceTip() || '3D 몸에 이 얼굴과 머리 모양을 입혔어요.' : '사진 한 장으로 3D 몸에 내 얼굴을 입힐 수 있어요.'}</p></div><button type="button" class="btn2 full" id="setFace">${S.face ? '얼굴 바꾸기' : '얼굴 등록하기'}</button></div><div class="card"><h2>화면</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
-  <div class="card"><h2>기록 관리${ico('sync')}</h2><p class="sub">입력한 값과 얼굴 사진은 이 기기에만 저장되고 어디로도 보내지 않아요. 기기를 바꾸거나 앱을 지우기 전에 백업 파일을 만들어 두세요. 백업 파일에는 얼굴 사진도 들어 있어요.</p>
-  ${stale() ? `<p class="note">${ico('sync')}${S.bk ? `마지막 백업이 ${S.bk.replaceAll('-', '.')}이에요.` : '아직 백업한 적이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라지니 백업 파일을 만들어 두세요.</p>` : ''}
+  $('#p-info').innerHTML = `<div class="card"><h2>내 얼굴${ico('camera')}</h2><div class="facerow">${S.face ? `<img class="facepic" src="${facePic()}" alt="등록한 얼굴">` : ''}<p class="sub">${S.face ? faceTip() || '3D 몸에 이 얼굴과 머리 모양을 입혔어요.' : '사진 한 장으로 3D 몸에 내 얼굴을 입힐 수 있어요.'}</p></div><button type="button" class="btn2 full" id="setFace">${S.face ? '얼굴 바꾸기' : '얼굴 등록하기'}</button></div><div class="card"><h2>화면${ico('moon')}</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
+  <div class="card"><h2>기록 관리${ico('backup')}</h2><p class="sub">입력한 값과 얼굴 사진은 이 기기에만 저장되고 어디로도 보내지 않아요. 기기를 바꾸거나 앱을 지우기 전에 백업 파일을 만들어 두세요. 백업 파일에는 얼굴 사진도 들어 있어요.</p>
+  ${stale() ? `<p class="note">${ico('backup')}${S.bk ? `마지막 백업이 ${S.bk.replaceAll('-', '.')}이에요.` : '아직 백업한 적이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라지니 백업 파일을 만들어 두세요.</p>` : ''}
   <div class="btns"><button class="btn2" id="save">백업 파일 만들기</button><button class="btn2" id="load">백업 파일 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></div><div id="ask"></div>
   <div class="btns"><button class="btn2 danger" id="wipe">입력한 값 모두 지우기</button></div><p class="sub" style="margin-top:8px">화면색과 글자 크기는 그대로 남아요.</p></div>
-  <div class="card info"><h2>앱 정보</h2><p class="ver"><img src="${IMG.logo}" alt="" aria-hidden="true">내몸체크 ${__VERSION__}</p><button type="button" class="btn2 full" id="upd">새 버전 확인하기</button><details><summary>순위 계산 방법</summary>${BASIS}</details><details><summary>자료 출처</summary>${SOURCES}</details>
+  <div class="card info"><h2>앱 정보${ico('sheet')}</h2><p class="ver"><img src="${IMG.logo}" alt="" aria-hidden="true">내몸체크 ${__VERSION__}</p><button type="button" class="btn2 full" id="upd">새 버전 확인하기</button><details><summary>순위 계산 방법</summary>${BASIS}</details><details><summary>자료 출처</summary>${SOURCES}</details>
   <p class="note">건강 상태를 진단하는 앱이 아니에요. 몸에 이상이 있거나 아이 성장이 걱정되면 병원에서 확인하세요.</p><p class="sub" id="device" style="margin-top:12px"></p></div>`;
   showDevice();
   for (const k in A.OPT) onChoice('s-' + k, v => A.set(k, v));

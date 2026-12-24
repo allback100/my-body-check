@@ -8,7 +8,7 @@
     start: [['last', '마지막 화면'], ['body', '내 몸'], ['fit', '체력'], ['grow', '아이 성장']],
   };
   const DEF = { theme: 'device', text: 'm', start: 'last' };
-  const BAR = { light: '#1d5c80', dark: '#123448' }; // 폰 상단 바 색 = style.css 의 --top
+  const BAR = { light: '#eaf1ee', dark: '#0f1715' }; // 폰 상단 바 색 = style.css 의 --top
   const mq = matchMedia('(prefers-color-scheme: dark)'), root = document.documentElement;
 
   // 저장된 값이 이상하면 기본값을 쓴다
