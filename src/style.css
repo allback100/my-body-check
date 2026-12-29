@@ -515,3 +515,4 @@ body{padding-bottom:calc(4.2rem + 34px + var(--sab))}#toast{bottom:calc(4.2rem +
 /* 접은 폰의 겉화면처럼 아주 좁을 때(폭 280) */
 @media(max-width:319px){.tabs{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 56px minmax(0,1fr) minmax(0,1fr);padding-left:2px;padding-right:2px}.tabs button,.fab{font-size:min(.75rem,4.1vw);padding-left:0;padding-right:0}.tabs button{min-width:0;white-space:nowrap}.fab{width:56px}
 .pick{grid-template-columns:minmax(0,1fr)}.pick button{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;text-align:left;padding:10px 14px}}
+#remB{padding-top:0;padding-bottom:0}#remB:empty{display:none}

@@ -130,6 +130,7 @@ function balanceText(b) {
 
 const MENU = [['sum', '요약'], ['part', '부위별'], ['hist', '변화'], ['goal', '목표']];
 export function renderBody() {
+  remind($('#remB'));
   const has = ready();
   $('#p-body').classList.toggle('empty', !has); $('#p-body').classList.toggle('goal', has && menu === 'goal' && S.me.age >= 19); $('#bMenu').hidden = !has;
   $('#boostL').hidden = menu !== 'part' || !(hasSeg('lean') || hasSeg('fat'));
@@ -139,7 +140,7 @@ export function renderBody() {
   for (const b of $('#bMenu').children) b.setAttribute('aria-pressed', b.dataset.v === menu);
   timeline();
   const m = S.me, r = C.body(m), el = $('#bodyOut');
-  if (menu === 'sum') { el.innerHTML = remind() + summary(m, r) + coach(m, r); el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => coachGo(b.dataset.go)); $('#bCard').onclick = bodyCard; $('#rNow')?.addEventListener('click', openForm); $('#rLater')?.addEventListener('click', () => { S.later = addDays(today(), 14); save(); renderBody(); toast('2주 뒤에 다시 알려 드릴게요') }) }
+  if (menu === 'sum') { el.innerHTML = summary(m, r) + coach(m, r); el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => coachGo(b.dataset.go)); $('#bCard').onclick = bodyCard; }
   else if (menu === 'part') { el.innerHTML = parts(r); $('#segAdd')?.addEventListener('click', openForm) }
   else if (menu === 'hist') { el.innerHTML = renderHist(); bindHist() }
   else goalView(m, r);
@@ -171,10 +172,11 @@ function parts(r) {
   return h;
 }
 
-/* 다시 재기 알림: 마지막으로 잰 지 30일이 지나면 맨 위에 보여 준다 */
-function remind() {
-  const l = S.hist.at(-1), n = l ? daysSince(l.d) : 0; if (S.demo || n < 30 || S.later > today()) return '';
-  return `<div class="note rem" role="status"><p>인바디를 잰 지 ${n}일 지났어요. 한 달에 한 번쯤 재면 변화를 보기 좋아요.</p><div class="btns"><button type="button" class="btn2" id="rNow">새로 넣기</button><button type="button" class="btn2" id="rLater">2주 뒤에</button></div></div>`;
+/* 다시 재기 알림: 마지막으로 잰 지 30일이 지나면 3D 위에 보여 준다 */
+function remind(el) {
+  const l = S.hist.at(-1), n = l ? daysSince(l.d) : 0; if (S.demo || n < 30 || S.later > today()) { el.textContent = ''; return }
+  el.innerHTML = `<div class="note rem" role="status"><p>인바디를 잰 지 ${n}일 지났어요. 한 달에 한 번쯤 재면 변화를 보기 좋아요.</p><div class="btns"><button type="button" class="btn2" id="rNow">새로 넣기</button><button type="button" class="btn2" id="rLater">2주 뒤에</button></div></div>`;
+  $('#rNow').onclick = openForm; $('#rLater').onclick = () => { S.later = addDays(today(), 14); save(); renderBody(); toast('2주 뒤에 다시 알려 드릴게요') };
 }
 /* 오늘의 한마디: 지금 값에서 가장 쓸모 있는 것 셋만 골라 해당 화면으로 보낸다 */
 function coach(m, r) {

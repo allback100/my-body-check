@@ -14,7 +14,7 @@ import { peopleBar } from './view-people.js';
 function go(p) {
   S.tab = p;
   for (const b of document.querySelectorAll('.tabs button')) { const on = b.dataset.p === p; b.setAttribute('aria-selected', on); $('#p-' + b.dataset.p).hidden = !on }
-  avatar(); peopleBar($('#people'), p === 'body' || p === 'fit', again);
+  $('#remB').hidden = p !== 'body'; avatar(); peopleBar($('#people'), p === 'body' || p === 'fit', again);
   ({ body: () => { renderBody(); resizeStage() }, fit: renderFit, grow: renderGrow, info: renderSet })[p]();
   title();
 }
