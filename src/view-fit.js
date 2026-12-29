@@ -43,7 +43,7 @@ function askProfile(el) {
 }
 
 /* 체력 순위 시상대: 앞선 부위일수록 단이 높다. 가운데가 1위, 왼쪽이 2위. 기록이 없는 부위는 낮은 점선 단으로 두고, 누르면 기록 창이 열린다 */
-const CROWN = '<svg class="crown" viewBox="0 0 32 15" aria-hidden="true"><path d="M1 14 3 2l7 7 6-8 6 8 7-7 2 12z"/></svg>', PART = { upper: ['상체', 'muscle'], lower: ['하체', 'leg'], cardio: ['심폐', 'heart'] };
+const CROWN = '<svg class="crown" viewBox="0 0 32 15" aria-hidden="true"><path d="M1 14 3 2l7 7 6-8 6 8 7-7 2 12z"/></svg>', PART = { upper: ['상체', 'upper'], lower: ['하체', 'lower'], cardio: ['심폐', 'cardio'] };
 function podium(cats) {
   const L = [...cats].sort((x, y) => y.pct - x.pct), none = C.CATS.filter(([k]) => !cats.some(x => x.k === k)).map(([k]) => ({ k })), all = [...L, ...none];
   return `<ul class="podium">${[1, 0, 2].map(i => all[i]).map(x => { const [nm, pic] = PART[x.k];
@@ -65,7 +65,7 @@ export function renderFit() {
   if (!fitReady()) return askProfile(el);
   const items = S.fit.items, res = items.map(i => rankFit(i, g)), o = C.overall(res);
   const people = `${ageBand(m.age)} ${SEX[m.sex]}${g === 'athlete' ? ' 운동선수' : ''}`;
-  const grp = `<div class="set flat vs">${ico(g === 'general' ? 'people' : 'athletes', 'big')}<b>누구와 비교할까요?</b>${choice('gSel', [['general', '일반'], ['athlete', '운동선수']], g, '비교할 집단')}<p class="sub">${g === 'general' ? '체력 검사를 받은 일반 성인과 비교해요.' : '파워리프팅 대회 선수, 꾸준히 훈련하는 러너·사이클 선수와 비교해요. 국가대표만 모은 집단은 아니에요.'}</p></div>`;
+  const grp = `<div class="set flat vs">${ico(g === 'general' ? 'gen' : 'ath', 'big')}<b>누구와 비교할까요?</b>${choice('gSel', [['general', '일반'], ['athlete', '운동선수']], g, '비교할 집단')}<p class="sub">${g === 'general' ? '체력 검사를 받은 일반 성인과 비교해요.' : '파워리프팅 대회 선수, 꾸준히 훈련하는 러너·사이클 선수와 비교해요. 국가대표만 모은 집단은 아니에요.'}</p></div>`;
   let h = '<div>';
   if (o) {
     const c = o.rank, other = C.overall(items.map(i => rankFit(i, g === 'general' ? 'athlete' : 'general'))), miss = C.CATS.filter(([k]) => !o.cats.some(x => x.k === k)).map(x => x[1]);
@@ -91,7 +91,7 @@ export function renderFit() {
 }
 
 // 기록 옆에 붙는 그림
-const PIC = i => i.k === 'pushup' ? 'pushup' : i.k === 'lift' ? { bench: 'bench', shoulder: 'shoulder', curl: 'dumbbell', legpress: 'press', legpress45: 'press', squat: 'squat', deadlift: 'plates' }[i.ex] || (C.LIFTS[i.ex].g === 'up' ? 'muscle' : 'leg') : { treadmill: 'tread', run: 'run', walk: 'walk', bikein: 'spin', bikeout: 'bike' }[i.type];
+const PIC = i => i.k === 'pushup' ? 'pushup' : i.k === 'lift' ? { push: 'pushdown', legpress45: 'lp45' }[i.ex] || i.ex : { treadmill: 'tread', bikein: 'spin', bikeout: 'bike' }[i.type] || i.type;
 /* 운동별 지난 기록 */
 const past = i => S.fit.log.filter(x => sameFit(x, i));
 const score = (i, g) => { const r = rankFit(i, g); return i.k === 'lift' ? [r.rm, 'kg', '1회 최대'] : i.k === 'pushup' ? [i.reps, '회', '횟수'] : [r.vo2, '', '심폐 점수'] };
