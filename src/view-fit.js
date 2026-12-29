@@ -42,9 +42,19 @@ function askProfile(el) {
   });
 }
 
-/* 체력 순위 고리: 내가 앞선 사람의 비율만큼 채운다 */
-const ring = c => { const r = 52, L = 2 * Math.PI * r, f = (101 - c) / 100;
-  return `<svg class="ring" viewBox="0 0 128 128" role="img" aria-label="100명 중 ${c}등"><circle cx="64" cy="64" r="${r}" class="rt"/><circle cx="64" cy="64" r="${r}" class="rv" stroke-dasharray="${(L * f).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 64 64)"/><text x="64" y="66" class="r1">${c}<tspan class="r2">등</tspan></text><text x="64" y="88" class="r3">/ 100명</text></svg>` };
+/* 체력 순위 시상대: 앞선 부위일수록 단이 높다. 가운데가 1위, 왼쪽이 2위. 기록이 없는 부위는 낮은 점선 단으로 두고, 누르면 기록 창이 열린다 */
+const CROWN = '<svg class="crown" viewBox="0 0 32 15" aria-hidden="true"><path d="M1 14 3 2l7 7 6-8 6 8 7-7 2 12z"/></svg>', PART = { upper: ['상체', 'muscle'], lower: ['하체', 'leg'], cardio: ['심폐', 'heart'] };
+function podium(cats) {
+  const L = [...cats].sort((x, y) => y.pct - x.pct), none = C.CATS.filter(([k]) => !cats.some(x => x.k === k)).map(([k]) => ({ k })), all = [...L, ...none];
+  return `<ul class="podium">${[1, 0, 2].map(i => all[i]).map(x => { const [nm, pic] = PART[x.k];
+    return x.rank ? `<li class="pd-${x.k}">${x === L[0] && L.length > 1 && x.rank < L[1].rank ? CROWN : ''}${ico(pic)}<div class="step" style="--h:${100 - x.rank}"><b>${x.rank}<small>등</small></b><span>${nm}</span><em>기록 ${x.n}개</em></div></li>`
+      : `<li class="none">${ico(pic)}<button type="button" class="step" data-new="${x.k}" aria-label="${nm} 기록 넣기"><b>＋</b><span>${nm}</span><em>기록 넣기</em></button></li>` }).join('')}</ul>`;
+}
+/* 올라온 계단: 지난 등수들과 지금 등수(주황). 높을수록 앞선 등수 */
+function stairs(i, now, g, max) {
+  const L = [...past(i).slice(1 - max).map(x => rankFit(x, g).rank), now];
+  return `<div class="stairs" role="img" aria-label="${L.length > 1 ? `지난 등수부터 ${L.map(r => r + '등').join(', ')}` : `${now}등`}">${L.map(r => `<span><b>${r}등</b><i style="--h:${100 - r}"></i></span>`).join('')}</div>`;
+}
 // 화면 맨 위의 큰 제목과 한 줄 설명
 export function fitTitle() {
   const m = S.me, g = S.fit.group, o = fitReady() && C.overall(S.fit.items.map(i => rankFit(i, g)));
@@ -59,16 +69,20 @@ export function renderFit() {
   let h = '<div>';
   if (o) {
     const c = o.rank, other = C.overall(items.map(i => rankFit(i, g === 'general' ? 'athlete' : 'general'))), miss = C.CATS.filter(([k]) => !o.cats.some(x => x.k === k)).map(x => x[1]);
-    h += `<div class="card rankc"><h2>내 체력 순위${ico('trophy')}</h2><div class="rhero">${ring(c)}<div class="rtxt"><span class="pill">상위 ${c}%</span><p class="ahead">${c < 100 ? `<b>${100 - c}명</b>보다 앞서요` : '가장 뒤예요. 기록을 더 넣어 보세요'}</p></div></div>
-    <div class="tiles">${o.cats.map(x => `<div class="tile t-${x.k}">${ico({ upper: 'muscle', lower: 'leg', cardio: 'heart' }[x.k])}<span class="tn">${x.name}</span><b>${x.rank}<small>등</small></b><div class="tbar" aria-hidden="true"><i style="width:${C.clamp(101 - x.rank, 4, 100)}%"></i></div><span class="tc">기록 ${x.n}개</span></div>`).join('')}</div>
+    h += `<div class="card rankc"><h2>내 체력 순위</h2><div class="rk">${ill('trophy')}<div><b class="rk-n">${c}<small>등</small></b><p class="sub">${people} 100명 중</p></div><span class="pill">${c < 100 ? `${100 - c}명보다 앞서요` : '이제 시작이에요'}</span></div>${podium(o.cats)}
     <p class="sub" style="margin-top:10px">${g === 'general' ? '운동선수와' : '일반인과'} 비교하면 ${other.rank}등이에요.</p>${tip(o, miss)}
     ${m.age < 20 ? '<p class="note">심폐 기준 자료가 20세부터라서 심폐는 20대와 비교했어요. 근력은 10대 기준이에요.</p>' : m.age >= 70 ? '<p class="note">이 나이대는 기준 자료의 사람 수가 적어서 오차가 커요.</p>' : ''}${grp}</div>`;
   } else h += `<div class="card"><div class="illrow"><div><h2>아직 기록이 없어요</h2><p class="sub">헬스장에서 드는 무게나 달린 시간을 하나만 넣어도 순위가 나와요.</p></div>${ico('dumbbell', 'huge')}</div><button type="button" class="btn" id="fAdd1">첫 운동 기록 넣기</button>${grp}</div>`;
   h += '</div><div>';
-  if (o) h += `<div class="card"><h2>기록별 순위${ico('cards')}</h2>${items.map((i, n) => { const [a, b] = describe(i, res[n]); return `<div class="rec">${ico(PIC(i))}<div><b>${a}</b><p>${b}</p>${delta(i, g)}</div><div class="n">${res[n].rank}등<small>${res[n].real ? '측정 기준' : '추정 기준'}</small></div><button class="x" data-del="${n}" aria-label="${a} 기록 지우기">×</button><details class="rec-d"><summary>자세히 보기</summary>${trend(i, g)}${detail(i, res[n], v => rankFit(v, g), m)}</details></div>` }).join('')}<p class="sub">측정 기준은 그 운동을 직접 잰 자료와 비교한 순위예요. 추정 기준은 비슷한 운동의 자료에서 환산했거나 전력이 아닌 기록이라 오차가 더 커요.</p></div>`;
+  if (o) {
+    const order = items.map((_, n) => n).sort((x, y) => res[y].pct - res[x].pct || x - y);
+    h += `<div class="card recs"><h2>기록별 순위${ico('cards')}</h2><p class="sub">${items.length > 1 ? '잘하는 순서예요. ' : ''}계단이 높을수록 앞선 등수예요.</p>${order.map((n, k) => { const i = items[n], r = res[n], [a, b] = describe(i, r), top = !k;
+      return `<div class="rec${top ? ' best' : ''}">${top ? ill(PIC(i)) : `<span class="no">${ico(PIC(i))}<i>${k + 1}</i></span>`}<div class="rt">${top && items.length > 1 ? '<span class="pill">가장 잘해요</span>' : ''}<b>${a}</b>${top ? `<strong>${r.rank}<small>등</small></strong>` : ''}<p>${b.split(/\. |, (?:비교|일반)/)[0]}</p>${delta(i, g)}</div>${stairs(i, r.rank, g, top ? 5 : 3)}<details class="rec-d"><summary>자세히 보기</summary>${trend(i, g)}${detail(i, r, v => rankFit(v, g), m)}</details><button class="x" data-del="${n}" aria-label="${a} 기록 지우기">×</button></div>` }).join('')}${res.every(r => r.real) ? '' : '<p class="sub">직접 잰 자료가 없는 운동은 비슷한 운동에서 환산해서 오차가 더 커요. 자세히 보기에 적혀 있어요.</p>'}</div>`;
+  }
   el.innerHTML = h + '</div>';
   onChoice('gSel', v => { S.fit.group = v; save(); renderFit() });
   $('#fAdd1')?.addEventListener('click', openFit);
+  el.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const k = b.dataset.new; kind = k === 'cardio' ? 'cardio' : 'lift'; if (k === 'lower') lastEx = 'squat'; else if (k === 'upper') lastEx = 'bench'; openFit() });
   el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     // 최신 기록을 지우면 바로 앞 기록이 다시 순위에 쓰인다
     const [x] = items.splice(+b.dataset.del, 1), p = past(x).at(-1); if (p) { S.fit.log.splice(S.fit.log.lastIndexOf(p), 1); items.splice(+b.dataset.del, 0, p) }
