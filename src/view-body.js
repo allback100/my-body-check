@@ -182,10 +182,10 @@ function summary(m, r) {
   const kid = m.age < 19, [lo, hi] = m.sex === 'M' ? [10, 20] : [18, 28];
   const chip = (n, t, kg, w) => `<div>${ico(n)}<span>${t} ${n1(kg)}kg</span><b><i>많은 순</i> ${w.rank}등</b><small>같은 키 평균 ${n1(w.avg)}kg</small></div>`;
   return `<div class="card seat"><h2>100명 중 내 자리${ico('balance')}</h2><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교했어요. 가운데 네모 안이면 보통이에요.</p>
-  ${bodyMap(m, r)}<div class="chips">${chip('muscle', '근육', r.ffm, r.lean)}${chip('fat', '지방', r.fat, r.fatty)}</div>
-  ${kid ? `<div class="wide"><span>체질량지수(BMI)</span><b>${n1(r.bmi)}</b><small>아이 성장 탭에서 순위를 볼 수 있어요</small></div><div class="wide"><span>체지방률</span><b>${n1(m.pbf)}%</b><small>아이는 성인 표준과 달라요</small></div>`
+  ${bodyMap(m, r)}<div class="duo">${chip('muscle', '근육', r.ffm, r.lean)}${chip('fat', '지방', r.fat, r.fatty)}</div>
+  ${kid ? `<div class="fact"><span>체질량지수(BMI)</span><b>${n1(r.bmi)}</b><small>아이 성장 탭에서 순위를 볼 수 있어요</small></div><div class="fact"><span>체지방률</span><b>${n1(m.pbf)}%</b><small>아이는 성인 표준과 달라요</small></div>`
     : `<div class="meters">${meter('체질량지수(BMI)', r.bmi, n1(r.bmi), 15, [[18.5, 'low'], [23, 'ok'], [25, 'mid'], [35, 'high']], bmiText(r.bmi), '정상 18.5~23 (대한비만학회)')}${meter('체지방률', m.pbf, n1(m.pbf) + '%', lo - 10, [[lo, 'low'], [hi + 1e-9, 'ok'], [hi + 20, 'high']], m.pbf < lo ? '표준보다 적어요' : m.pbf <= hi ? '표준이에요' : '표준보다 많아요', `인바디 표준 ${lo}~${hi}%`)}</div>`}
-  ${r.smmPct ? `<div class="wide"><span>체중 중 골격근 비율</span><b>${n1(r.smmPct)}%</b><small>18~39세 평균 ${m.sex === 'M' ? '43.5' : '38.0'}%</small></div>` : ''}
+  ${r.smmPct ? `<div class="fact"><span>체중 중 골격근 비율</span><b>${n1(r.smmPct)}%</b><small>18~39세 평균 ${m.sex === 'M' ? '43.5' : '38.0'}%</small></div>` : ''}
   <p class="sub">근육은 체중에서 지방을 뺀 무게(제지방량)예요.</p>${S.demo ? '<span id="bCard" hidden></span>' : `<button type="button" class="btn2 full" id="bCard">${bi('export')}한 장으로 저장하기</button>`}</div>`;
 }
 function parts(r) {
