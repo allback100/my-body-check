@@ -11,7 +11,7 @@ import { foundNames } from './sheet.js';
 import { openMix } from './view-mix.js';
 import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark, today, DATE, putHist, daysSince, addDays, adultName, dateField, dateVal, bindDate } from './state.js';
 import { renderHist, bindHist, initHist } from './view-hist.js';
-import { ico, ill, bi, IMG } from './img.js';
+import { ico, ill, bi, IMG, WHO } from './img.js';
 import { bodyCard } from './view-card.js';
 
 const PALS = {
@@ -159,14 +159,34 @@ export function menuTo(v) {
   const was = menu; menu = v; if (v !== 'goal') preview = null; if (v === 'goal') { at = null; look(false) }
   renderBody(); if ((v === 'goal') !== (was === 'goal')) requestAnimationFrame(resizeStage); if (was === 'goal' || v === 'goal' || was === 'part' || at !== null) drawBody(true);
 }
+/* 몸 지도: 위로 갈수록 근육이, 오른쪽으로 갈수록 지방이 많다. 발이 선 곳이 내 자리다 */
+const ZONES = [['tl', '탄탄한 편', '근육 많고 지방 적어요'], ['tr', '큰 편', '둘 다 많아요'], ['bl', '마른 편', '둘 다 적어요'], ['br', '지방 많은 편', '근육 적고 지방 많아요']];
+const standing = m => WHO[m.age >= 19 ? m.sex === 'M' ? 'dad' : 'mom' : `k${m.sex === 'M' ? 'm' : 'f'}${m.age < 13 ? 11 : m.age < 16 ? 14 : 17}`];
+function bodyMap(m, r) {
+  // 머리가 지도 위로 나가지 않게 위쪽은 28%, 나머지는 46%까지만 쓴다
+  const F = (r.fatty.pct - 50) / 50, L = (r.lean.pct - 50) / 50, x = 50 + F * 46, y = 50 - L * (L > 0 ? 28 : 46);
+  // 사람이 글자를 가릴 자리면 그 줄의 글자를 반대쪽으로 비킨다
+  const cls = `${y < 35.5 ? ' up' : y > 85.5 ? ' down' : ''}${x > 63 ? ' left' : ''}`;
+  return `<div class="bmap" role="img" aria-label="몸 지도: 근육은 많은 순 ${r.lean.rank}등, 지방은 많은 순 ${r.fatty.rank}등"><span class="bm-y"><b>근육 적음</b><b>근육 많음</b></span>
+  <div class="bm${cls}">${ZONES.map(([k, t, d]) => `<div class="z ${k}"><b>${t}</b><small>${d}</small></div>`).join('')}<i class="bm-mid"></i><span class="bm-me" style="left:clamp(1.1rem,${x.toFixed(1)}%,calc(100% - 1.1rem));top:${y.toFixed(1)}%"><img src="${standing(m)}" alt=""><b>나</b></span></div>
+  <span class="bm-x"><b>지방 적음</b><b>지방 많음</b></span></div>`;
+}
+/* 무지개 바늘: 표준 안인지 색으로 알려 준다. zones: [끝나는 값, 색] */
+function meter(name, v, text, from, zones, label, note) {
+  const to = zones.at(-1)[0], ang = q => C.clamp((q - from) / (to - from), 0, 1) * Math.PI, at = (a, d) => `${(80 - d * Math.cos(a)).toFixed(1)} ${(78 - d * Math.sin(a)).toFixed(1)}`;
+  let s = from; const hit = zones.find(z => v < z[0]) || zones.at(-1);
+  const arcs = zones.map(([e, c]) => { const p = `<path class="g-${c}" d="M${at(ang(s) + .025, 60)}A60 60 0 0 1 ${at(ang(e) - .025, 60)}"/>`; s = e; return p }).join('');
+  return `<div class="meter"><svg viewBox="0 0 160 90" aria-hidden="true">${arcs}<path class="nd" d="M80 78L${at(C.clamp(ang(v), .06, Math.PI - .06), 49)}"/><circle class="nc" cx="80" cy="78" r="8"/><circle class="nh" cx="80" cy="78" r="3"/></svg><span class="mt">${name}</span><b>${text}</b><em class="g-${hit[1]}">${label}</em><small>${note}</small></div>`;
+}
 function summary(m, r) {
-  const kid = m.age < 19;
-  return `<div class="card"><h2>100명 중 내 자리${ico('balance')}</h2><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교한 결과예요. 등수는 양이 많은 사람부터 세요.</p>
-  <dl class="stats"><div><dt>제지방량 (지방을 뺀 무게)</dt><dd><b>${r.lean.rank}등</b><small>${n1(r.ffm)}kg, 같은 키 평균 ${n1(r.lean.avg)}kg</small></dd></div>
-  <div><dt>체지방량</dt><dd><b>${r.fatty.rank}등</b><small>${n1(r.fat)}kg, 같은 키 평균 ${n1(r.fatty.avg)}kg</small></dd></div>
-  <div><dt>체질량지수(BMI)</dt><dd><b>${n1(r.bmi)}</b><small>${kid ? '아이 성장 탭에서 순위를 볼 수 있어요' : bmiText(r.bmi) + ' (대한비만학회)'}</small></dd></div>
-  <div><dt>체지방률</dt><dd><b>${n1(m.pbf)}%</b><small>${kid ? '아이는 성인 표준과 달라요' : `인바디 표준 ${m.sex === 'M' ? '10~20' : '18~28'}%`}</small></dd></div>
-  ${r.smmPct ? `<div><dt>체중 중 골격근 비율</dt><dd><b>${n1(r.smmPct)}%</b><small>18~39세 평균 ${m.sex === 'M' ? '43.5' : '38.0'}%</small></dd></div>` : ''}</dl>${S.demo ? '<span id="bCard" hidden></span>' : `<button type="button" class="btn2 full" id="bCard">${bi('export')}한 장으로 저장하기</button>`}</div>`;
+  const kid = m.age < 19, [lo, hi] = m.sex === 'M' ? [10, 20] : [18, 28];
+  const chip = (n, t, kg, w) => `<div>${ico(n)}<span>${t} ${n1(kg)}kg</span><b><i>많은 순</i> ${w.rank}등</b><small>같은 키 평균 ${n1(w.avg)}kg</small></div>`;
+  return `<div class="card seat"><h2>100명 중 내 자리${ico('balance')}</h2><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교했어요. 가운데 네모 안이면 보통이에요.</p>
+  ${bodyMap(m, r)}<div class="chips">${chip('muscle', '근육', r.ffm, r.lean)}${chip('fat', '지방', r.fat, r.fatty)}</div>
+  ${kid ? `<div class="wide"><span>체질량지수(BMI)</span><b>${n1(r.bmi)}</b><small>아이 성장 탭에서 순위를 볼 수 있어요</small></div><div class="wide"><span>체지방률</span><b>${n1(m.pbf)}%</b><small>아이는 성인 표준과 달라요</small></div>`
+    : `<div class="meters">${meter('체질량지수(BMI)', r.bmi, n1(r.bmi), 15, [[18.5, 'low'], [23, 'ok'], [25, 'mid'], [35, 'high']], bmiText(r.bmi), '정상 18.5~23 (대한비만학회)')}${meter('체지방률', m.pbf, n1(m.pbf) + '%', lo - 10, [[lo, 'low'], [hi + 1e-9, 'ok'], [hi + 20, 'high']], m.pbf < lo ? '표준보다 적어요' : m.pbf <= hi ? '표준이에요' : '표준보다 많아요', `인바디 표준 ${lo}~${hi}%`)}</div>`}
+  ${r.smmPct ? `<div class="wide"><span>체중 중 골격근 비율</span><b>${n1(r.smmPct)}%</b><small>18~39세 평균 ${m.sex === 'M' ? '43.5' : '38.0'}%</small></div>` : ''}
+  <p class="sub">근육은 체중에서 지방을 뺀 무게(제지방량)예요.</p>${S.demo ? '<span id="bCard" hidden></span>' : `<button type="button" class="btn2 full" id="bCard">${bi('export')}한 장으로 저장하기</button>`}</div>`;
 }
 function parts(r) {
   let h = '';
