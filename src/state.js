@@ -169,16 +169,6 @@ export function bindDate(id) {
 }
 export function mark(id, bad) { const e = $('#' + id); (e.closest('.in') || e).classList.toggle('bad', bad); e.setAttribute('aria-invalid', bad) }
 
-/* 100명 점판: 왼쪽 위가 1등. 흐린 점은 나보다 앞, 진한 점은 내 뒤 */
-export function crowd(rank, label) {
-  let s = '';
-  for (let i = 0; i < 100; i++) {
-    const x = i % 10 * 20 + 10, y = (i / 10 | 0) * 20 + 10, r = i + 1;
-    s += r === rank ? `<circle cx="${x}" cy="${y}" r="9" fill="var(--me)"/>` : `<circle cx="${x}" cy="${y}" r="6" fill="${r < rank ? 'var(--ahead)' : 'var(--behind)'}"/>`;
-  }
-  return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}">${s}</svg>`;
-}
-
 // Claude 아티팩트 화면 안에서는 바로 내려받기가 막혀 있어서, 허락받은 저장 기능을 쓴다. 그 밖에서는 쓰지 않는다
 let dlNs = null, dlWait = null;
 export function claudeDownloads() {

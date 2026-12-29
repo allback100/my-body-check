@@ -1,7 +1,8 @@
-// 줄 세우기: 또래와 우리 아이를 한 줄로 세운다
+// 등수 그림: 언덕, 줄 세우기
 import * as C from './calc.js';
 import { n1 } from './state.js';
 import { figure, SOFT } from './figure.js';
+import { WHO } from './img.js';
 const f1 = v => (+v).toFixed(1), UNIT = { height: 'cm', weight: 'kg', bmi: '' };
 const size = (el, max = 560) => [Math.max(220, Math.min(max, el.clientWidth || 340)), parseFloat(getComputedStyle(document.documentElement).fontSize) / 16];
 const kid = (G, m, cm, h, x, y, soft) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(h * .2)}" ry="${f1(h * .035)}" fill="#173026" opacity=".13"/><g transform="translate(${f1(x)} ${f1(y)}) scale(${(h / cm).toFixed(4)})">${figure({ cm, m, sex: G.sex, soft })}</g>`;
@@ -9,8 +10,19 @@ const kid = (G, m, cm, h, x, y, soft) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" r
 const bubble = (x, y, t, fk, W) => { const w = (t.length * 9.5 + 20) * fk, h = 26 * fk, cx = C.clamp(x, w / 2 + 2, W - w / 2 - 2); return `<path d="M${f1(x - 6)} ${f1(y - 8)}L${f1(x)} ${f1(y)}L${f1(x + 6)} ${f1(y - 8)}z" fill="var(--me)"/><rect x="${f1(cx - w / 2)}" y="${f1(y - 7 - h)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(h / 2)}" fill="var(--me)"/><text x="${f1(cx)}" y="${f1(y - 7 - h / 2 + 5 * fk)}" text-anchor="middle" class="ra-b">${t}</text>` };
 // 말풍선이 옆 사람을 가리지 않게 위로 올렸을 때 이어 주는 선
 const stem = (x, a, b) => b - a > 3 ? `<path d="M${f1(x)} ${f1(a)}V${f1(b)}" stroke="var(--me)" stroke-width="2"/>` : '';
-const svg = (W, H, label, g) => `<svg viewBox="0 0 ${f1(W)} ${f1(H)}" role="img" aria-label="${label}">${SOFT}${g}</svg>`;
+const svg = (W, H, label, g, y = 0) => `<svg viewBox="0 ${f1(y)} ${f1(W)} ${f1(H - y)}" role="img" aria-label="${label}">${SOFT}${g}</svg>`;
 
+/* 언덕: 같은 나이 또래가 많이 모인 값일수록 높다. 우리 아이가 제 자리에 선다. word: [더 큰 쪽 말, 더 작은 쪽 말] */
+export function hill(el, { G, kind, p, name, word, side }) {
+  const [W, fk] = size(el), top = 92 + 36 * fk, foot = top + 108, H = foot + 38 * fk, Z = 2.7, at = C.lmsAt(kind, G.sex, p.m), z = C.clamp(C.lmsZ(at, p.v), -2.35, 2.35), X = q => W / 2 + q / Z * W / 2, up = q => 100 * Math.exp(-q * q / 2), Y = q => foot - 8 - up(q), x = X(z);
+  const line = (a, b) => Array.from({ length: 61 }, (_, i) => { const q = a + (b - a) * i / 60; return `${f1(X(q))} ${f1(Y(q))}` }).join('L'), area = (a, b, c) => `<path d="M${f1(X(a))} ${f1(foot)}L${line(a, b)}L${f1(X(b))} ${f1(foot)}z" fill="${c}"/>`;
+  const lab = (q, t) => `<path d="M${f1(X(q))} ${f1(foot)}v5" stroke="var(--edge)" stroke-width="2"/><text x="${f1(X(q))}" y="${f1(foot + 18 * fk)}" text-anchor="middle">${t}</text><text x="${f1(X(q))}" y="${f1(foot + 33 * fk)}" text-anchor="middle" class="ra-v">${n1(C.lmsX(at, q))}${UNIT[kind]}</text>`;
+  // 양쪽 사람 수. 언덕이 낮아 글자가 밖으로 나가는 쪽은 쓰지 않는다(아래 글에 같은 내용이 있다)
+  const half = (Math.max(...word.map(t => t.length)) * 5.6 + 5) * fk, cnt = (dir, n, t) => { const c = dir < 0 ? Math.min(x - half, W / 2 + 12) : Math.max(x + half, W / 2 - 12), far = (c + dir * half * .85 - W / 2) / (W / 2) * Z; return up(far) + 8 < 38 * fk ? '' : `<text x="${f1(c)}" y="${f1(foot - 25 * fk)}" text-anchor="middle" class="ra-n">${n}명</text><text x="${f1(c)}" y="${f1(foot - 9 * fk)}" text-anchor="middle" class="ra-s">${t}</text>` };
+  const cm = p.cm || C.lmsAt('height', G.sex, p.m)[1], w = 104, baby = `<image href="${WHO.lie}" x="${f1(C.clamp(x, w / 2, W - w / 2) - w / 2)}" y="${f1(Y(z) - w * .5687 + 6)}" width="${w}" height="${f1(w * .5687)}"/>`, tall = p.m < 12 ? 54 : 84;
+  const y0 = Math.max(0, Math.min(Y(z) - tall - 13 - 26 * fk, Y(0) - 8)); // 맨 앞이나 맨 뒤면 위쪽 빈 곳을 줄인다
+  el.innerHTML = svg(W, H, `100명 중 ${p.rank}등`, `<defs><linearGradient id="hA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3b4"/><stop offset="1" stop-color="#cfeede"/></linearGradient><linearGradient id="hB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a8"/><stop offset="1" stop-color="#fff0d8"/></linearGradient></defs>${area(-Z, z, 'url(#hA)')}${area(z, Z, 'url(#hB)')}${cnt(-1, 100 - p.rank, word[1])}${cnt(1, p.rank - 1, word[0])}<path d="M0 ${f1(foot)}H${f1(W)}" stroke="var(--edge)" stroke-width="2"/>${lab(-1.881, `${side[1]} 쪽`)}${lab(0, '또래 중간')}${lab(1.881, `${side[0]} 쪽`)}${p.m < 12 ? baby : kid(G, p.m, cm, 84, x, Y(z) + 3)}${bubble(x, Y(z) - tall - 2, `${name} ${p.rank}등`, fk, W)}`, y0);
+}
 // 줄 세우기(키): 또래 여섯 명과 우리 아이를 실제 키 비율로
 function lineKids(el, { G, p, name }) {
   const [W, fk] = size(el), t = C.lmsAt('height', G.sex, p.m), many = W / 7 > 40 * fk ? 7 : W / 5 > 40 * fk ? 5 : 3, L = { 7: [1, 10, 30, 50, 70, 90, 100], 5: [1, 25, 50, 75, 100], 3: [1, 50, 100] }[many], near = L.reduce((a, r, i) => Math.abs(r - p.rank) < Math.abs(L[a] - p.rank) ? i : a, 0); L[near] = p.rank;

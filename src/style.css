@@ -72,8 +72,6 @@ dl{margin:0}dd{margin:0}
 .bal{list-style:none;margin:12px 0 0;padding:0}
 .bal li{padding:10px 0;border-top:1px solid var(--soft)}
 /* 100명 점판 */
-.crowd{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:18px;align-items:center;margin-top:10px}
-.crowd svg{width:100%;height:auto;display:block}
 .big{font-size:2.75rem;line-height:1.05;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .big small{display:block;line-height:1.4;font-size:var(--t-m);letter-spacing:-.01em;font-weight:700}
 .cats{margin-top:14px}
@@ -128,7 +126,7 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .tabs button[aria-selected=true]{background:var(--navy);color:var(--on-navy)}
 #toast{position:fixed;left:50%;bottom:calc(4.2rem + 22px + var(--sab));transform:translateX(-50%);background:var(--navy);color:var(--on-navy);border-radius:10px;padding:10px 16px;font-size:var(--t);max-width:calc(100% - 32px);z-index:9}
 #toast:empty{display:none}
-@media(max-width:345px){.choice button{font-size:0.875rem;padding:0 2px;letter-spacing:-.03em}.stats,.crowd{grid-template-columns:1fr}.crowd svg{max-width:200px}.views button{padding:0 11px}}
+@media(max-width:345px){.choice button{font-size:0.875rem;padding:0 2px;letter-spacing:-.03em}.stats{grid-template-columns:1fr}.views button{padding:0 11px}}
 @media(min-width:900px){
  #p-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 28px;align-items:start}#p-body[hidden]{display:none}
  #p-body .stage{grid-column:1;grid-row:1;position:sticky;top:0;height:calc(100vh - 150px);max-height:860px;margin-left:-16px;margin-right:0;border-radius:0 0 18px 18px}
@@ -150,7 +148,7 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 /* 좁은 화면에서 글자를 키우면 단을 줄인다 */
 @media(max-width:480px){
  :root:is([data-text=l],[data-text=xl]) .choice.n4{display:grid;grid-template-columns:1fr 1fr}
- :root[data-text=xl] :is(.stats,.crowd){grid-template-columns:1fr}:root[data-text=xl] .crowd svg{max-width:220px}
+ :root[data-text=xl] .stats{grid-template-columns:1fr}
  :root:is([data-text=l],[data-text=xl]) .views button{padding:0 10px}
 }
 :is(.info,.gtip) summary{list-style:none;justify-content:space-between}:is(.info,.gtip) summary::-webkit-details-marker{display:none}
@@ -519,3 +517,4 @@ body{padding-bottom:calc(4.2rem + 34px + var(--sab))}#toast{bottom:calc(4.2rem +
 /* 줄 세우기 */
 :root{--ra-sky:#eaf4fb;--ra-floor:#d5e8d8}:root[data-theme=dark]{--ra-sky:#22313a;--ra-floor:#2f4a3d}
 .chart .ra-b{font-size:.8125rem;font-weight:800;fill:#2b0f02}.chart .ra-c{font-size:.75rem;font-weight:800;fill:#2b0f02}.chart .ra-k{font-size:.75rem;font-weight:700;fill:var(--ink2)}
+.chart .ra-n{font-size:1.25rem;font-weight:800;fill:#17241f}.chart .ra-s{font-size:.75rem;font-weight:600;fill:#3d5147}.chart .ra-v{font-size:.75rem;font-weight:700;fill:var(--ink)}

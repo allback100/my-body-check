@@ -100,7 +100,7 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
       if (p === 'grow') {
         // 아이마다 네 메뉴. 첫째에서 끝나고, 창은 첫째에서만 연다
         for (let k = d.querySelectorAll('[data-kid]').length - 1; k >= 0; k--) { d.querySelector(`[data-kid="${k}"]`).click(); if (!d.querySelector('#gMenu')) continue;
-          for (const v of ['now', 'change', 'next', 'list']) { d.querySelector(`#gMenu [data-v=${v}]`).click(); if (v === 'now') d.querySelector(`#gLook [data-v=${k % 2 ? 'dots' : 'line'}]`).click(); if (v === 'change') { d.querySelector('[data-mate][aria-pressed=false]')?.click(); d.querySelector('#gMoreB')?.click(); d.querySelector(`#gRange [data-v=${k % 2 ? 'all' : 'near'}]`)?.click() } await W(10); look(`${p}${k}-${v}`) } }
+          for (const v of ['now', 'change', 'next', 'list']) { d.querySelector(`#gMenu [data-v=${v}]`).click(); if (v === 'now') d.querySelector(`#gLook [data-v=${k % 2 ? 'hill' : 'line'}]`).click(); if (v === 'change') { d.querySelector('[data-mate][aria-pressed=false]')?.click(); d.querySelector('#gMoreB')?.click(); d.querySelector(`#gRange [data-v=${k % 2 ? 'all' : 'near'}]`)?.click() } await W(10); look(`${p}${k}-${v}`) } }
         await pop(p, '[data-fix="0"]'); d.querySelector('#gMenu [data-v=next]')?.click(); for (const q of ['#gAdd1', '#kidNew', '#kidEdit', '#fuBtn']) await pop(p, q);
       }
     }

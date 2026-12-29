@@ -1,16 +1,16 @@
 // '아이 성장' 화면. 안쪽 메뉴 넷: 지금(또래와 비교), 변화(등수와 성장 곡선), 앞으로(예상 키), 기록
 import * as C from './calc.js';
 import { ico, ill, bi } from './img.js';
-import { $, n1, S, save, toast, num, DATE, field, choice, onChoice, val, mark, crowd, today, dateField, dateVal, bindDate, newKid, kidName, josa, daysSince, addDays } from './state.js';
+import { $, n1, S, save, toast, num, DATE, field, choice, onChoice, val, mark, today, dateField, dateVal, bindDate, newKid, kidName, josa, daysSince, addDays } from './state.js';
 import { kidCard } from './view-card.js';
 import { sheet, closeSheet } from './ui.js';
 import { scene } from './figure.js';
-import { lineup, people } from './rank-art.js';
+import { hill, lineup, people } from './rank-art.js';
 import { curve, ranks, ageText, NAME, UNIT, SIDE } from './grow-chart.js';
 
 const PARTS = [['now', '지금'], ['change', '변화'], ['next', '앞으로'], ['list', '기록']], KINDS = ['height', 'weight', 'bmi'], Y0 = new Date().getFullYear();
 // part: 보고 있는 메뉴, picked: 보고 있는 기록, mate: 겹쳐 볼 다른 아이, at: '앞으로'에서 보고 있는 나이(개월)
-let part = 'now', metric = 'height', picked = null, look = 'dots', range = 'near', mate = null, at = null, playing = 0;
+let part = 'now', metric = 'height', picked = null, look = 'hill', range = 'near', mate = null, at = null, playing = 0;
 export const resetGrow = () => { part = 'now'; picked = mate = at = null };
 const stop = () => { clearTimeout(playing); playing = 0 };
 
@@ -56,8 +56,8 @@ function now(G) {
   const alarm = (bad.length ? `<div class="note warn galarm"><b>살펴볼 점</b><ul>${bad.map(t => `<li>${t}</li>`).join('')}</ul>${W.length ? `<p>한 해에 4cm보다 적게 자라거나 성장 곡선에서 계속 내려가면 병원 검사가 필요하다고 해요. ${KDCA}</p>` : ''}</div>` : '') + r.notes.filter(n => n.k !== 'warn').map(n => `<p class="note">${n.t}</p>`).join('');
   const less = o.rank - 1, more = 100 - o.rank, [big, small] = SIDE[k];
   const detail = `<div class="card"><h2>${NAME[k]}, 또래 100명과 비교</h2><p class="sub">개월 수가 같은 한국 ${kidWord(G)} 100명을 ${big} 순서로 세웠어요. <b>1등이 가장 ${KW[k][0]}, 100등이 가장 ${KW[k][1]}.</b></p>
-    <div class="lookp">${choice('gLook', [['dots', '점 100개'], ['line', '줄 세우기']], look, '등수 그림 모양')}</div>${look === 'line' ? `<div class="chart" id="gLine"></div><p class="sub dotnote">${people(k, it.m) ? `점선이 ${who(G)}의 키예요. 키 차이는 실제 비율 그대로예요. 아래 숫자는 등수와 키(cm)예요.` : `막대 하나가 아이 한 명이에요. <b>주황색</b>이 ${josa(who(G), '이에요', '예요')}. 점선은 또래 중간(${n1(o.median)}${unit})이에요.`}</p>` : `<div class="crowd">${crowd(o.rank, `${NAME[k]} 100명 중 ${o.rank}등`)}<div><p class="big">${o.rank}등<small>/ 100명</small></p><p class="sub">점 100개가 또래 100명이에요. <b>큰 점</b>이 ${who(G)}, 왼쪽 위가 1등이에요.</p></div></div>`}
-    <div class="gm-bar" role="img" aria-label="${NAME[k]} ${say(k, o.pct)}. 100명 중 ${o.rank}등"><i style="left:${Math.min(98, Math.max(2, o.pct))}%"></i></div><div class="gm-scale"><span>${small} 쪽</span><span>또래 중간</span><span>${big} 쪽</span></div>
+    <div class="lookp">${choice('gLook', [['hill', '언덕'], ['line', '줄 세우기']], look, '등수 그림 모양')}</div>${look === 'line' ? `<div class="chart" id="gLine"></div><p class="sub dotnote">${people(k, it.m) ? `점선이 ${who(G)}의 키예요. 키 차이는 실제 비율 그대로예요. 아래 숫자는 등수와 키(cm)예요.` : `막대 하나가 아이 한 명이에요. <b>주황색</b>이 ${josa(who(G), '이에요', '예요')}. 점선은 또래 중간(${n1(o.median)}${unit})이에요.`}</p>` : `<div class="chart" id="gHill"></div><p class="sub dotnote">많은 아이가 모인 곳일수록 언덕이 높아요. ${josa(who(G), '이', '가')} 서 있는 곳이 지금 자리예요.</p>`}
+    ${look === 'hill' ? '' : `<div class="gm-bar" role="img" aria-label="${NAME[k]} ${say(k, o.pct)}. 100명 중 ${o.rank}등"><i style="left:${Math.min(98, Math.max(2, o.pct))}%"></i></div><div class="gm-scale"><span>${small} 쪽</span><span>또래 중간</span><span>${big} 쪽</span></div>`}
     <p class="sub gm-t">100명 중 ${less}명이 더 ${KW[k][0]}, ${more}명이 더 ${KW[k][1]}.${k === 'bmi' ? ' 체질량지수(BMI)는 몸무게(kg)를 키(m)로 두 번 나눈 값이에요.' : ''}</p></div>`;
   return `<div>${hero}${alarm}${talk(G, it)}</div><div>${detail}</div>`;
 }
@@ -147,6 +147,7 @@ export function growChart() {
   const G = S.grow, it = G.items[picked]; if (!it) return; const name = who(G), K = S.kids[mate], m = K && { G: K, name: kidName(K, mate) }, o = { G, kind: metric, on: picked, name, mate: m };
   if ($('#gScene')) { const h = C.lmsAt('height', G.sex, it.m)[1]; scene($('#gScene'), [{ cm: it.cm, m: it.m, sex: G.sex, name: who(G), alt: '우리 아이' }, { cm: h, m: it.m, sex: G.sex, name: '또래 중간', soft: true }], { h: 236 }) }
   if ($('#gLine')) { const r = rankAll(G, it), k = r[metric] ? metric : KINDS.find(q => r[q]); lineup($('#gLine'), { G, kind: k, p: C.track(G, k).find(p => p.i === picked), name: short(G) }) }
+  if ($('#gHill')) { const r = rankAll(G, it), k = r[metric] ? metric : KINDS.find(q => r[q]), W = { height: ['더 커요', '더 작아요'], weight: ['더 무거워요', '더 가벼워요'], bmi: ['더 높아요', '더 낮아요'] }[k]; hill($('#gHill'), { G, kind: k, p: { ...C.track(G, k).find(p => p.i === picked), cm: it.cm }, name: short(G), word: W, side: SIDE[k] }) }
   if ($('#gRank')) ranks($('#gRank'), o); if ($('#gChart')) curve($('#gChart'), { ...o, range }); if ($('#gStage')) drawNext(G);
 }
 
