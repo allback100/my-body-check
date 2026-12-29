@@ -35,7 +35,7 @@ export function clean(s) {
   const o = {
     tab: 'body', me: { sex: 'M', age: null, cm: null, kg: null, pbf: null, smm: null, seg: { lean: {}, fat: {} } },
     fit: { group: 'general', items: [], log: [] }, kids: [], kid: 0, grow: null,
-    hist: [], bk: '', face: null, goal: null, demo: false,
+    hist: [], bk: '', face: null, goal: null, demo: false, later: '', adults: [{ name: '' }], adult: 0,
   };
   const cleanKids = a => { o.kids = (a.length ? a : [{}]).slice(0, 6).map(cleanKid); o.kid = Math.min(num(s?.kid, 0, 5) | 0, o.kids.length - 1); o.grow = o.kids[o.kid]; return o };
   if (!s || typeof s !== 'object') return cleanKids([]);
@@ -55,12 +55,30 @@ export function clean(s) {
   const seen = new Set();
   for (const i of Array.isArray(s.hist) ? s.hist.slice(-300) : []) { const r = cleanMe(i); if (r && DATE.test(i?.d) && !seen.has(i.d)) { seen.add(i.d); o.hist.push({ d: i.d, ...r }) } }
   o.hist.sort((a, b) => a.d < b.d ? -1 : 1);
-  if (DATE.test(s.bk)) o.bk = s.bk;
+  if (DATE.test(s.bk)) o.bk = s.bk; if (DATE.test(s.later)) o.later = s.later;
   o.demo = s.demo === true && !o.hist.length;
   o.face = cleanFace(typeof s.face === 'string' ? { img: s.face, ...s.tone } : s.face);
   if (s.goal && typeof s.goal === 'object') { const kg = num(s.goal.kg, 20, 250), pbf = num(s.goal.pbf, 3, 60), F = s.goal.from || {}, fk = num(F.kg, 15, 300), fp = num(F.pbf, 3, 65); if (kg != null && pbf != null && fk != null && fp != null && DATE.test(F.d)) o.goal = { kg, pbf, from: { d: F.d, kg: fk, pbf: fp } } }
+  // 어른 여러 명(2.3 부터). 지금 보는 사람의 기록은 늘 바깥(me·fit·hist·goal·face)에 있고, 나머지 사람은 adults 안에 넣어 둔다
+  if (Array.isArray(s.adults) && s.adults.length) {
+    const L = s.adults.slice(0, ADULTS); o.adult = Math.min(num(s.adult, 0, ADULTS - 1) | 0, L.length - 1);
+    o.adults = L.map((a, i) => { const name = cleanName(a?.name); return i === o.adult ? { name } : { name, ...own(clean(own(a || {}))) } });
+  }
   return o;
 }
+// 어른 한 사람에게 딸린 기록
+const OWN = ['me', 'fit', 'hist', 'goal', 'face', 'later'], own = o => Object.fromEntries(OWN.map(k => [k, o[k]]));
+export const ADULTS = 4;
+export const cleanName = t => typeof t === 'string' ? t.replace(/[<>&"'`]/g, '').trim().slice(0, 8) : '';
+export const adultName = (i = S.adult) => S.adults[i].name || (i ? `가족 ${i + 1}` : '나');
+const stash = () => { if (S.demo) { S.demo = false; S.me = clean().me } S.adults[S.adult] = { name: S.adults[S.adult].name, ...own(S) } };
+const take = i => { S.adult = i; const a = S.adults[i]; Object.assign(S, own({ ...clean(), ...a })); S.adults[i] = { name: a.name } };
+export function switchAdult(i) { if (i === S.adult || !S.adults[i]) return; stash(); take(i); save() }
+export function addAdult(name, sex) { if (S.adults.length >= ADULTS) return; stash(); S.adults.push({ name: cleanName(name) }); take(S.adults.length - 1); S.me.sex = sex === 'F' ? 'F' : 'M'; save() }
+// 지금 보는 사람을 지우고 첫 사람으로 돌아간다. 마지막 한 사람은 지우지 않는다
+export function dropAdult() { if (S.adults.length < 2) return; S.adults.splice(S.adult, 1); take(0); save() }
+export const addDays = (d, n) => { const [y, m, q] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, q + n)); return t.toISOString().slice(0, 10) };
+export const daysSince = d => Math.round((Date.parse(today()) - Date.parse(d)) / 864e5);
 const HEX = /^#[0-9a-f]{6}$/;
 const JPG = (s, max) => typeof s === 'string' && s.length <= max && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s), ints = (a, n, lo, hi) => Array.isArray(a) && a.length === n && a.every(v => Number.isFinite(v) && v >= lo && v <= hi) ? a.map(Math.round) : null;
 /* 등록한 얼굴: 얼굴 둘레 사진(img, 한 변 n), 얼굴 점 468개(L, x·y·z 를 만 배), 머리카락·살 자리(seg), 사진 밖으로 나간 폭(out), 작은 그림(pic), 피부색·머리색, 머리 모양.
@@ -73,13 +91,14 @@ function cleanFace(f) {
 }
 function cleanKid(g) {
   g = g && typeof g === 'object' ? g : {};
-  const k = { name: typeof g.name === 'string' ? g.name.replace(/[<>&"'`]/g, '').trim().slice(0, 8) : '', sex: g.sex === 'F' ? 'F' : 'M', birth: DATE.test(g.birth) ? g.birth : '', by: g.by === 'months' ? 'months' : 'date', pa: num(g.pa, 120, 230), ma: num(g.ma, 120, 230), items: [] };
+  const k = { name: cleanName(g.name), sex: g.sex === 'F' ? 'F' : 'M', birth: DATE.test(g.birth) ? g.birth : '', by: g.by === 'months' ? 'months' : 'date', pa: num(g.pa, 120, 230), ma: num(g.ma, 120, 230), items: [] };
   for (const i of Array.isArray(g.items) ? g.items.slice(0, 240) : []) {
     const r = { m: num(i?.m, 0, 227), cm: num(i?.cm, 30, 220), kg: num(i?.kg, 1, 200) };
     // d: 잰 날(1.12 부터). 생년월일과 함께 있으면 나이는 늘 이 날짜로 다시 계산한다
     if (DATE.test(i?.d)) { r.d = i.d; const q = k.birth ? C.monthsBetween(k.birth, i.d) : -1; if (q >= 0 && q <= 227) r.m = q }
     if (r.m != null && (r.cm || r.kg)) k.items.push(r);
   }
+  if (DATE.test(g.later)) k.later = g.later;
   if (!k.items.length) k.by = 'date'; // 첫 기록은 생년월일로 넣는 쪽을 먼저 보여 준다
   k.items.sort((a, b) => a.m - b.m); return k;
 }

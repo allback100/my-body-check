@@ -94,7 +94,7 @@ let key = 0, cache = null;
 export const faceTone = () => S.face?.skin || S.face?.hair ? S.face : null;
 export const faceStyle = () => S.face && S.face.style !== 'auto' ? S.face.style : undefined;
 export async function faceMap() {
-  const f = S.face; if (!f) { cache = null; forget(); return null } if (!f.L && !f.pts) return null; if (cache?.src === f.img && cache.seg === f.seg) return cache.out;
+  const f = S.face; if (!f) { cache = null; if (!S.adults.some(a => a.face)) forget(); return null } if (!f.L && !f.pts) return null; if (cache?.src === f.img && cache.seg === f.seg) return cache.out;
   const had = await kept(f); if (had) { cache = { src: f.img, seg: f.seg, out: had }; if (!had.fine) finer(f); return had }
   const { o, L, seg, edge } = await opened(f), out = await first(o, L, seg, edge);
   cache = { src: f.img, seg: f.seg, out }; keep(f, out); finer(f); return out;

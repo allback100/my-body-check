@@ -2,8 +2,9 @@
 import { $, n1, S, clean, save, reset, toast, choice, onChoice, seedHist, today, saveFile } from './state.js';
 import { stageOn } from './view-body.js';
 import { ico, bi, IMG } from './img.js';
-import { faceSheet, facePic, faceTip } from './face.js';
+import { faceSheet, facePic, faceTip, forget } from './face.js';
 import { checkUpdate } from './update.js';
+import { peopleCard, bindPeople } from './view-people.js';
 
 /* global __VERSION__ */
 const A = window.AppSettings;
@@ -34,7 +35,8 @@ const device = () => `화면 정보: 폭 ${innerWidth}px, 배율 ${n1(devicePixe
 export const showDevice = () => { const e = $('#device'); if (e) e.textContent = device() };
 
 /* 백업 파일 */
-const summary = s => [s.me.cm && '내 몸 정보', s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
+const filled = a => !!(a.me?.cm || a.hist?.length || a.fit?.items.length);
+const summary = s => [s.me.cm && (s.adult ? '몸 정보' : '내 몸 정보'), s.adults.some(filled) && `다른 가족 ${s.adults.filter(filled).length}명`, s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
 // 파일 내용을 검사해서 쓸 수 있는 기록만 돌려준다. 이 앱의 파일이 아니면 null
 export function readBackup(text) {
   let o; try { o = JSON.parse(text) } catch { return null }
@@ -59,7 +61,7 @@ async function backup() {
 }
 async function restore(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const box = $('#ask'), d = f.size < 2e6 ? readBackup(await f.text()) : null;
+  const box = $('#ask'), d = f.size < 9e6 ? readBackup(await f.text()) : null;
   if (!d) { box.innerHTML = '<p class="err" role="alert">내몸체크 백업 파일이 아니거나 기록이 비어 있어요. 다른 파일을 골라 주세요.</p>'; return }
   box.innerHTML = `<div class="note" role="alert">파일에 ${summary(d)}가 들어 있어요. ${summary(S) ? '불러오면 지금 기록은 지워지고 이 내용으로 바뀌어요.' : ''}<div class="btns"><button class="btn2" id="yes">불러오기</button><button class="btn2" id="no">취소</button></div></div>`;
   $('#no').onclick = () => { box.textContent = '' };
@@ -68,7 +70,7 @@ async function restore(e) {
 
 export function renderSet() {
   const now = A.get(), row = (k, label, note = '') => `<div class="set"><b>${{ text: ico('size'), start: ico('home') }[k] || ''}${label}</b>${choice('s-' + k, A.OPT[k], now[k], label).replace('class="choice"', `class="choice n${A.OPT[k].length}"`)}${note && `<p class="sub">${note}</p>`}</div>`;
-  $('#p-info').innerHTML = `<div class="card"><h2>내 얼굴${ico('face')}</h2><div class="facerow">${S.face ? `<img class="facepic" src="${facePic()}" alt="등록한 얼굴">` : ''}<p class="sub">${S.face ? faceTip() || '3D 몸에 이 얼굴과 머리 모양을 입혔어요.' : '사진 한 장으로 3D 몸에 내 얼굴을 입힐 수 있어요.'}</p></div><button type="button" class="btn2 full" id="setFace">${S.face ? '얼굴 바꾸기' : '얼굴 등록하기'}</button></div><div class="card"><h2>화면${ico('moon')}</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
+  $('#p-info').innerHTML = `<div class="card"><h2>내 얼굴${ico('face')}</h2><div class="facerow">${S.face ? `<img class="facepic" src="${facePic()}" alt="등록한 얼굴">` : ''}<p class="sub">${S.face ? faceTip() || '3D 몸에 이 얼굴과 머리 모양을 입혔어요.' : '사진 한 장으로 3D 몸에 내 얼굴을 입힐 수 있어요.'}</p></div><button type="button" class="btn2 full" id="setFace">${S.face ? '얼굴 바꾸기' : '얼굴 등록하기'}</button></div>${peopleCard()}<div class="card"><h2>화면${ico('moon')}</h2>${row('theme', '화면색')}${row('text', '글자 크기', '글자, 버튼, 3D 화면은 화면 크기에 맞춰 저절로 조절돼요.')}${row('start', '앱을 열 때 처음 보는 화면')}</div>
   <div class="card"><h2>기록 관리${ico('lock')}</h2><p class="sub">입력한 값과 얼굴 사진은 이 기기에만 저장되고 어디로도 보내지 않아요. 기기를 바꾸거나 앱을 지우기 전에 백업 파일을 만들어 두세요. 백업 파일에는 얼굴 사진도 들어 있어요.</p>
   ${stale() ? `<p class="note">${ico('import')}${S.bk ? `마지막 백업이 ${S.bk.replaceAll('-', '.')}이에요.` : '아직 백업한 적이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라지니 백업 파일을 만들어 두세요.</p>` : ''}
   <div class="btns col"><button class="btn2" id="save">${bi('export')}백업 파일 만들기</button><button class="btn2" id="load">${bi('import')}백업 파일 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></div><div id="ask"></div>
@@ -77,7 +79,7 @@ export function renderSet() {
   <p class="note">건강 상태를 진단하는 앱이 아니에요. 몸에 이상이 있거나 아이 성장이 걱정되면 병원에서 확인하세요.</p><p class="sub">${link('https://allback100.github.io/my-body-check/privacy.html', '개인정보처리방침')}</p><p class="sub" id="device" style="margin-top:12px"></p></div>`;
   showDevice();
   for (const k in A.OPT) onChoice('s-' + k, v => A.set(k, v));
-  $('#setFace').onclick = faceSheet; $('#upd').onclick = () => checkUpdate(true);
+  bindPeople(refresh); $('#setFace').onclick = faceSheet; $('#upd').onclick = () => checkUpdate(true);
   $('#save').onclick = backup;
   $('#load').onclick = () => $('#file').click();
   $('#file').onchange = restore;
@@ -85,6 +87,6 @@ export function renderSet() {
   $('#wipe').onclick = e => {
     const b = e.currentTarget.querySelector('span');
     if (!sure) { b.textContent = '한 번 더 누르면 모두 지워요'; sure = setTimeout(() => { sure = 0; b.textContent = '입력한 값 모두 지우기' }, 4000); return }
-    clearTimeout(sure); reset('info'); refresh(); toast('모두 지웠어요');
+    clearTimeout(sure); reset('info'); forget(); refresh(); toast('모두 지웠어요');
   };
 }

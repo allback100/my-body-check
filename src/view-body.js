@@ -8,9 +8,10 @@ import * as C from './calc.js';
 import { readSheet } from './ocr.js';
 import { foundNames } from './sheet.js';
 import { openMix } from './view-mix.js';
-import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark, today, DATE, putHist, dateField, dateVal, bindDate } from './state.js';
+import { $, n1, SEX, S, save, ready, toast, josa, ageBand, num, LIM, SEGLIM, field, choice, onChoice, val, mark, today, DATE, putHist, daysSince, addDays, adultName, dateField, dateVal, bindDate } from './state.js';
 import { renderHist, bindHist, initHist } from './view-hist.js';
 import { ico, ill, bi, IMG } from './img.js';
+import { bodyCard } from './view-card.js';
 
 const PALS = {
   light: { '-2': '#1b64be', '-1': '#84b9f3', 0: '#c4ccd1', 1: '#f9b48d', 2: '#e0621f' },
@@ -138,13 +139,13 @@ export function renderBody() {
   for (const b of $('#bMenu').children) b.setAttribute('aria-pressed', b.dataset.v === menu);
   timeline();
   const m = S.me, r = C.body(m), el = $('#bodyOut');
-  if (menu === 'sum') { el.innerHTML = summary(m, r) + coach(m, r); el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => coachGo(b.dataset.go)) }
+  if (menu === 'sum') { el.innerHTML = remind() + summary(m, r) + coach(m, r); el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => coachGo(b.dataset.go)); $('#bCard').onclick = bodyCard; $('#rNow')?.addEventListener('click', openForm); $('#rLater')?.addEventListener('click', () => { S.later = addDays(today(), 14); save(); renderBody(); toast('2주 뒤에 다시 알려 드릴게요') }) }
   else if (menu === 'part') { el.innerHTML = parts(r); $('#segAdd')?.addEventListener('click', openForm) }
   else if (menu === 'hist') { el.innerHTML = renderHist(); bindHist() }
   else goalView(m, r);
 }
 // 화면 맨 위의 큰 제목과 한 줄 설명
-export const bodyTitle = () => ready() ? [headline(C.body(S.me)), `남이 보는 내 몸이에요. ${ageBand(S.me.age)} ${SEX[S.me.sex]} 100명과 견줬어요.`] : ['내 몸은 어떤 모습일까요?', '인바디 숫자를 넣으면 3D로 보여 드려요.'];
+export const bodyTitle = () => ready() ? [headline(C.body(S.me)), `${S.adult ? `${adultName()}님의 몸이에요.` : '남이 보는 내 몸이에요.'} ${ageBand(S.me.age)} ${SEX[S.me.sex]} 100명과 견줬어요.`] : ['내 몸은 어떤 모습일까요?', '인바디 숫자를 넣으면 3D로 보여 드려요.'];
 export function menuTo(v) {
   const was = menu; menu = v; if (v !== 'goal') preview = null; if (v === 'goal') { at = null; look(false) }
   renderBody(); if ((v === 'goal') !== (was === 'goal')) requestAnimationFrame(resizeStage); if (was === 'goal' || v === 'goal' || was === 'part' || at !== null) drawBody(true);
@@ -156,7 +157,7 @@ function summary(m, r) {
   <div><dt>체지방량</dt><dd><b>${r.fatty.rank}등</b><small>${n1(r.fat)}kg, 같은 키 평균 ${n1(r.fatty.avg)}kg</small></dd></div>
   <div><dt>체질량지수(BMI)</dt><dd><b>${n1(r.bmi)}</b><small>${kid ? '아이 성장 탭에서 순위를 볼 수 있어요' : bmiText(r.bmi) + ' (대한비만학회)'}</small></dd></div>
   <div><dt>체지방률</dt><dd><b>${n1(m.pbf)}%</b><small>${kid ? '아이는 성인 표준과 달라요' : `인바디 표준 ${m.sex === 'M' ? '10~20' : '18~28'}%`}</small></dd></div>
-  ${r.smmPct ? `<div><dt>체중 중 골격근 비율</dt><dd><b>${n1(r.smmPct)}%</b><small>18~39세 평균 ${m.sex === 'M' ? '43.5' : '38.0'}%</small></dd></div>` : ''}</dl></div>`;
+  ${r.smmPct ? `<div><dt>체중 중 골격근 비율</dt><dd><b>${n1(r.smmPct)}%</b><small>18~39세 평균 ${m.sex === 'M' ? '43.5' : '38.0'}%</small></dd></div>` : ''}</dl>${S.demo ? '<span id="bCard" hidden></span>' : `<button type="button" class="btn2 full" id="bCard">${bi('export')}한 장으로 저장하기</button>`}</div>`;
 }
 function parts(r) {
   let h = '';
@@ -170,15 +171,19 @@ function parts(r) {
   return h;
 }
 
+/* 다시 재기 알림: 마지막으로 잰 지 30일이 지나면 맨 위에 보여 준다 */
+function remind() {
+  const l = S.hist.at(-1), n = l ? daysSince(l.d) : 0; if (S.demo || n < 30 || S.later > today()) return '';
+  return `<div class="note rem" role="status"><p>인바디를 잰 지 ${n}일 지났어요. 한 달에 한 번쯤 재면 변화를 보기 좋아요.</p><div class="btns"><button type="button" class="btn2" id="rNow">새로 넣기</button><button type="button" class="btn2" id="rLater">2주 뒤에</button></div></div>`;
+}
 /* 오늘의 한마디: 지금 값에서 가장 쓸모 있는 것 셋만 골라 해당 화면으로 보낸다 */
 function coach(m, r) {
-  const T = [], H = S.hist, a = H.at(-2), days = Math.round((Date.parse(today()) - Date.parse(H.at(-1)?.d || today())) / 864e5);
+  const T = [], H = S.hist, a = H.at(-2);
   if (S.goal && m.age >= 19) { const p = progress(m); T.push([p >= 100 ? '목표에 닿았어요!' : `목표까지 ${p}% 왔어요`, p >= 100 ? '새 목표를 정해 볼까요?' : `${n1(m.kg)}kg → ${n1(S.goal.kg)}kg, 체지방률 ${n1(m.pbf)}% → ${n1(S.goal.pbf)}%`, 'goal', p]) }
   else if (m.age >= 19) T.push(['목표 몸을 3D로 미리 볼까요?', '체중과 체지방률을 정하면 지금 몸과 나란히 보여 드려요.', 'goal']);
   if (a) { const f = m.kg * m.pbf / 100 - a.kg * a.pbf / 100, l = (m.kg - a.kg) - f, w = v => `${n1(Math.abs(v))}kg ${v > 0 ? '늘고' : '줄고'}`, e = v => `${n1(Math.abs(v))}kg ${v > 0 ? '늘었어요' : '줄었어요'}`; T.push([f < -.05 && l >= -.05 ? '좋은 변화예요' : f > .05 && l < -.05 ? '근육이 빠지고 지방이 늘었어요' : '지난번과 비교하면', `지방 ${w(f)}, 지방을 뺀 무게 ${e(l)}.`, 'hist']) }
   const b = r.balance.find(x => x.state === 'clear'); if (b) T.push([`${b.side}${b.part}에 근육이 몰려 있어요`, `좌우 차이가 ${n1(Math.abs(b.diff))}%예요. 부위별 화면에서 확인해 보세요.`, 'part']);
   else if (!r.hasLean) T.push(['팔다리 근육도 비교할 수 있어요', '인바디 결과지의 부위별 값을 넣어 보세요.', 'form']);
-  if (days > 45) T.push([`인바디를 잰 지 ${days}일 됐어요`, '새로 재면 변화를 볼 수 있어요.', 'form']);
   if (!S.face) T.push(['3D 몸에 내 얼굴을 입혀 보세요', '사진 한 장이면 돼요.', 'face']);
   else if (faceOld()) T.unshift(['얼굴 사진을 한 번 다시 골라 주세요', '더 선명하고 닮은 얼굴로 바꿔 드려요.', 'face']);
   return `<div class="card"><h2>오늘의 한마디</h2><ul class="coach">${T.slice(0, 3).map(([t, d, g, p]) => `<li><button type="button" data-go="${g}">${ico({ goal: 'goal', hist: 'folder', part: 'look', form: 'inbody', face: 'face' }[g])}<span><b>${t}</b><small>${d}</small>${p != null ? `<i class="pg"><i style="width:${Math.max(3, Math.min(100, p))}%"></i></i>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></li>`).join('')}</ul></div>`;
@@ -320,7 +325,7 @@ export function initBody(onSave) {
   }, 30);
 }
 // 저장된 값을 모두 지웠을 때 색칠 방식도 처음으로
-export function resetMode() { mode = 'look'; menu = 'sum'; at = preview = null; $('#cmp').checked = $('#boost').checked = false; for (const x of $('#paint').children) x.setAttribute('aria-pressed', x.dataset.v === 'look') }
+export function resetMode() { mode = 'look'; menu = 'sum'; at = preview = fmap = null; $('#cmp').checked = $('#boost').checked = false; for (const x of $('#paint').children) x.setAttribute('aria-pressed', x.dataset.v === 'look') }
 
 /* 결과지 사진으로 입력칸 채우기. 계산은 사용자가 확인하고 버튼을 눌렀을 때만 한다 */
 async function fromPhoto(file) {

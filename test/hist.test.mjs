@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clean, seedHist, putHist, S, today } from '../src/state.js';
-import { merge } from '../src/ocr.js';
+import { settle } from '../src/sheet.js';
 
 const me = { sex: 'F', age: 35, cm: 162, kg: 58, pbf: 29, smm: 21, seg: { lean: {}, fat: {} } };
 
@@ -30,7 +30,7 @@ test('변화 기록: 같은 날짜는 새 값으로 바뀌고 순서가 유지�
 
 test('결과지 다시 읽기: 처음 읽은 값은 그대로, 빈 값만 채운다', () => {
   const a = { kg: 70, seg: { lean: { la: 3.1 }, fat: {} } }, b = { kg: 71, pbf: 20, age: 40, seg: { lean: { la: 9, ra: 3.2 }, fat: { tr: 8 } } };
-  const r = merge(a, b);
+  const r = settle([a, b]);
   assert.equal(r.kg, 70); assert.equal(r.pbf, 20); assert.equal(r.age, 40);
   assert.deepEqual(r.seg, { lean: { la: 3.1, ra: 3.2 }, fat: { tr: 8 } });
   assert.deepEqual(a.seg.lean, { la: 3.1 });

@@ -20,7 +20,7 @@ export function scene(el, people, { h = 250, still } = {}) {
   const tall = p => Math.max(p.top || 0, p.cm), top = Math.max(...people.map(tall)); // 자의 끝
   let g = '', H = h;
   // 이름이 자리보다 길면 짧은 이름(alt)으로 바꾸고, 좁으면 단위를 뺀다(자에 cm 눈금이 있다)
-  const names = (x, y, p, anchor = 'middle', room = W) => `<text x="${f1(x)}" y="${f1(y - fs * 1.18)}" text-anchor="${anchor}" class="sc-n">${p.name.length * fs > room && p.alt || p.name}</text><text x="${f1(x)}" y="${f1(y)}" text-anchor="${anchor}" class="sc-v">${n1(p.cm)}${room < fs * 4.4 ? '' : 'cm'}</text>`;
+  const names = (x, y, p, anchor = 'middle', room = W) => `<text x="${f1(x)}" y="${f1(y - fs * 1.18)}" text-anchor="${anchor}" class="sc-n">${p.name.length * fs > room && p.alt || p.name}</text><text x="${f1(x)}" y="${f1(y)}" text-anchor="${anchor}" class="sc-v"${room < fs * 3.2 ? ` style="font-size:${f1(room / 3.2)}px"` : ''}>${n1(p.cm)}${room < fs * 4.4 ? '' : 'cm'}</text>`;
   if (lie) {
     // 누워서 재는 아기: 재는 판 그림에서 발바닥이 너비의 20.5%, 정수리가 91% 자리에 있다. 발을 자의 0에 맞추고 또래 중간은 자 위에 표시한다
     const peer = people[1], big = still ? 78 : Math.max(...people.slice(0, 2).map(p => p.cm)), S = Math.min((W - 12) / (big * 1.42), (h - 44 * k - fs * 2.7) / (big * .81)), w = me.cm / .705 * S; H = Math.round(still ? h : big * .81 * S + 44 * k + fs * 2.7);

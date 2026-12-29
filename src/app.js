@@ -9,11 +9,12 @@ import { avatar, initFace, upgrade } from './face.js';
 import { checkUpdate } from './update.js';
 import { sheet, closeSheet } from './ui.js';
 import { ico } from './img.js';
+import { peopleBar } from './view-people.js';
 
 function go(p) {
   S.tab = p;
   for (const b of document.querySelectorAll('.tabs button')) { const on = b.dataset.p === p; b.setAttribute('aria-selected', on); $('#p-' + b.dataset.p).hidden = !on }
-  avatar();
+  avatar(); peopleBar($('#people'), p === 'body' || p === 'fit', again);
   ({ body: () => { renderBody(); resizeStage() }, fit: renderFit, grow: renderGrow, info: renderSet })[p]();
   title();
 }
@@ -33,6 +34,8 @@ $('#fab').onclick = () => {
   sheet('무엇을 기록할까요?', `<div class="pick">${Object.entries(ADD).map(([k, [t, p]]) => `<button type="button" data-v="${k}">${ico(p, 'big')}<b>${t}</b></button>`).join('')}</div>`);
   $('.pick').onclick = e => { const k = e.target.closest('button')?.dataset.v; if (!k) return; closeSheet(); $('#t-' + k).click(); setTimeout(ADD[k][2], 60) };
 };
+// 사람을 바꾸거나 기록을 통째로 바꿨을 때
+function again() { resetGrow(); resetMode(); all(); loadFace() }
 let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'grow') growChart(); if (S.tab === 'body') histChart(); showDevice() }, 150) });
 addEventListener('settingschange', () => { renderBody(); drawBody(); growChart(); showDevice() });
@@ -41,7 +44,7 @@ if (start !== 'last') S.tab = start;
 initFit(all);
 initBody(all);
 // 기록을 지우거나 불러오면 보던 기록과 색칠 방식도 처음으로
-initSet(() => { resetGrow(); resetMode(); all(); loadFace() });
+initSet(again);
 // 얼굴을 새로 입히면 내 몸 화면에서 얼굴 가까이 보여 준다
 initFace(zoom => { avatar(); renderBody(); if (zoom) { go('body'); save(); scrollTo({ top: 0 }) } loadFace(zoom) }, ok => { if (ok) loadFace(); else stageCap() }); // 뒤에서 더 또렷하게 다듬는 중이거나 끝났을 때
 all();

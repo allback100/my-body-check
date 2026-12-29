@@ -1,7 +1,7 @@
 // 결과지 글자에서 값 찾기 검사. 실제 결과지 사진이 아니라, 글자 인식이 흔히 돌려주는 모양을 흉내 낸 글이다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSheet, foundNames } from '../src/sheet.js';
+import { parseSheet, foundNames, settle } from '../src/sheet.js';
 
 const KOR = `InBody
 ID 0102  신장 174.0cm  나이 35  성별 남성  검사일시 2026.12.01
@@ -99,4 +99,41 @@ test('실제 인식 글: 어둡고 그림자 진 사진', () => {
   assert.deepEqual([r.sex, r.age, r.cm, r.kg, r.smm, r.pbf], ['M', 35, 174, 78, 33, 24]);
   assert.deepEqual(r.seg.lean, { ra: 3.4, la: 3.1, tr: 26.2, rl: 9.1, ll: 8.7 });
   assert.deepEqual(r.seg.fat, {}, '못 읽은 지방 칸은 비워 둔다');
+});
+
+test('이름 아랫줄에 값이 있는 결과지, 막대그래프 눈금', () => {
+  const r = parseSheet(`InBody
+ID 신장 연령 성별 검사일시
+0102 174.5cm 35 남성 2026.12.01 10:23
+골격근 지방분석
+체중 (kg) 55 70 85 100 115 130 145 160 175 190 205
+78.0
+골격근랑 (kg) 70 80 90 100 110 120 130 140 150
+~~ EE 33.0
+비만분석
+BMI (kg/m²) 10.0 15.0 18.5 21.0 25.0 30.0 35.0
+25.6
+체지방를 (%) 0.0 5.0 10.0 15.0 20.0 25.0 30.0 35.0 40.0
+24.0
+적정체중 69.7 kg`);
+  assert.deepEqual([r.sex, r.age, r.cm, r.kg, r.smm, r.pbf], ['M', 35, 174.5, 78, 33, 24]);
+});
+test('아랫줄이 다른 항목이면 값을 가져오지 않는다', () => {
+  const r = parseSheet(`체중
+체지방량 18.7
+체지방률
+BMI 25.6
+나이
+검사일 2026.12.01`);
+  assert.deepEqual([r.kg, r.pbf, r.age], [undefined, undefined, undefined]);
+  assert.equal(parseSheet('체중 (kg) 55 70 85 100 115').kg, undefined);
+  assert.equal(parseSheet('체중 78.0 kg').kg, 78); assert.equal(parseSheet('체중 780 kg').kg, 78); assert.equal(parseSheet('체중 69 kg').kg, undefined);
+});
+
+test('계산이 서로 안 맞는 값은 넣지 않고 비워 둔다', () => {
+  const seg = { lean: {}, fat: {} }, A = { cm: 174, kg: 78, bmi: 25.8, fat: 18.7, pbf: 24, seg };
+  assert.equal(settle([{ ...A, kg: 18 }]).kg, undefined); // 78 을 18 로 잘못 읽음
+  assert.equal(settle([{ ...A, kg: 73 }, A]).kg, 78); // 두 번 가운데 맞는 쪽
+  const r = settle([{ ...A, pbf: 42 }]); assert.deepEqual([r.kg, r.pbf], [78, undefined]);
+  assert.equal(settle([{ kg: 78, fat: 18.7, seg }]).pbf, 24);
 });

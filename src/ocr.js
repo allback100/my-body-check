@@ -1,5 +1,5 @@
 // 사진 속 글자 읽기. 글자 인식 프로그램(tesseract.js)은 처음 쓸 때만 내려받고, 사진은 이 기기 안에서만 읽는다.
-import { parseSheet } from './sheet.js';
+import { readRaw, settle } from './sheet.js';
 
 const LIB = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
 let lib = null;
@@ -50,13 +50,6 @@ function binar(src) {
   return c;
 }
 const CORE = ['age', 'cm', 'kg', 'pbf'];
-// 첫 번째 결과를 그대로 두고, 비어 있는 값만 두 번째 결과로 채운다
-export function merge(a, b) {
-  const o = { ...a, seg: { lean: { ...a.seg.lean }, fat: { ...a.seg.fat } } };
-  for (const k of [...CORE, 'smm', 'sex']) if (o[k] == null && b[k] != null) o[k] = b[k];
-  for (const t of ['lean', 'fat']) for (const k in b.seg[t]) if (o.seg[t][k] == null) o.seg[t][k] = b.seg[t][k];
-  return o;
-}
 
 // file: 사진 파일, step(문구, 0~1): 진행 상황
 export async function readSheet(file, step = () => {}) {
@@ -73,16 +66,16 @@ export async function readSheet(file, step = () => {}) {
   try {
     await w.setParameters({ preserve_interword_spaces: '1' });
     const { data } = await w.recognize(img);
-    let r = { ...parseSheet(data.text), text: data.text };
+    const a = readRaw(data.text); let r = { ...settle([a]), text: data.text };
     const segN = t => Object.keys(r.seg[t]).length;
     // 기본 값이 빠졌거나 부위별 값이 일부만 읽혔으면 흑백으로 바꿔 한 번 더 읽는다
     const sn = segN('lean') + segN('fat');
     if (CORE.some(k => r[k] == null) || (sn > 0 && sn < 10)) {
       pass = 1; step('못 찾은 값을 다시 읽는 중', 0);
       const { data: d2 } = await w.recognize(binar(img));
-      const r2 = parseSheet(d2.text), score = o => CORE.filter(k => o[k] != null).length * 3 + Object.keys(o.seg.lean).length + Object.keys(o.seg.fat).length;
-      // 더 많이 읽힌 쪽을 기준으로 삼고, 빈 값만 다른 쪽에서 채운다
-      r = { ...(score(r2) > score(r) ? merge(r2, r) : merge(r, r2)), text: data.text + '\n' + d2.text };
+      const b = readRaw(d2.text), r2 = settle([b]), score = o => CORE.filter(k => o[k] != null).length * 3 + Object.keys(o.seg.lean).length + Object.keys(o.seg.fat).length;
+      // 더 많이 읽힌 쪽을 먼저 보고, 두 번 읽은 값끼리 계산이 맞는 짝을 고른다
+      r = { ...settle(score(r2) > score(r) ? [b, a] : [a, b]), text: data.text + '\n' + d2.text };
     }
     return r;
   } finally { w.terminate() }

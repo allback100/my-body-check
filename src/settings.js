@@ -10,6 +10,7 @@
   const DEF = { theme: 'device', text: 'm', start: 'last' };
   const BAR = { light: '#eaf1ee', dark: '#0f1715' }; // 폰 상단 바 색 = style.css 의 --top
   const mq = matchMedia('(prefers-color-scheme: dark)'), root = document.documentElement;
+  if (window.ReactNativeWebView) root.classList.add('inapp');
 
   // 저장된 값이 이상하면 기본값을 쓴다
   const clean = s => Object.fromEntries(Object.keys(DEF).map(k => [k, OPT[k].some(o => o[0] === s?.[k]) ? s[k] : DEF[k]]));

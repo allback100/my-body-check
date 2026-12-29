@@ -23,6 +23,7 @@ export const SAMPLES = {
     hist: [['2025-11-03', 84.6, 28.1, 31.2], ['2026-02-14', 82.2, 26.9, 31.9], ['2026-05-30', 80.15, 25.4, null], ['2026-12-01', 78, 24, 33]].map(([d, kg, pbf, smm]) => ({ d, sex: 'M', age: 35, cm: 174, kg, pbf, smm, seg: { lean: {}, fat: {} } })),
   },
   female: { me: { sex: 'F', age: 82, cm: 148.5, kg: 92.5, pbf: 48.5, smm: 18.2, seg: { lean: {}, fat: {} } }, fit: { group: 'general', items: [{ k: 'pushup', reps: 3 }] }, grow: { sex: 'F', items: [{ m: 60, kg: 18 }] } },
+  family: { me: { sex: 'F', age: 62, cm: 158, kg: 57, pbf: 31, seg: {} }, hist: [{ d: '2026-01-05', sex: 'F', age: 62, cm: 158, kg: 58, pbf: 32, seg: { lean: {}, fat: {} } }], fit: { group: 'general', items: [{ k: 'pushup', reps: 8 }] }, adult: 1, adults: [{ name: '가나다라마바사아', me: { sex: 'M', age: 35, cm: 174, kg: 78, pbf: 24 } }, { name: 'WWWWWWWW' }, { name: '', me: {} }], kids: [{ name: '첫째', sex: 'M', birth: '2019-03-20', by: 'date', items: [{ m: 75, cm: 119, kg: 22.5, d: '2025-06-25' }] }] },
   minor: { me: { sex: 'F', age: 12, cm: 152, kg: 44, pbf: 23, seg: {} }, fit: {}, grow: { sex: 'F', items: Array.from({ length: 60 }, (_, i) => ({ m: i * 3, cm: 50 + i * 1.9, kg: 3.5 + i * .75 })) } },
 };
 
@@ -93,6 +94,7 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
       d.querySelectorAll('details').forEach(x => { x.open = true });
       look(p);
       if (p === 'body') { for (const v of d.querySelector('#bMenu').hidden ? [] : ['part', 'hist', 'goal', 'sum']) { d.querySelector(`#bMenu [data-v=${v}]`).click(); await W(20); d.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '-' + v) } await pop(p, '#avaB') }
+      if (p === 'body') await pop(p, '#bCard'); if (p === 'info') for (const q of ['#setPeople [data-who=new]', '#setPeople [data-who=edit]']) await pop(p, q);
       await pop(p, '#fab');
       if (p === 'fit') await pop(p, '#fAdd1');
       if (p === 'grow') {

@@ -25,6 +25,9 @@ function describe(i, r) {
   return [C.CARDIO[i.type], `${p.join(', ')}. 심폐 점수 ${n1(r.vo2)}, 비교 집단 중간 ${n1(r.avg)}`];
 }
 
+// 한 장 요약에 쓰는 값
+export function fitCard() { if (!fitReady()) return null; const L = S.fit.items.map(i => [i, rankFit(i, S.fit.group)]), o = C.overall(L.map(x => x[1])); return o && { rank: o.rank, athlete: S.fit.group === 'athlete', rows: L.map(([i, r]) => { const [a, b] = describe(i, r); return [a, b.split(/\. |, (?:비교|일반)/)[0], r.rank] }) } }
+
 function askProfile(el) {
   const m = S.me, young = m.age != null && m.age < 14;
   el.innerHTML = `<form class="card" id="fp" novalidate><div class="illrow"><div><h2>누구와 비교할까요?</h2><p class="sub">${young ? '체력 순위는 만 14세부터 볼 수 있어요.' : '같은 성별과 나이대 사람들과 비교하려면 세 가지가 필요해요.'}</p></div>${ico('people', 'huge')}</div><div class="grid" style="margin-top:12px"><div class="wide">${choice('pSex', [['M', '남성'], ['F', '여성']], m.sex, '성별')}</div>${field('pAge', '만 나이', '세', m.age)}${field('pKg', '체중', 'kg', m.kg)}</div><p class="err" id="pErr" role="alert"></p><button class="btn">다음</button></form>`;

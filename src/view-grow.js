@@ -1,7 +1,8 @@
 // '아이 성장' 화면. 안쪽 메뉴 넷: 지금(또래와 비교), 변화(등수와 성장 곡선), 앞으로(예상 키), 기록
 import * as C from './calc.js';
-import { ico, ill } from './img.js';
-import { $, n1, S, save, toast, num, DATE, field, choice, onChoice, val, mark, crowd, today, dateField, dateVal, bindDate, newKid, kidName, josa } from './state.js';
+import { ico, ill, bi } from './img.js';
+import { $, n1, S, save, toast, num, DATE, field, choice, onChoice, val, mark, crowd, today, dateField, dateVal, bindDate, newKid, kidName, josa, daysSince, addDays } from './state.js';
+import { kidCard } from './view-card.js';
 import { sheet, closeSheet } from './ui.js';
 import { scene } from './figure.js';
 import { curve, ranks, lineup, ageText, NAME, UNIT, SIDE } from './grow-chart.js';
@@ -26,8 +27,13 @@ export function renderGrow() {
   if (picked == null || !G.items[picked]) picked = N - 1; if (mate != null && (mate === S.kid || !S.kids[mate])) mate = null;
   // 다시 그려도 누르던 단추를 잃지 않게(키보드, 화면 읽어 주는 기능)
   const f = document.activeElement, was = el.contains(f) ? f.id ? '#' + f.id : f.dataset.f ? `[data-f="${f.dataset.f}"]` : '' : '';
-  el.innerHTML = kidBar() + (N ? `<div class="seg menu gmenu" id="gMenu" role="group" aria-label="아이 성장 메뉴">${PARTS.map(([k, t]) => `<button type="button" data-v="${k}" data-f="m-${k}" aria-pressed="${k === part}">${t}</button>`).join('')}</div>` + { now, change, next, list }[part](G) : intro());
+  el.innerHTML = kidBar() + (N && part === 'now' ? remind(G) : '') + (N ? `<div class="seg menu gmenu" id="gMenu" role="group" aria-label="아이 성장 메뉴">${PARTS.map(([k, t]) => `<button type="button" data-v="${k}" data-f="m-${k}" aria-pressed="${k === part}">${t}</button>`).join('')}</div>` + { now, change, next, list }[part](G) : intro());
   bind(G, el); growChart(); if (was) el.querySelector(was)?.focus({ preventScroll: true });
+}
+// 다시 재기 알림: 마지막으로 잰 지 6개월이 지나면 보여 준다(만 18세까지)
+function remind(G) {
+  const d = G.items.at(-1).d, n = d ? daysSince(d) : 0; if (n < 180 || G.later > today() || (G.birth && C.monthsBetween(G.birth, today()) > 227)) return '';
+  return `<div class="note rem" role="status"><p>${josa(who(G), '을', '를')} 잰 지 ${Math.floor(n / 30.4)}개월 지났어요. 3~6개월마다 재면 자라는 속도를 볼 수 있어요.</p><div class="btns"><button type="button" class="btn2" id="grNow">새로 넣기</button><button type="button" class="btn2" id="grLater">한 달 뒤에</button></div></div>`;
 }
 // 화면 맨 위의 큰 제목과 한 줄 설명(가장 마지막 기록)
 export function growTitle() {
@@ -121,7 +127,7 @@ function list(G) {
   }).reverse().join('');
   const a = G.items[0], b = G.items[N - 1], g = [a.cm && b.cm && `키 <b>${signed(b.cm - a.cm, 'cm')}</b>`, a.kg && b.kg && `몸무게 <b>${signed(b.kg - a.kg, 'kg')}</b>`].filter(Boolean).join(', ');
   const sum = N > 1 && g ? `<div class="card"><h2>지금까지 이만큼 자랐어요${ico('family')}</h2><p class="gsum">${ageText(a.m)}부터 ${ageText(b.m)}까지 ${g}</p></div>` : '';
-  return `<div><div class="card"><h2>기록 ${N}개${ico('folder')}</h2><p class="sub">누르면 그때의 등수를 자세히 볼 수 있어요.${N > 1 ? ' 색이 있는 숫자는 바로 앞 기록보다 늘어난 양이에요.' : ''}</p>${rows}</div></div><div>${sum}<div class="card"><h2>키를 정확히 재려면${ico('measure')}</h2>${TIPS}</div></div>`;
+  return `<div><div class="card"><h2>기록 ${N}개${ico('folder')}</h2><p class="sub">누르면 그때의 등수를 자세히 볼 수 있어요.${N > 1 ? ' 색이 있는 숫자는 바로 앞 기록보다 늘어난 양이에요.' : ''}</p><button type="button" class="btn2 full" id="gCard" style="margin-top:10px">${bi('export')}한 장으로 저장하기</button>${rows}</div></div><div>${sum}<div class="card"><h2>키를 정확히 재려면${ico('measure')}</h2>${TIPS}</div></div>`;
 }
 const TIPS = '<ul class="gwhat"><li>3~6개월마다, 되도록 비슷한 아침 시간에 재요. 키는 저녁이 되면 조금 줄어요.</li><li>신발과 양말을 벗고 머리 장식을 풀어요.</li><li>뒤꿈치·엉덩이·등을 벽에 붙이고 정면을 봐요. 두 번 재서 비슷하면 가운데 값을 써요.</li><li>두 돌 전에는 눕혀서 재요.</li></ul>';
 
@@ -130,7 +136,7 @@ function bind(G, el) {
   const on = (s, f) => $(s)?.addEventListener('click', f), each = (k, f) => el.querySelectorAll(`[data-${k}]`).forEach(b => b.addEventListener('click', () => f(b.dataset[k])));
   each('kid', v => { S.kid = +v; S.grow = S.kids[S.kid]; picked = mate = at = null; save(); renderGrow() }); on('#kidNew', () => kidSheet(true)); on('#kidEdit', () => kidSheet(false));
   $('#gMenu')?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) goTo(b.dataset.v) });
-  for (const s of ['#gAdd1', '#gAdd2']) on(s, () => openGrow()); on('#gPrev', () => { picked--; renderGrow() }); on('#gNext', () => { picked++; renderGrow() }); on('#fuBtn', parents);
+  for (const s of ['#gAdd1', '#gAdd2']) on(s, () => openGrow()); on('#gPrev', () => { picked--; renderGrow() }); on('#gNext', () => { picked++; renderGrow() }); on('#fuBtn', parents); on('#gCard', kidCard); on('#grNow', () => openGrow()); on('#grLater', () => { G.later = addDays(today(), 30); save(); renderGrow(); toast('한 달 뒤에 다시 알려 드릴게요') });
   each('tile', v => { metric = v; renderGrow() }); each('go', talkTo); each('mate', v => { mate = mate === +v ? null : +v; renderGrow() }); each('see', v => { picked = +v; goTo('now'); scrollTo({ top: 0, behavior: 'smooth' }) }); each('fix', v => openGrow(+v));
   if ($('#gLook')) onChoice('gLook', v => { look = v; renderGrow() }); if ($('#gMet')) onChoice('gMet', v => { metric = v; renderGrow(); $(`#gMet [data-v=${v}]`)?.focus({ preventScroll: true }) }); if ($('#gRange')) onChoice('gRange', v => { range = v; growChart() });
   on('#gMoreB', e => { $('#gMore').hidden = false; e.currentTarget.remove() }); on('#gPlay', () => play(G)); $('#gAge')?.addEventListener('input', e => { stop(); at = +e.target.value; drawNext(G) });
