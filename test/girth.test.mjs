@@ -1,0 +1,10 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import b64 from '../src/data/body.b64.js';
+import { loadBody, solveBody, lowerArms } from '../src/mesh.js'; import { body, bodyShape } from '../src/calc.js'; import { girths, GIRTH } from '../src/girth.js';
+const B = await loadBody(b64), of = (sex, age, cm, kg, pbf, seg = {}) => { const i = { sex, age, cm, kg, pbf, seg }; return solveBody(B, bodyShape(i, body(i))).P }, cm = (P, s = 'l') => Object.fromEntries(Object.entries(girths(B, P, s)).map(([k, g]) => [k, g?.cm]));
+test('둘레 여섯 곳이 모두 나오고 사람 몸다운 범위다', () => { for (const a of [['M', 35, 174, 78, 24], ['F', 35, 161, 57, 29], ['M', 25, 185, 62, 9], ['F', 82, 148.5, 92.5, 48.5], ['M', 40, 170, 130, 42], ['F', 12, 152, 44, 23], ['M', 7, 122, 24, 16]]) {
+  const g = cm(of(...a)), bmi = a[3] / (a[2] / 100) ** 2; for (const [k] of GIRTH) assert.ok(g[k] > 8 && g[k] < 190, `${a} ${k} ${g[k]}`);
+  assert.ok(g.hip > g.thigh * 1.3 && g.thigh > g.calf && g.calf > g.arm * .75 && g.chest > g.arm * 2, `${a} ${JSON.stringify(g)}`); assert.ok(g.waist / a[2] > .33 + (bmi - 15) * .006, `${a} 허리 ${g.waist}`) } });
+test('174cm 78kg 남자의 둘레는 알려진 평균 범위', () => { const g = cm(of('M', 35, 174, 78, 24)); for (const [k, a, b] of [['chest', 92, 106], ['waist', 80, 94], ['hip', 94, 106], ['arm', 28, 36], ['thigh', 52, 63], ['calf', 34, 42]]) assert.ok(g[k] >= a && g[k] <= b, `${k} ${g[k]}`) });
+test('살이 찌면 모든 둘레가 커지고, 지방이 줄면 허리가 준다', () => { const a = cm(of('M', 35, 174, 70, 18)), b = cm(of('M', 35, 174, 95, 30)); for (const [k] of GIRTH) assert.ok(b[k] > a[k], `${k} ${a[k]} ${b[k]}`); assert.ok(b.waist - a.waist > 8) });
+test('팔을 내려도 둘레가 거의 같고, 오른쪽 근육이 많으면 오른쪽이 굵다', () => { const P = of('M', 35, 174, 78, 24), a = cm(P), b = cm(lowerArms(B, P.slice(), 31)); for (const [k] of GIRTH) assert.ok(Math.abs(a[k] - b[k]) < (k === 'chest' ? 3.5 : 1.6), `${k} ${a[k]} ${b[k]}`);
+  const Q = of('M', 35, 174, 78, 24, { lean: { ra: 4.6, la: 2.5, tr: 26, rl: 10.4, ll: 7.2 } }), l = cm(Q, 'l'), r = cm(Q, 'r'); assert.ok(r.arm > l.arm + 1 && r.thigh > l.thigh + 1, JSON.stringify([l, r])) });

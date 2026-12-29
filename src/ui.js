@@ -8,7 +8,7 @@ if (typeof window !== 'undefined') {
   addEventListener('popstate', back);
   addEventListener('keydown', e => { if (e.key === 'Escape' && now) closeSheet() });
 }
-const rest = on => { for (const e of document.querySelectorAll('header.top,main,nav.tabs')) e.inert = on };
+export const rest = on => { for (const e of document.querySelectorAll('header.top,main,nav.tabs')) e.inert = on };
 function drop() {
   const { box, from, onClose } = now; now = null; box.remove(); rest(false); document.documentElement.classList.remove('mixing');
   onClose?.(); if (from?.isConnected) from.focus({ preventScroll: true });

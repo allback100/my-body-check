@@ -48,7 +48,7 @@ function contrast(w, e) {
   const x = lum(w.getComputedStyle(e).color), y = lum(b || 'rgb(255,255,255)'); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
 }
 
-function inspect(d, w, width, root = d.body) {
+export function inspect(d, w, width, root = d.body) {
   const out = [], name = e => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${typeof e.className === 'string' && e.className ? '.' + e.className.replace(/ /g, '.') : ''} "${(e.textContent || e.value || '').trim().slice(0, 24)}"`;
   if (d.documentElement.scrollWidth > width) out.push(`가로 넘침 ${d.documentElement.scrollWidth}`);
   for (const e of root.querySelectorAll('*')) {

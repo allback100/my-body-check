@@ -4,6 +4,7 @@ import { loadBody, solveBody } from './mesh.js';
 import { Stage } from './stage.js';
 import { faceTone, faceStyle, faceMap, faceSheet, faceOld, finishing } from './face.js';
 import { sheet, closeSheet } from './ui.js';
+import { openBig, bigOpen, placeBig, redrawBig, partAt } from './view-big.js';
 import * as C from './calc.js';
 import { readSheet } from './ocr.js';
 import { foundNames } from './sheet.js';
@@ -44,23 +45,30 @@ function shapes(m, r, boost = 1) {
 }
 const shownBody = () => ready() ? S.me : { sex: S.me.sex, age: 35, ...(S.me.sex === 'F' ? { cm: 161, kg: 57, pbf: 29 } : { cm: 174, kg: 72, pbf: 22 }) };
 
+// 크게 보기 화면이 쓰는 값: 지금 보고 있는 때의 몸과 비교 결과
+const seenNow = () => { const L = moments(), x = ready() && at != null && L[at]; return x && !x.now ? x : null };
+const big = part => {
+  if (!stage || !stage.bodies.length) return; stop();
+  openBig({ B, stage: () => stage, mode: () => mode, setMode, redraw: () => { drawBody(); placeTags() }, cmp: cmpText, avg: () => { const m = seenNow()?.m || S.me; return shapes(m, C.body(m))[1]() },
+    info: () => { if (!ready()) return null; const x = seenNow(), m = x?.m || S.me; return { m, r: C.body(m), title: x ? `${x.t}의 몸` : '' } } }, part);
+};
 export function drawBody(morph) {
   if (!stage) return;
   const { shown } = window.AppSettings.get(), known = ready(), L = moments();
   PAL = PALS[shown]; stage.theme(shown); stage.setTone(fmap?.tone || faceTone()); stage.setFace(fmap);
-  const cur = known && at != null && L[at] && !L[at].now ? L[at] : null, goal = known && menu === 'goal' && preview;
+  const cur = known && at != null && L[at] && !L[at].now ? L[at] : null, goal = known && menu === 'goal' && preview && !bigOpen();
   const m = cur && !goal ? cur.m : shownBody(), r = C.body(m), whole = mode === 'lean' ? r.lean : r.fatty;
   const colors = r => mode !== 'look' && known ? ['tr', 'la', 'ra', 'll', 'rl'].map(k => PAL[(r.seg[k][mode] || (mode === 'lean' ? r.lean : r.fatty)).level]).concat(0) : null;
   const paint = mode !== 'look' && known ? ['tr', 'la', 'ra', 'll', 'rl'].map(k => PAL[(r.seg[k][mode] || whole).level]).concat(0) : null;
-  const [me, avg] = shapes(m, r, menu === 'part' && $('#boost').checked ? 3 : 1), list = [{ ...me, paint }];
+  const [me, avg] = shapes(m, r, menu === 'part' && $('#boost').checked && !bigOpen() ? 3 : 1), list = [{ ...me, paint }];
   let names = ['나'];
   if (goal) { const g = C.goalBody(S.me, preview), q = C.body(g); list.push({ ...shapes(g, q)[0], paint: colors(q) }); names = ['지금', '목표'] }
-  else if ($('#cmp').checked) { list.unshift({ ...avg(), paint: paint && [...Array(5).fill(PAL[0]), 0] }); names = ['평균', cur ? cur.t : '나'] }
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; stage.pad = (goal ? [2.5, 1.8] : names[1] ? [4.9, 3.8] : [3.4, 3.8]).map(v => v * rem); // 위아래로 비워 둘 폭(px): 색칠 단추·이름표, 아래 보기 단추 자리
-  stage.set(list, morph);
+  else if ($('#cmp').checked && !bigOpen()) { list.unshift({ ...avg(), paint: paint && [...Array(5).fill(PAL[0]), 0] }); names = ['평균', cur ? cur.t : '나'] }
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; if (!bigOpen()) stage.pad = (goal ? [2.5, 1.8] : names[1] ? [4.9, 3.8] : [3.4, 3.8]).map(v => v * rem); // 위아래로 비워 둘 폭(px): 색칠 단추·이름표, 아래 보기 단추 자리
+  stage.set(list, morph && !bigOpen());
   putTags(known ? (goal ? C.body(C.goalBody(S.me, preview)) : r) : null, me.top, names);
   stageCap();
-  $('#stage').classList.toggle('two', list.length > 1);
+  $('#stage').classList.toggle('two', list.length > 1); $('#bigGo').hidden = !!goal; redrawBig();
 }
 export function stageCap() { $('#stageCap').textContent = !ready() ? '입력 전이라 평균 체형이에요' : finishing() ? '얼굴을 더 또렷하게 다듬는 중이에요' : '' }
 export async function loadFace(zoom) { try { fmap = await faceMap() } catch { fmap = null } if (zoom && stage) { if (menu === 'goal') menuTo('sum'); stage.view(0); look(true) } drawBody() }
@@ -290,6 +298,14 @@ export function formBody(el = $('#bodyForm')) {
   });
 }
 
+// 색칠 방식 바꾸기(모습·근육·지방)
+function setMode(v) {
+  if (v === mode && bigOpen()) return; mode = v;
+  for (const x of $('#paint').children) x.setAttribute('aria-pressed', x.dataset.v === v);
+  if (!bigOpen()) look(false); drawBody();
+  if (mode !== 'look' && !hasSeg(mode)) toast('부위별 값이 없어서 몸 전체 기준으로 칠했어요');
+}
+
 export function initBody(onSave) {
   refresh = onSave;
   $('#bMenu').innerHTML = MENU.map(([k, t]) => `<button type="button" data-v="${k}">${t}</button>`).join('');
@@ -300,11 +316,9 @@ export function initBody(onSave) {
   $('#paint').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.v !== 'look' && !ready()) { toast('인바디 정보를 먼저 입력해 주세요'); $('#fb')?.scrollIntoView({ behavior: 'smooth' }); return }
-    mode = b.dataset.v;
-    for (const x of $('#paint').children) x.setAttribute('aria-pressed', x === b);
-    look(false); drawBody();
-    if (mode !== 'look' && !hasSeg(mode)) toast('부위별 값이 없어서 몸 전체 기준으로 칠했어요');
+    setMode(b.dataset.v);
   };
+  $('#bigGo').onclick = () => big();
   $('#cmp').onchange = () => drawBody();
   $('#mixOpen').onclick = () => { if (!stage) { toast('3D 몸을 준비하는 중이에요. 잠시 뒤에 눌러 주세요'); return } $('#mixFile').click() };
   $('#mixFile').onchange = e => {
@@ -320,7 +334,8 @@ export function initBody(onSave) {
       // 등록한 얼굴은 몸을 준비하는 동안 뒤에서 다듬어, 처음부터 내 얼굴로 보이게 한다(오래 걸리면 몸 먼저 보여 준다)
       const mine = S.face ? faceMap().catch(() => null) : null;
       [B, fmap] = await Promise.all([loadBody(b64), mine && Promise.race([mine, new Promise(ok => setTimeout(ok, 2500, null))])]);
-      stage = new Stage($('#stage'), B); stage.ondraw = placeTags;
+      stage = new Stage($('#stage'), B); stage.ondraw = () => { placeTags(); placeBig() };
+      stage.ontap = (x, y) => { if (bigOpen() || $('#p-body').classList.contains('goal')) return; const p = partAt(stage, x, y); if (p) big(p) }; $('#bigGo').hidden = false;
       $('#stageLoad').remove(); drawBody(); if (mine && !fmap) await loadFace();
     }
     catch (e) { console.error(e); stage = null; $('#stageLoad').textContent = '이 기기에서는 3D를 열 수 없어요. 아래 비교 결과는 그대로 볼 수 있어요.' }

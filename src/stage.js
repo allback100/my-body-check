@@ -39,7 +39,7 @@ export class Stage{
     this.scene.add(new HemisphereLight('#fff8f0','#7d8790',.9));
     const k=new DirectionalLight('#fff1e2',2.3);k.position.set(5,9,8);const f=new DirectionalLight('#d9e6f5',.7);f.position.set(-8,3,6);const b=new DirectionalLight('#ffffff',2.1);b.position.set(-4,8,-9);const b2=new DirectionalLight('#ffe9d6',1.1);b2.position.set(6,5,-7);
     this.rig=new Group();this.rig.add(k,f,b,b2);this.scene.add(this.rig);
-    this.pad=[58,64];this.bodies=[];this.yaw=.35;this.pitch=.04;this.toYaw=this.yaw;this.zoom=1;this.px=0;this.py=0;this.fz=0;this.toFz=0;this.dirty=true;
+    this.pad=[58,64];this.bodies=[];this.yaw=.35;this.pitch=.04;this.toYaw=this.yaw;this.zoom=1;this.px=0;this.py=0;this.fz=0;this.toFz=0;this.sw=0;this.big=false;this.shot=null;this.sf=null;this.dirty=true;
     this.faceTex={value:tex(new Uint8Array(4),1,1)};this.hairTex={value:tex(new Uint8Array(4),1,1)};this.hairA={value:new Color('#1b1613')};this.hairB={value:new Color('#4a3c33')};this.strand={value:strands()};this.lift={value:0};this.tintTex={value:tex(new Uint8Array(4).fill(128),1,1)};this.evenTex={value:tex(new Uint8Array([128]),1,1,RedFormat)};this.turn={value:0};
     this.eye=new MeshPhysicalMaterial({vertexColors:true,roughness:.12,clearcoat:1,clearcoatRoughness:.05,metalness:0});this.eye.onBeforeCompile=h=>this.photo(h,.06);
     this._m={};
@@ -63,7 +63,7 @@ float fz=smoothstep(.12,.55,normalize(vHn).z*(gl_FrontFacing?1.:-1.));float pw=v
     this.shadow=new MeshBasicMaterial({map:new CanvasTexture(c),transparent:true,depthWrite:false});
     this.pod=new MeshStandardMaterial({roughness:.7});
     this.bind();this.ro=new ResizeObserver(()=>this.size());this.ro.observe(el);this.size();
-    const loop=()=>{this.raf=requestAnimationFrame(loop);const d=this.toYaw-this.yaw;if(Math.abs(d)>.002){this.yaw+=d*.16;this.dirty=true}else this.yaw=this.toYaw;const e=this.toFz-this.fz;if(Math.abs(e)>.004){this.fz+=e*.14;this.dirty=true}else if(e){this.fz=this.toFz;this.dirty=true}if(this.mo){const u=Math.min(1,(performance.now()-this.mo.t0)/420),k=u*u*(3-2*u);for(const q of this.mo.it){const{a,f,t}=q;if(u>=1)a.array.set(t);else for(let i=0;i<t.length;i++)a.array[i]=f[i]+(t[i]-f[i])*k;a.needsUpdate=true}if(u>=1)this.mo=null;this.dirty=true}if(this.dirty){this.dirty=false;this.pace();this.draw()}else this.rest()};loop();
+    const loop=()=>{this.raf=requestAnimationFrame(loop);const d=this.toYaw-this.yaw;if(Math.abs(d)>.002){this.yaw+=d*.16;this.dirty=true}else this.yaw=this.toYaw;const sw=(this.shot?1:0)-this.sw;if(Math.abs(sw)>.004){this.sw+=sw*.14;this.dirty=true}else this.sw+=sw;if(this.shot)for(const k in this.shot){const v=this.shot[k]-this.sf[k];if(Math.abs(v)>.004){this.sf[k]+=v*.16;this.dirty=true}}const e=this.toFz-this.fz;if(Math.abs(e)>.004){this.fz+=e*.14;this.dirty=true}else if(e){this.fz=this.toFz;this.dirty=true}if(this.mo){const u=Math.min(1,(performance.now()-this.mo.t0)/420),k=u*u*(3-2*u);for(const q of this.mo.it){const{a,f,t}=q;if(u>=1)a.array.set(t);else for(let i=0;i<t.length;i++)a.array[i]=f[i]+(t[i]-f[i])*k;a.needsUpdate=true}if(u>=1)this.mo=null;this.dirty=true}if(this.dirty){this.dirty=false;this.pace();this.draw()}else this.rest()};loop();
   }
   // 선명도: 폰 화면만큼 촘촘하게(최대 3배) 그린다. 이어서 움직일 때 느린 폰이면 2배로 낮추고, 멈추면 다시 또렷하게 한 번 더 그린다
   pace(){const t=performance.now(),gap=t-(this.at||0);this.at=t;if(gap>120){this.run=0;return}this.ms=(this.ms||16)*.85+gap*.15;if(++this.run>6&&this.ms>25&&!this.low&&devicePixelRatio>2){this.low=true;this.r.setPixelRatio(2)}}
@@ -114,14 +114,14 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
   theme(t){this.dark=t==='dark';this.bright();this.shadow.color.set(this.dark?'#000':'#fff');this.pod.color.set(this.dark?'#3d6a59':'#c3ead9')}
   size(){const w=this.el.clientWidth,h=this.el.clientHeight;if(!w||!h)return;this.r.setSize(w,h,false);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();this.dirty=true}
   bind(){
-    const c=this.r.domElement,pt=new Map();let pinch=0;c.style.touchAction=this.free?'none':'pan-y';
-    c.addEventListener('pointerdown',e=>{pt.set(e.pointerId,[e.clientX,e.clientY]);c.setPointerCapture(e.pointerId);this.onturn?.()});
-    const up=e=>{pt.delete(e.pointerId);pinch=0};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+    const c=this.r.domElement,pt=new Map();let pinch=0,tap=null;c.style.touchAction=this.free?'none':'pan-y';
+    c.addEventListener('pointerdown',e=>{pt.set(e.pointerId,[e.clientX,e.clientY]);c.setPointerCapture(e.pointerId);this.onturn?.();tap=pt.size===1?[e.clientX,e.clientY,performance.now()]:null});
+    const up=e=>{pt.delete(e.pointerId);pinch=0};c.addEventListener('pointerup',e=>{up(e);if(tap&&performance.now()-tap[2]<450&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])<9){const r=c.getBoundingClientRect();this.ontap?.(e.clientX-r.left,e.clientY-r.top)}tap=null});c.addEventListener('pointercancel',up);
     c.addEventListener('pointermove',e=>{const p=pt.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];pt.set(e.pointerId,[e.clientX,e.clientY]);
-      if(pt.size===2){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)this.zoom=clamp(this.zoom*d/pinch,this.free?.4:1,this.free?3:2.4);pinch=d}
+      if(pt.size===2){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)this.zoom=clamp(this.zoom*d/pinch,this.free?.4:1,this.free?3:this.big?4:2.4);pinch=d}
       else if(this.free){const k=this.unit();this.px-=dx*k;this.py+=dy*k} // 사진 맞추기: 끌면 몸이 따라 움직인다
-      else{this.yaw+=dx*.011;this.toYaw=this.yaw;if(e.pointerType==='mouse')this.pitch=clamp(this.pitch+dy*.004,-.15,.5)}this.dirty=true;this.onmove?.()});
-    c.addEventListener('wheel',e=>{if(!e.ctrlKey&&!this.free)return;e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.004),this.free?.4:1,this.free?3:2.4);this.dirty=true;this.onmove?.()},{passive:false});
+      else{this.yaw+=dx*.011;this.toYaw=this.yaw;if(this.big)this.py+=dy*this.unit();else if(e.pointerType==='mouse')this.pitch=clamp(this.pitch+dy*.004,-.15,.5)}this.dirty=true;this.onmove?.()});
+    c.addEventListener('wheel',e=>{if(!e.ctrlKey&&!this.free&&!this.big)return;e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.004),this.free?.4:1,this.free?3:this.big?4:2.4);this.dirty=true;this.onmove?.()},{passive:false});
   }
   // 사진 맞추기: 화면에서 머리 꼭대기(yT)·발바닥(yB) 높이와 몸 가운데(x)를 주면 그 자리에 몸이 오도록 카메라를 옮긴다
   fitTo(yT,yB,x){
@@ -130,6 +130,10 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     this.pitch=0;this.zoom=clamp(base/Math.max(.5,dist-1.5),.4,3);const d=base/this.zoom+1.5;
     this.py=-(1-2*yB/Hp)*d*f-(H*.5-.75);this.px=-(2*x/W-1)*d*f*a;this.dirty=true;
   }
+  // 크게 보기: 위아래로 끌면 몸이 따라 움직이고 더 많이 키울 수 있다
+  roam(on){this.big=on;this.zoom=1;this.py=0;this.pitch=.04;this.shot=null;this.sw=0;if(this.toFz)this.face(false);this.fz=this.toFz;this.r.domElement.style.touchAction=on||this.free?'none':'pan-y';this.dirty=true}
+  // 볼 곳으로 다가간다. s={x,y,z: 몸 기준 가운데, h,w: 위아래·양옆으로 보일 절반}, null 이면 전신
+  aim(s,now){this.shot=s;if(s&&this.sw<.01)this.sf={...s};if(now||matchMedia('(prefers-reduced-motion: reduce)').matches){this.sw=s?1:0;if(s)this.sf={...s}}this.dirty=true}
   // 화면 1px 이 3D 공간에서 몇 칸인지
   unit(){const f=Math.tan(this.cam.fov*Math.PI/360);return 2*f*this.dist/(this.el.clientHeight||1)}
   face(on){this.toFz=on?1:0;if(matchMedia('(prefers-reduced-motion: reduce)').matches)this.fz=this.toFz;this.dirty=true}
@@ -183,10 +187,11 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     // 부위 이름표가 붙는 자리
     const el=jc('l-elbow'),er=jc('r-elbow'),kl=jc('l-knee'),kr=jc('r-knee'),pv=jc('pelvis'),nk=jc('neck');
     const at={la:[el[0]+1.3,el[1],el[2]],ra:[er[0]-1.3,er[1],er[2]],ll:[kl[0]+1.6,kl[1]+.6,kl[2]],rl:[kr[0]-1.6,kr[1]+.6,kr[2]],tr:[0,(pv[1]+nk[1])/2+.4,1.2]};
-    const out={P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff:!!ff,eyeY,mid:(zf+zb)/2,half,top:y1-y0};this._k.set(ck,out);if(this._k.size>10)this._k.delete(this._k.keys().next().value);return out;
+    const jo={n:nk,ls:jc('l-shoulder'),rs:jc('r-shoulder'),le:el,re:er,lh:jc('l-hand'),rh:jc('r-hand'),lp:jc('l-upper-leg'),rp:jc('r-upper-leg'),lk:kl,rk:kr,la:jc('l-ankle'),ra:jc('r-ankle')}; // 관절 자리(크게 보기에서 다가갈 곳)
+    const out={P,n,hr,fb,fc,flat,ao,scalp,fa,at,jo,cover,bodyIdx,own,ff:!!ff,eyeY,mid:(zf+zb)/2,half,top:y1-y0};this._k.set(ck,out);if(this._k.size>10)this._k.delete(this._k.keys().next().value);return out;
   }
   make(o){
-    const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,n,hr,fb,fc,flat,ao,scalp,fa,at,cover,bodyIdx,own,ff,eyeY,mid,half,top}=this.shape(o);
+    const B=this.B,{idx,parts,N,region}=B,{minor,paint,female,avg}=o,{P,n,hr,fb,fc,flat,ao,scalp,fa,at,jo,cover,bodyIdx,own,ff,eyeY,mid,half,top}=this.shape(o);
     const SK=seen(this.tone?.skin||SKIN),HR=this.tone?.hair||HAIR,col=new Float32Array(N*3),C=region.color,tmp=new Color(),ash=new Color(),hy=.3*HR.r+.59*HR.g+.11*HR.b||1;
     const pcol=paint&&paint.map(h=>h?lin(h).multiplyScalar(.55):SK);
     const sh=a=>.42+.58*a**1.3;
@@ -205,7 +210,7 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     let pods=null;const g=new Group();const hm=new Mesh(gs[1],M.hem);hm.renderOrder=1;g.add(new Mesh(gs[0],M.mat),new Mesh(gs[1],M.wear),hm,new Mesh(gs[2],this.eye),new Mesh(hg,own?this.hairPh:this.hairMat));if(own){const e=new Mesh(hg,this.hairEd);e.renderOrder=2;g.add(e)}
     const fib=fb&&strandMesh(fb,hr.center);if(fib)g.add(fib.mesh);const move=gs.slice(0,4).map(q=>q.attributes.position);if(fib)move.push(fib.move);
     if(!this.free){const shd=new Mesh(new CircleGeometry(4.2,40),this.shadow);gs.push(shd.geometry);shd.rotation.x=-Math.PI/2;shd.position.y=.02;shd.scale.y=.75;g.add(shd);const pod=new Mesh(podium(),this.pod);gs.push(pod.geometry);g.add(pod);pods=pod}
-    return{g,geo:gs,move,fib,top,half,at,eyeY,mid,pod:pods}
+    return{g,geo:gs,move,fib,P,jo,top,half,at,eyeY,mid,pod:pods}
   }
   // 옷 경계까지의 거리(+면 옷 안쪽). 성인: 반팔+반바지, 미성년: 긴팔 티셔츠+긴바지
   cover(minor){
@@ -237,10 +242,14 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     return this._c[key]={eyeset,isHead,hem,inner,isInner,hair,short,eyes,arm,head:Uint32Array.from(head),headTri};
   }
   draw(){
-    const H=this.tall||17,a=this.cam.aspect,f=Math.tan(this.cam.fov*Math.PI/360),hp=this.el.clientHeight||455,[pt,pb]=this.pad,u=H/Math.max(60,hp-pt-pb),half=this.free?H*.5+1.75:hp*u/2,d=Math.max(half/f,(this.span||8)*.5/(f*a))/this.zoom,cy=this.free?H*.5-.75:H+pt*u-half+(this.zoom-1)*H*.2; // u: 화면 1px 이 몇 칸인지
+    const H=this.tall||17,a=this.cam.aspect,f=Math.tan(this.cam.fov*Math.PI/360),hp=this.el.clientHeight||455,[pt,pb]=this.pad,u=H/Math.max(60,hp-pt-pb),half=this.free?H*.5+1.75:hp*u/2,d=Math.max(half/f,(this.span||8)*.5/(f*a))/this.zoom,cy=this.free?H*.5-.75:H+pt*u-half+(Math.min(this.zoom,2.4)-1)*H*.2; // u: 화면 1px 이 몇 칸인지
     // 얼굴 보기(fz=1): 머리만 화면에 차게 다가간다. 나란히 볼 때는 내 몸 쪽으로 옮겨 간다
+    const lim=this.shot?this.sf.h:H*.5*(1-1/this.zoom);if(this.big)this.py=clamp(this.py,-lim,lim);
     const q=this.fz,me=this.bodies.at(-1),z=q*q*(3-2*q);
-    const dist=this.dist=(d+1.5)*(1-z)+(2.05/f/Math.min(1,a*1.25)/this.zoom+1.2)*z,p=this.pitch,ty=(cy+this.py-.1)*(1-z)+((me?.eyeY??H-1.1)-.12)*z,mid=(me?.mid??0)*z,tx=this.px*(1-z)+(me?.g.position.x??0)*z+mid*Math.sin(this.yaw),tz=mid*(Math.cos(this.yaw)-1); // 몸은 발 가운데를 축으로 돌아서 머리가 옆으로 밀린다. 앞에서 본 크기 그대로 머리를 따라간다
+    let dist=(d+1.5)*(1-z)+(2.05/f/Math.min(1,a*1.25)/this.zoom+1.2)*z,p=this.pitch,ty=(cy+this.py-.1)*(1-z)+((me?.eyeY??H-1.1)-.12)*z,mid=(me?.mid??0)*z,tx=this.px*(1-z)+(me?.g.position.x??0)*z+mid*Math.sin(this.yaw),tz=mid*(Math.cos(this.yaw)-1); // 몸은 발 가운데를 축으로 돌아서 머리가 옆으로 밀린다. 앞에서 본 크기 그대로 머리를 따라간다
+    // 고른 부위로 다가가기(sw=1): 위 제목과 아래 단추 사이에 그 부위가 꽉 차게
+    if(this.sw>0&&this.sf){const s=this.sf,k=this.sw*this.sw*(3-2*this.sw),us=Math.max(80,hp-pt-pb),ds=Math.max(s.h*hp/us,s.w/a)/f/this.zoom,C=Math.cos(this.yaw),S=Math.sin(this.yaw),to=[(me?.g.position.x??0)+s.x*C+s.z*S,s.y-(pb-pt)*f*ds/hp+this.py,s.z*C-s.x*S,ds+1];tx+=(to[0]-tx)*k;ty+=(to[1]-ty)*k;tz+=(to[2]-tz)*k;dist+=(to[3]-dist)*k}
+    this.dist=dist;
     for(const b of this.bodies)b.g.rotation.y=-0+this.yaw;this.turn.value=smooth(.1,.45,Math.abs(Math.atan2(Math.sin(this.yaw),Math.cos(this.yaw))));
     this.cam.position.set(tx,ty+.1*(1-z)+Math.sin(p)*dist,Math.cos(p)*dist+tz);this.cam.lookAt(tx,ty,tz);
     const px=this.r.getDrawingBufferSize(new Vector2());for(const b of this.bodies)b.fib?.fit(px.x,px.y,px.y/(2*f*dist));
