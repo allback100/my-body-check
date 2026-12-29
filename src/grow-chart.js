@@ -68,12 +68,3 @@ export function ranks(el, { G, kind, on, name, mate }) {
   const tag = (p, who) => `${who}${ageText(p.m)} ${p.rank}등 (${n1(p.v)}${UNIT[kind]})`; tips(el, W, [...T.map(p => ({ x: X(p.m), y: Y(p), t: tag(p, '') })), ...M.map(p => ({ x: X(p.m), y: Y(p), t: tag(p, mate.name + ' ') }))]);
   return true;
 }
-
-/* 줄 세우기: 같은 나이 또래 100명을 실제 값의 높이로 세운다. p: track() 의 한 기록 */
-export function lineup(el, { G, kind, p, name }) {
-  const [W, fk] = size(el, 640), t = C.lmsAt(kind, G.sex, p.m), H = 170, top = 30 * fk, foot = H - 20 * fk, w = (W - 2) / 100, V = Array.from({ length: 100 }, (_, i) => i + 1 === p.rank ? p.v : C.lmsX(t, C.inv(1 - (i + .5) / 100))), k = (foot - top) / Math.max(...V), [big, small] = SIDE[kind];
-  const x = 1 + (p.rank - .5) * w, bars = V.map((v, i) => { const me = i + 1 === p.rank, q = me ? Math.max(w, 4) : w * .72; return `<rect x="${f1(1 + (i + .5) * w - q / 2)}" y="${f1(foot - v * k)}" width="${f1(q)}" height="${f1(v * k)}" rx="${f1(Math.min(q / 2, 2))}" fill="${me ? 'var(--me)' : i + 1 < p.rank ? 'var(--ahead)' : 'var(--behind)'}"/>` });
-  const say = v => `${n1(v)}${UNIT[kind]}`, tw = 52 * fk; bars.push(bars.splice(p.rank - 1, 1)[0]);
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${NAME[kind]} 100명 중 ${p.rank}등">${bars.join('')}<path d="M${f1(x)} ${f1(foot - p.v * k - 4)}V${f1(18 * fk)}" stroke="var(--ink2)"/><text x="${f1(C.clamp(x, tw, W - tw))}" y="${f1(13 * fk)}" text-anchor="middle" class="hv">${name} ${p.rank}등</text><text x="1" y="${f1(H - 5)}">1등 ${say(V[0])}</text><text x="${W - 1}" y="${f1(H - 5)}" text-anchor="end">100등 ${say(V[99])}</text></svg>`;
-  return [big, small];
-}

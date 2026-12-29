@@ -11,7 +11,7 @@ export function figure({ cm, m, sex, soft, who }) {
   return `<image href="${WHO[n]}" x="${f1(-w / 2)}" y="${f1(-cm - h * t / 1000)}" width="${f1(w)}" height="${f1(h)}"${soft ? ' filter="url(#soft)"' : ''}/>`;
 }
 const RATIO = 0.5687; // 누운 아기 그림의 높이 ÷ 너비
-const SOFT = '<filter id="soft" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values=".15 .33 .06 0 .40 .15 .33 .06 0 .47 .15 .33 .06 0 .44 0 0 0 1 0"/></filter>';
+export const SOFT = '<filter id="soft" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix values=".15 .33 .06 0 .40 .15 .33 .06 0 .47 .15 .33 .06 0 .44 0 0 0 1 0"/></filter>';
 
 /* 키 재는 자 앞에 나란히 선(돌 전에는 누운) 모습. el 의 너비에 맞춰 그린다
    people: [{ cm, m, sex, name, flat, top }] 첫째가 우리 아이. top: 이 그림에서 그 사람이 가장 클 때의 키(자리와 배율을 고정한다). h: 가장 큰 그림 높이. still: 나이를 바꿔도 그림 높이가 그대로다 */
