@@ -27,7 +27,7 @@ export function detail(i, r, rank, me) {
   let stats, diff, goals;
   if (i.k === 'lift') {
     const sp = C.SPARE.find(s => s[0] === i.spare)?.[1] ?? '', d = r.rm - r.avg;
-    stats = dl([['든 무게', `${n1(i.kg)}kg × ${i.reps}회 × ${i.sets}세트`], ['마지막 세트 후', sp], ['1회 최대 (추정)', `${Math.round(r.rm)}kg`], ['내 체중 대비', `${n1(r.rm / me.kg, 2)}배`], ['비교 집단 중간', `${Math.round(r.avg)}kg`], ['중간과의 차이', `${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d))}kg (${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d) / r.avg * 100)}%)`]]);
+    stats = dl([['든 무게', `${n1(i.kg)}kg × ${i.reps}회 × ${i.sets}세트`], ['남은 힘', sp], ['1회 최대 (추정)', `${Math.round(r.rm)}kg`], ['내 체중 대비', `${n1(r.rm / me.kg, 2)}배`], ['비교 집단 중간', `${Math.round(r.avg)}kg`], ['중간과의 차이', `${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d))}kg (${d >= 0 ? '+' : '−'}${Math.round(Math.abs(d) / r.avg * 100)}%)`]]);
     diff = `한 번에 최대 약 <b>${Math.round(r.rm)}kg</b>를 들 수 있는 힘이에요.`;
     goals = GOALS.map(([R, name]) => { const kg = solve(rank, v => ({ ...i, kg: v }), 1, 1500, true, R); return [name, kg == null ? '기준 범위를 넘어요' : `같은 ${i.reps}회 ${i.sets}세트로 <b>${n1(Math.ceil(kg * 2) / 2)}kg</b> (지금보다 +${n1(Math.max(.5, Math.ceil(kg * 2) / 2 - i.kg))}kg)`, r.rank <= R] });
   } else if (i.k === 'pushup') {
