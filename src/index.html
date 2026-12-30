@@ -51,15 +51,17 @@ Body model: MakeHuman base mesh (CC0)
     <div class="seg paint" id="paint" role="group" aria-label="색칠 방식">
       <button data-v="look" aria-pressed="true">모습</button><button data-v="lean" aria-pressed="false">근육</button><button data-v="fat" aria-pressed="false">지방</button>
     </div>
-    <div class="views" id="views" role="group" aria-label="보는 방향">
-      <button data-v="0">앞</button><button data-v="1.5708">오른쪽</button><button data-v="3.1416">뒤</button><button data-v="-1.5708">왼쪽</button><button id="vFace" aria-pressed="false">얼굴</button>
+    <dl class="facts" id="facts" hidden></dl>
+    <div class="views" id="views">
+      <button type="button" class="rnd" id="vTurn" aria-label="옆으로 돌려 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.6-5.7M4.5 4.5v4h4"/></svg></button>
+      <span id="vHint">손가락으로 돌려 보세요</span><button type="button" class="chip" id="vFace" hidden>전신 보기</button>
+      <button type="button" class="rnd" id="bigGo" aria-label="3D 몸 크게 보기" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19 5l-6 6M5 19l6-6"/></svg></button>
     </div>
-    <button type="button" class="big-go" id="bigGo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19 5l-6 6M5 19l6-6"/></svg>크게 보기</button>
   </div>
   <div class="stage-opt">
     <div class="seg menu" id="bMenu" role="group" aria-label="내 몸 메뉴"></div>
     <div class="time" id="time" hidden></div>
-    <div class="opts"><label class="chip"><input type="checkbox" id="cmp"><span>평균과 나란히</span></label><label class="chip" id="boostL" hidden><input type="checkbox" id="boost"><span>차이 3배로 크게</span></label><button type="button" class="chip" id="mixOpen">내 사진과 겹치기</button><input type="file" id="mixFile" accept="image/*" hidden></div>
+    <div class="opts" id="opts"><label class="chip"><input type="checkbox" id="cmp"><span>평균과 나란히</span></label><label class="chip" id="boostL" hidden><input type="checkbox" id="boost"><span>차이 3배로 크게</span></label><button type="button" class="chip" id="mixOpen">내 사진과 겹치기</button><input type="file" id="mixFile" accept="image/*" hidden></div>
   </div>
   <div id="bodyOut"></div>
   <div id="bodyForm"></div>

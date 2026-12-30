@@ -1,6 +1,6 @@
 // 화면 전환
 import { $, S, save, claudeDownloads } from './state.js';
-import { initBody, renderBody, formBody, drawBody, loadFace, stageCap, openForm, resizeStage, resetMode, bodyTitle } from './view-body.js';
+import { initBody, renderBody, formBody, drawBody, loadFace, stageCap, openForm, resizeStage, resetMode, bodyTitle, drawWay } from './view-body.js';
 import { initFit, renderFit, openFit, fitReady, fitTitle } from './view-fit.js';
 import { renderGrow, growChart, resetGrow, openGrow, growTitle } from './view-grow.js';
 import { initSet, renderSet, showDevice } from './view-set.js';
@@ -37,7 +37,7 @@ $('#fab').onclick = () => {
 // 사람을 바꾸거나 기록을 통째로 바꿨을 때
 function again() { resetGrow(); resetMode(); all(); loadFace() }
 let rz;
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'grow') growChart(); if (S.tab === 'body') histChart(); showDevice() }, 150) });
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'grow') growChart(); if (S.tab === 'body') { resizeStage(); histChart(); drawWay() } showDevice() }, 150) });
 addEventListener('settingschange', () => { renderBody(); drawBody(); growChart(); showDevice() });
 const start = window.AppSettings.get().start;
 if (start !== 'last') S.tab = start;

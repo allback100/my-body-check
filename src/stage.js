@@ -39,7 +39,7 @@ export class Stage{
     this.scene.add(new HemisphereLight('#fff8f0','#7d8790',.9));
     const k=new DirectionalLight('#fff1e2',2.3);k.position.set(5,9,8);const f=new DirectionalLight('#d9e6f5',.7);f.position.set(-8,3,6);const b=new DirectionalLight('#ffffff',2.1);b.position.set(-4,8,-9);const b2=new DirectionalLight('#ffe9d6',1.1);b2.position.set(6,5,-7);
     this.rig=new Group();this.rig.add(k,f,b,b2);this.scene.add(this.rig);
-    this.pad=[58,64];this.bodies=[];this.yaw=.35;this.pitch=.04;this.toYaw=this.yaw;this.zoom=1;this.px=0;this.py=0;this.fz=0;this.toFz=0;this.sw=0;this.big=false;this.shot=null;this.sf=null;this.dirty=true;
+    this.pad=[58,64];this.side=[0,0];this.bodies=[];this.yaw=.35;this.pitch=.04;this.toYaw=this.yaw;this.zoom=1;this.px=0;this.py=0;this.fz=0;this.toFz=0;this.sw=0;this.big=false;this.shot=null;this.sf=null;this.dirty=true;
     this.faceTex={value:tex(new Uint8Array(4),1,1)};this.hairTex={value:tex(new Uint8Array(4),1,1)};this.hairA={value:new Color('#1b1613')};this.hairB={value:new Color('#4a3c33')};this.strand={value:strands()};this.lift={value:0};this.tintTex={value:tex(new Uint8Array(4).fill(128),1,1)};this.evenTex={value:tex(new Uint8Array([128]),1,1,RedFormat)};this.turn={value:0};
     this.eye=new MeshPhysicalMaterial({vertexColors:true,roughness:.12,clearcoat:1,clearcoatRoughness:.05,metalness:0});this.eye.onBeforeCompile=h=>this.photo(h,.06);
     this._m={};
@@ -147,7 +147,7 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     // 팔 폭에 맞춰 두 몸 사이를 벌리고 전체를 가운데 둔다
     const w=this.bodies.map(b=>Math.max(3.5,b.half+.3)),sum=w.reduce((a,b)=>a+b*2,0);let x=-sum/2;
     this.bodies.forEach((b,i)=>{b.g.position.x=x+w[i];x+=w[i]*2;const k=list.length>1?Math.min(1,(w[i]+.35)/4.7):1;b.pod?.scale.set(k,1,k)});
-    this.span=list.length>1?sum*1.1:8;this.tall=Math.max(...list.map(o=>o.top||17));this.dirty=true;
+    this.span=list.length>1?sum*1.1:8;this.girth=Math.max(...this.bodies.map(b=>b.half))*2.4; /* 카드 사이에 설 때 쓰는 실제 몸 폭(가까운 쪽 손이 커 보이는 만큼 여유를 둔다) */this.tall=Math.max(...list.map(o=>o.top||17));this.dirty=true;
     if(morph&&old.length===this.bodies.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const it=[];this.bodies.forEach((b,i)=>b.move.forEach((a,j)=>{const f=old[i][j];if(f&&f.length===a.array.length&&!it.some(q=>q.a===a))it.push({a,f,t:a.array.slice()})}));
       // 몸·옷·눈은 같은 배열을 함께 쓰므로 새 배열로 나눠서 움직인다
@@ -242,11 +242,11 @@ ${soft?'diffuseColor.a=ca;':''}`)};m.customProgramCacheKey=()=>'wear'+k+soft;ret
     return this._c[key]={eyeset,isHead,hem,inner,isInner,hair,short,eyes,arm,head:Uint32Array.from(head),headTri};
   }
   draw(){
-    const H=this.tall||17,a=this.cam.aspect,f=Math.tan(this.cam.fov*Math.PI/360),hp=this.el.clientHeight||455,[pt,pb]=this.pad,u=H/Math.max(60,hp-pt-pb),half=this.free?H*.5+1.75:hp*u/2,d=Math.max(half/f,(this.span||8)*.5/(f*a))/this.zoom,cy=this.free?H*.5-.75:H+pt*u-half+(Math.min(this.zoom,2.4)-1)*H*.2; // u: 화면 1px 이 몇 칸인지
+    const H=this.tall||17,a=this.cam.aspect,f=Math.tan(this.cam.fov*Math.PI/360),hp=this.el.clientHeight||455,[pt,pb]=this.pad,u=H/Math.max(60,hp-pt-pb),half=this.free?H*.5+1.75:hp*u/2,wd=this.el.clientWidth||360,[sl,sr]=this.free?[0,0]:this.side,room=wd/Math.max(60,wd-sl-sr),d=Math.max(half/f,(sl+sr?Math.max(this.span,this.girth):this.span||8)*.5/(f*a)*room)/this.zoom,sx=(sr-sl)*(d+1.5)*f*a/wd,cy=this.free?H*.5-.75:H+pt*u-half+(Math.min(this.zoom,2.4)-1)*H*.2; // u: 화면 1px 이 몇 칸인지. side: 숫자 카드 자리로 양옆에 비워 둘 폭(px). 몸은 남은 자리에 꼭 맞게 작아지고 그 가운데에 선다
     // 얼굴 보기(fz=1): 머리만 화면에 차게 다가간다. 나란히 볼 때는 내 몸 쪽으로 옮겨 간다
     const lim=this.shot?this.sf.h:H*.5*(1-1/this.zoom);if(this.big)this.py=clamp(this.py,-lim,lim);
     const q=this.fz,me=this.bodies.at(-1),z=q*q*(3-2*q);
-    let dist=(d+1.5)*(1-z)+(2.05/f/Math.min(1,a*1.25)/this.zoom+1.2)*z,p=this.pitch,ty=(cy+this.py-.1)*(1-z)+((me?.eyeY??H-1.1)-.12)*z,mid=(me?.mid??0)*z,tx=this.px*(1-z)+(me?.g.position.x??0)*z+mid*Math.sin(this.yaw),tz=mid*(Math.cos(this.yaw)-1); // 몸은 발 가운데를 축으로 돌아서 머리가 옆으로 밀린다. 앞에서 본 크기 그대로 머리를 따라간다
+    let dist=(d+1.5)*(1-z)+(2.05/f/Math.min(1,a*1.25)/this.zoom+1.2)*z,p=this.pitch,ty=(cy+this.py-.1)*(1-z)+((me?.eyeY??H-1.1)-.12)*z,mid=(me?.mid??0)*z,tx=(this.px+sx)*(1-z)+(me?.g.position.x??0)*z+mid*Math.sin(this.yaw),tz=mid*(Math.cos(this.yaw)-1); // 몸은 발 가운데를 축으로 돌아서 머리가 옆으로 밀린다. 앞에서 본 크기 그대로 머리를 따라간다
     // 고른 부위로 다가가기(sw=1): 위 제목과 아래 단추 사이에 그 부위가 꽉 차게
     if(this.sw>0&&this.sf){const s=this.sf,k=this.sw*this.sw*(3-2*this.sw),us=Math.max(80,hp-pt-pb),ds=Math.max(s.h*hp/us,s.w/a)/f/this.zoom,C=Math.cos(this.yaw),S=Math.sin(this.yaw),to=[(me?.g.position.x??0)+s.x*C+s.z*S,s.y-(pb-pt)*f*ds/hp+this.py,s.z*C-s.x*S,ds+1];tx+=(to[0]-tx)*k;ty+=(to[1]-ty)*k;tz+=(to[2]-tz)*k;dist+=(to[3]-dist)*k}
     this.dist=dist;

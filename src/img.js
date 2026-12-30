@@ -16,3 +16,6 @@ export const ico = (n, cls = '') => `<span class="pic ${cls}${FULL.includes(n) ?
 export const ill = (n, cls = '') => `<img class="ill ${cls}" src="${IMG[n]}" alt="" aria-hidden="true">`;
 // 단추 안에 들어가는 아주 작은 그림
 export const bi = n => `<img class="bi" src="${IMG[n]}" alt="" aria-hidden="true">`;
+
+// 누르면 더 보이는 줄 끝의 꺾쇠
+export const GO = '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';

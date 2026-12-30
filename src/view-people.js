@@ -1,7 +1,6 @@
 // 어른 가족: 사람 고르기, 추가, 이름 바꾸기, 지우기
 import { $, S, ADULTS, adultName, switchAdult, addAdult, dropAdult, cleanName, save, toast, choice, onChoice } from './state.js';
 import { sheet, closeSheet } from './ui.js';
-import { ico } from './img.js';
 import { forget } from './face.js';
 
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></svg>';
@@ -16,7 +15,7 @@ const bind = (el, done) => { el.onclick = e => {
 // 내 몸·체력 화면 위쪽. 두 사람부터 보인다
 export function peopleBar(el, on, done) { el.hidden = !on || S.adults.length < 2; if (el.hidden) { el.textContent = ''; return } el.innerHTML = chips() + pen(); bind(el, done) }
 // 설정 화면
-export const peopleCard = () => `<div class="card"><h2>어른 가족${ico('people')}</h2><p class="sub">배우자나 부모님의 몸과 체력 기록을 따로 보관해요. ${ADULTS}명까지 넣을 수 있어요. 아이는 아이 성장 화면에서 추가해요.</p><div class="kids pbar" id="setPeople">${chips()}${pen()}</div></div>`;
+export const peopleCard = () => `<p class="sub">배우자나 부모님의 몸과 체력 기록을 따로 보관해요. ${ADULTS}명까지 넣을 수 있어요. 아이는 아이 성장 화면에서 추가해요.</p><div class="kids pbar" id="setPeople">${chips()}${pen()}</div>`;
 export const bindPeople = done => bind($('#setPeople'), done);
 
 function person(isNew, done) {

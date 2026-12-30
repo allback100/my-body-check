@@ -70,7 +70,7 @@ export function inspect(d, w, width, root = d.body) {
 // 그림(SVG) 속 글자: 그림 밖으로 나가거나 서로 겹치는지
 function svgText(d) {
   const out = [];
-  for (const s of d.querySelectorAll('#p-grow svg[role=img]')) {
+  for (const s of d.querySelectorAll('#p-grow svg[role=img],#gWay svg,#hChart svg')) {
     const b = s.getBoundingClientRect(); if (!b.width) continue; const T = [...s.querySelectorAll('text')].map(e => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width), n = (s.closest('[id]')?.id || '점판');
     T.forEach(([t, r], i) => {
       if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 2 || r.bottom > b.bottom + 2) out.push(`그림 글자 밖으로 ${n} ${t}`);
@@ -93,7 +93,7 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
       d.querySelector('#t-' + p).click(); await W(20);
       d.querySelectorAll('details').forEach(x => { x.open = true });
       look(p);
-      if (p === 'body') { for (const v of d.querySelector('#bMenu').hidden ? [] : ['part', 'hist', 'goal', 'sum']) { d.querySelector(`#bMenu [data-v=${v}]`).click(); await W(20); d.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '-' + v) } await pop(p, '#avaB') }
+      if (p === 'body') { for (const v of d.querySelector('#bMenu').hidden ? [] : ['part', 'hist', 'goal', 'sum']) { d.querySelector(`#bMenu [data-v=${v}]`).click(); await W(20); d.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '-' + v); const g = d.querySelector('#gEdit'); if (g) { g.click(); await W(20); look(p + '-goal-edit') } } await pop(p, '#avaB') }
       if (p === 'body') await pop(p, '#bCard'); if (p === 'info') for (const q of ['#setPeople [data-who=new]', '#setPeople [data-who=edit]']) await pop(p, q);
       await pop(p, '#fab');
       if (p === 'fit') await pop(p, '#fAdd1');
