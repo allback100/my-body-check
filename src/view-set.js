@@ -36,7 +36,7 @@ export const showDevice = () => { const e = $('#device'); if (e) e.textContent =
 
 /* 백업 파일 */
 const filled = a => !!(a.me?.cm || a.hist?.length || a.fit?.items.length);
-const summary = s => [s.me.cm && (s.adult ? '몸 정보' : '내 몸 정보'), s.adults.some(filled) && `다른 가족 ${s.adults.filter(filled).length}명`, s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
+const summary = s => [s.me.cm && (s.adult ? '몸 정보' : '내 몸 정보'), s.adults.some(filled) && `다른 가족 ${s.adults.filter(filled).length}명`, s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.wt.length && `체중 ${s.wt.length}번`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
 // 파일 내용을 검사해서 쓸 수 있는 기록만 돌려준다. 이 앱의 파일이 아니면 null
 export function readBackup(text) {
   let o; try { o = JSON.parse(text) } catch { return null }

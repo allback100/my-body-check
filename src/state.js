@@ -35,7 +35,7 @@ export function clean(s) {
   const o = {
     tab: 'body', me: { sex: 'M', age: null, cm: null, kg: null, pbf: null, smm: null, seg: { lean: {}, fat: {} } },
     fit: { group: 'general', items: [], log: [] }, kids: [], kid: 0, grow: null,
-    hist: [], bk: '', face: null, goal: null, demo: false, later: '', recap: '', adults: [{ name: '' }], adult: 0,
+    hist: [], wt: [], bk: '', face: null, goal: null, demo: false, later: '', recap: '', adults: [{ name: '' }], adult: 0,
   };
   const cleanKids = a => { o.kids = (a.length ? a : [{}]).slice(0, 6).map(cleanKid); o.kid = Math.min(num(s?.kid, 0, 5) | 0, o.kids.length - 1); o.grow = o.kids[o.kid]; return o };
   if (!s || typeof s !== 'object') return cleanKids([]);
@@ -55,6 +55,9 @@ export function clean(s) {
   const seen = new Set();
   for (const i of Array.isArray(s.hist) ? s.hist.slice(-300) : []) { const r = cleanMe(i); if (r && DATE.test(i?.d) && !seen.has(i.d)) { seen.add(i.d); o.hist.push({ d: i.d, ...r }) } }
   o.hist.sort((a, b) => a.d < b.d ? -1 : 1);
+  // 체중만 잰 날(3.3 부터): 날짜마다 하나
+  const W = new Map(); for (const i of Array.isArray(s.wt) ? s.wt.slice(-4000) : []) { const kg = num(i?.kg, LIM.kg[0], LIM.kg[1]); if (kg != null && DATE.test(i?.d)) W.set(i.d, kg) }
+  o.wt = [...W].map(([d, kg]) => ({ d, kg })).sort((a, b) => a.d < b.d ? -1 : 1);
   if (DATE.test(s.bk)) o.bk = s.bk; if (DATE.test(s.later)) o.later = s.later; if (/^\d{4}-\d\d$/.test(s.recap)) o.recap = s.recap; // recap: 닫은 돌아보기 알림의 달
   o.demo = s.demo === true && !o.hist.length;
   o.face = cleanFace(typeof s.face === 'string' ? { img: s.face, ...s.tone } : s.face);
@@ -67,7 +70,7 @@ export function clean(s) {
   return o;
 }
 // 어른 한 사람에게 딸린 기록
-const OWN = ['me', 'fit', 'hist', 'goal', 'face', 'later', 'recap'], own = o => Object.fromEntries(OWN.map(k => [k, o[k]]));
+const OWN = ['me', 'fit', 'hist', 'wt', 'goal', 'face', 'later', 'recap'], own = o => Object.fromEntries(OWN.map(k => [k, o[k]]));
 export const ADULTS = 4;
 export const cleanName = t => typeof t === 'string' ? t.replace(/[<>&"'`]/g, '').trim().slice(0, 8) : '';
 export const adultName = (i = S.adult) => S.adults[i].name || (i ? `가족 ${i + 1}` : '나');
@@ -119,9 +122,16 @@ export function seedHist(o) {
   if (o.demo) { o.demo = false; o.me = clean().me }
   const r = cleanMe(o.me); if (!o.hist.length && r) o.hist.push({ d: today(), ...r });
   // '지금 몸'은 늘 가장 최근 기록이다
-  const l = o.hist.at(-1); if (l && !(r && ['sex', 'age', 'cm', 'kg', 'pbf'].every(k => r[k] === l[k]))) { const { d, ...m } = structuredClone(l); o.me = m } return o }
+  const l = newest(o); if (l && !(r && ['sex', 'age', 'cm', 'kg', 'pbf'].every(k => r[k] === l[k]))) o.me = l; return o }
+/* 가장 최근의 몸: 마지막 인바디. 그날이나 그 뒤에 체중만 쟀으면 체중은 그 값으로 바꾸고, 나머지는 인바디 값을 그대로 쓴다 */
+function newest(o) { const l = o.hist.at(-1); if (!l) return null; const { d, ...m } = structuredClone(l), w = o.wt.at(-1); return w && w.d >= d ? { ...m, kg: w.kg } : m }
+export const syncMe = () => { const m = newest(S); if (m) S.me = m };
+// 지금 몸의 체중이 인바디보다 나중 값이면 두 날짜를 돌려준다. 이때 근육과 지방은 어림값이다
+export const guessed = (o = S) => { const l = o.hist.at(-1), w = o.wt.at(-1); return l && w && w.d >= l.d && w.kg !== l.kg && o.me.kg === w.kg ? { d: w.d, of: l.d } : null };
+// 체중만 넣기. 같은 날 값은 새 값으로 바꾼다
+export function putWt(d, kg) { S.wt = S.wt.filter(x => x.d !== d).concat({ d, kg }).sort((a, b) => a.d < b.d ? -1 : 1); syncMe() }
 // 같은 날 기록은 새 값으로 바꾼다
-export function putHist(d, m) { S.demo = false; S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
+export function putHist(d, m) { S.demo = false; S.wt = S.wt.filter(x => x.d !== d); S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
 
 const read = () => { try { return seedHist(clean(JSON.parse(localStorage.getItem(KEY)))) } catch { return clean() } };
 export const S = read();

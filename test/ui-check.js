@@ -19,6 +19,7 @@ export const SAMPLES = {
   full: { face: drawnFace(), goal: { kg: 72, pbf: 17, from: { d: '2025-11-03', kg: 84.6, pbf: 28.1 } },
     me: { sex: 'M', age: 35, cm: 174, kg: 78, pbf: 24, smm: 33, seg: { lean: { ra: 3.4, la: 3.1, tr: 26.2, rl: 9.1, ll: 8.7 }, fat: { ra: 1.1, la: 1.2, tr: 10.4, rl: 2.6, ll: 2.7 } } },
     fit: { group: 'athlete', items: [{ k: 'lift', ex: 'legpress45', kg: 600, reps: 50, sets: 20, spare: '1' }, { k: 'lift', ex: 'bench', kg: 62.5, reps: 10, sets: 3, spare: '1', d: '2026-12-02' }, { k: 'cardio', type: 'treadmill', km: 10.25, min: 61.5, inc: 1.5, effort: '2' }, { k: 'cardio', type: 'bikein', km: 22.5, min: 45, watts: 165, effort: '2' }, { k: 'pushup', reps: 25, d: '2026-12-01' }], log: [{ k: 'pushup', reps: 15, d: '2026-06-01' }, { k: 'pushup', reps: 21, d: '2026-09-01' }] },
+    wt: [[-12, 79.35], [-9, 79], [-6, 178.85], [-5, 78.55], [-4, 78.8], [-2, 100.05], [0, 78]].map(([n, kg]) => { const d = new Date(); d.setDate(d.getDate() + n); return { d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, kg } }),
     kids: [{ name: '첫째아이이름여덟', sex: 'M', by: 'date', birth: '2019-03-20', pa: 175, ma: 162, items: [{ m: 0, cm: 50, kg: 3.3 }, { m: 70, cm: 116, kg: 21 }, { m: 87, cm: 128.4, kg: 29.5 }] }, { name: '', sex: 'F', by: 'months', birth: '', items: [] }, { name: '둘째', sex: 'F', by: 'date', birth: '2018-06-05', items: [{ m: 60, cm: 108, kg: 18 }, { m: 72, cm: 112.5, kg: 19.5 }, { m: 84, cm: 115.7, kg: 20.5, d: '2025-06-20' }, { m: 96, cm: 116.9, kg: 22, d: '2026-06-20' }] }, { name: '막내', sex: 'M', by: 'date', birth: '2026-02-10', items: [{ m: 0, cm: 50, kg: 3.4 }, { m: 9, cm: 72, kg: 9 }] }],
     hist: [['2025-11-03', 84.6, 28.1, 31.2], ['2026-02-14', 82.2, 26.9, 31.9], ['2026-05-30', 80.15, 25.4, null], ['2026-12-01', 78, 24, 33]].map(([d, kg, pbf, smm]) => ({ d, sex: 'M', age: 35, cm: 174, kg, pbf, smm, seg: { lean: {}, fat: {} } })),
   },
@@ -70,7 +71,7 @@ export function inspect(d, w, width, root = d.body) {
 // 그림(SVG) 속 글자: 그림 밖으로 나가거나 서로 겹치는지
 function svgText(d) {
   const out = [];
-  for (const s of d.querySelectorAll('#p-grow svg[role=img],#gWay svg,#hChart svg')) {
+  for (const s of d.querySelectorAll('#p-grow svg[role=img],#gWay svg,#hChart svg,#wtChart svg')) {
     const b = s.getBoundingClientRect(); if (!b.width) continue; const T = [...s.querySelectorAll('text')].map(e => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width), n = (s.closest('[id]')?.id || '점판');
     T.forEach(([t, r], i) => {
       if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 2 || r.bottom > b.bottom + 2) out.push(`그림 글자 밖으로 ${n} ${t}`);
@@ -96,6 +97,8 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
       if (p === 'body') { for (const v of d.querySelector('#bMenu').hidden ? [] : ['part', 'hist', 'goal', 'sum']) { d.querySelector(`#bMenu [data-v=${v}]`).click(); await W(20); d.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '-' + v); const g = d.querySelector('#gEdit'); if (g) { g.click(); await W(20); look(p + '-goal-edit') } } await pop(p, '#avaB') }
       // 처음 켰을 때: 세 걸음과 사진으로 넣는 창
       if (p === 'body' && d.querySelector('#goNum')) { await pop(p, '#goPhoto'); d.querySelector('#goNum').click(); await W(20); for (const o of [{ age: 35, cm: 174 }, { kg: 78, pbf: 24 }, {}]) { d.querySelectorAll('.sheet details').forEach(x => { x.open = true }); look(p + '>first', d.querySelector('.sheet')); d.querySelector('#sG').click(); await W(5); if (o.age || o.kg) look(p + '>first-err', d.querySelector('.sheet')); for (const k in o) d.querySelector('#' + k).value = o[k]; if (o.age || o.kg) d.querySelector('#sG').click(); await W(10) } }
+      if (p === 'body' && d.querySelector('#bMenu [data-v=hist]')?.offsetWidth) { d.querySelector('#bMenu [data-v=hist]').click(); await W(20); await pop(p, '#wtAdd'); d.querySelector('#bMenu [data-v=sum]').click(); await W(20) }
+      if (p === 'body' && d.querySelector('#bCard')?.offsetWidth) { d.querySelector('#bCard').click(); await W(20); d.querySelector('#cKind [data-v=big]')?.click(); await W(20); look(p + '>big', d.querySelector('.sheet')); d.querySelector('#shX')?.click(); await W(30) }
       if (p === 'body') await pop(p, '#bCard'); if (p === 'info') for (const q of ['#setPeople [data-who=new]', '#setPeople [data-who=edit]']) await pop(p, q);
       await pop(p, '#fab');
       if (p === 'fit') { await pop(p, '#fAdd1'); await pop(p, '#calGo'); const S = () => d.querySelector('.sheet'), hit = async q => { d.querySelector(q)?.click(); await W(20) };
@@ -107,6 +110,7 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
         // 아이마다 네 메뉴. 첫째에서 끝나고, 창은 첫째에서만 연다
         for (let k = d.querySelectorAll('[data-kid]').length - 1; k >= 0; k--) { d.querySelector(`[data-kid="${k}"]`).click(); if (!d.querySelector('#gMenu')) continue;
           for (const v of ['now', 'change', 'next', 'list']) { d.querySelector(`#gMenu [data-v=${v}]`).click(); if (v === 'now') d.querySelector(`#gLook [data-v=${k % 2 ? 'hill' : 'line'}]`).click(); if (v === 'change') { d.querySelector('[data-mate][aria-pressed=false]')?.click(); d.querySelector('#gMoreB')?.click(); d.querySelector(`#gRange [data-v=${k % 2 ? 'all' : 'near'}]`)?.click() } await W(10); look(`${p}${k}-${v}`) } }
+        if (d.querySelector('#kidAll')) { d.querySelector('#kidAll').click(); await W(20); look(p + '-both'); await pop(p, '#fab'); d.querySelectorAll('[data-who]').forEach(b => b.getAttribute('aria-pressed') === 'false' && b.click()); await W(10); look(p + '-both2'); d.querySelector('[data-kid="0"]').click(); await W(10) }
         await pop(p, '[data-fix="0"]'); d.querySelector('#gMenu [data-v=next]')?.click(); for (const q of ['#gAdd1', '#kidNew', '#kidEdit', '#fuBtn']) await pop(p, q);
       }
     }

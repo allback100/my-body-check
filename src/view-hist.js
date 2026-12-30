@@ -1,6 +1,7 @@
 // '변화 기록': 인바디를 잴 때마다 저장한 값을 날짜순 그래프와 표로 보여 준다
-import { $, n1, S, save, toast, choice, onChoice, delBtn, onDel, today } from './state.js';
+import { $, n1, S, save, toast, choice, onChoice, delBtn, onDel, today, guessed } from './state.js';
 import { ico, ill, GO } from './img.js';
+import { renderWeight, bindWeight } from './view-weight.js';
 
 const MET = {
   kg: ['체중', 'kg', x => x.kg],
@@ -10,6 +11,7 @@ const MET = {
 };
 let metric = 'kg', onUse = () => {}, more = false; // more: '그래프와 잰 날'을 펼쳐 두었는지
 const short = d => { const [y, m, dd] = d.split('-'); return `${+m}.${+dd}` };
+const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
 const full = d => { const [y, m, dd] = d.split('-'); return `${y}년 ${+m}월 ${+dd}일` };
 const days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
 
@@ -33,11 +35,11 @@ export function renderHist() {
   const opts = Object.entries(MET).filter(([k]) => k !== 'smm' || H.filter(x => x.smm != null).length >= 2).map(([k, v]) => [k, v[0]]);
   // 지방은 줄면, 근육은 늘면 초록
   const row1 = (pic, t, a, b, u, good) => { const v = b - a, same = Math.abs(v) < .05; return `<li>${ico(pic)}<span><b>${t}</b><small>${n1(a)} → ${n1(b)}${u === '%p' ? '%' : u}</small></span><em class="${same ? '' : v * good > 0 ? 'good' : 'bad'}">${same ? '그대로' : `${v > 0 ? '+' : '−'}${n1(Math.abs(v))}${u}`}</em></li>` };
-  let h = '<div class="card" id="histCard">', graph = '';
+  let h = renderWeight() + '<div class="card" id="histCard">', graph = '';
   if (many) {
-    const d = last.kg - first.kg, fat = MET.fat[2], smm = first.smm != null && last.smm != null;
-    h += `<h2 class="hero"><small>${span(days(first.d, last.d))} 동안</small>${Math.abs(d) < .05 ? '<span>체중이 그대로예요</span>' : `<b>${n1(Math.abs(d))}<i>kg</i></b> <span>${d > 0 ? '늘었어요' : '줄었어요'}</span>`}</h2>
-    <ul class="chg3">${row1('fat', '지방', fat(first), fat(last), 'kg', -1)}${smm ? row1('muscle', '골격근', first.smm, last.smm, 'kg', 1) : row1('muscle', '근육', first.kg - fat(first), last.kg - fat(last), 'kg', 1)}${row1('inbody', '체지방률', first.pbf, last.pbf, '%p', -1)}</ul>`;
+    const g = guessed(), d = (g ? S.me.kg : last.kg) - first.kg, fat = MET.fat[2], smm = first.smm != null && last.smm != null;
+    h += `<h2 class="hero"><small>${span(days(first.d, g ? g.d : last.d))} 동안</small>${Math.abs(d) < .05 ? '<span>체중이 그대로예요</span>' : `<b>${n1(Math.abs(d))}<i>kg</i></b> <span>${d > 0 ? '늘었어요' : '줄었어요'}</span>`}</h2>
+    <ul class="chg3">${row1('fat', '지방', fat(first), fat(last), 'kg', -1)}${smm ? row1('muscle', '골격근', first.smm, last.smm, 'kg', 1) : row1('muscle', '근육', first.kg - fat(first), last.kg - fat(last), 'kg', 1)}${row1('inbody', '체지방률', first.pbf, last.pbf, '%p', -1)}</ul>${g ? `<p class="sub">체중은 ${md(g.d)}, 나머지는 ${md(g.of)}에 잰 값이에요.</p>` : ''}`;
     graph = `${choice('hMet', opts, metric, '그래프 항목').replace('class="choice"', `class="choice n${opts.length}"`)}<div class="chart" id="hChart"></div>`;
   } else h += `<h2>변화 기록${ico('folder')}</h2><div class="illrow"><div><p class="sub">기록이 1개예요. 다음에 인바디를 재고 아래에 '잰 날짜'와 함께 넣으면, 지난번보다 얼마나 변했는지 그래프로 보여 드려요.</p></div>${ill('compare')}</div>`;
   if (many && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30)) h += `<div class="note">${ico('lock')}${S.bk ? '마지막 백업이 30일도 더 지났어요.' : '아직 백업 파일이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라져요.<div class="btns"><button class="btn2" id="hBk">설정에서 백업하기</button></div></div>`;
@@ -50,7 +52,7 @@ export function renderHist() {
 
 // renderHist 를 넣은 뒤 버튼과 그래프를 붙인다
 export function bindHist() {
-  const card = $('#histCard'); if (!card) return;
+  const card = $('#histCard'); if (!card) return; bindWeight();
   if ($('#hMet')) onChoice('hMet', v => { metric = v; histChart() });
   $('#histMore')?.addEventListener('toggle', e => { more = e.target.open; histChart() });
   const list = $('#histDays'); onDel(list, i => { S.hist.splice(i, 1); save(); onUse(null); toast('그날 기록을 지웠어요') });

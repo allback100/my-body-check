@@ -6,8 +6,10 @@ const STEP = [1, 3, 5, 8, 11, 14, 17, 19];
 const GAP = 2 / 480 * 1000;
 /* 한 사람. cm: 키, m: 나이(개월), sex, soft: 또래처럼 옅은 석고상으로, who: 'mom'|'dad'
    그림은 너비와 높이가 266 : 480 이고, 머리카락 끝부터 신발 바닥까지가 키와 같다 */
+const nameOf = (m, sex) => { const a = m / 12, i = STEP.reduce((p, v, j) => Math.abs(v - a) <= Math.abs(STEP[p] - a) ? j : p, 0); return `k${sex.toLowerCase()}${STEP[i]}` };
+export const picOf = (m, sex) => WHO[nameOf(m, sex)]; // 나이에 맞는 아이 그림
 export function figure({ cm, m, sex, soft, who }) {
-  const a = m / 12, i = STEP.reduce((p, v, j) => Math.abs(v - a) <= Math.abs(STEP[p] - a) ? j : p, 0), n = who || `k${sex.toLowerCase()}${STEP[i]}`, t = GAP, h = cm / (1 - 2 * t / 1000), w = h * 266 / 480;
+  const n = who || nameOf(m, sex), t = GAP, h = cm / (1 - 2 * t / 1000), w = h * 266 / 480;
   return `<image href="${WHO[n]}" x="${f1(-w / 2)}" y="${f1(-cm - h * t / 1000)}" width="${f1(w)}" height="${f1(h)}"${soft ? ' filter="url(#soft)"' : ''}/>`;
 }
 const RATIO = 0.5687; // 누운 아기 그림의 높이 ÷ 너비
