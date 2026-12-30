@@ -1,5 +1,5 @@
 // '변화 기록': 인바디를 잴 때마다 저장한 값을 날짜순 그래프와 표로 보여 준다
-import { $, n1, S, save, toast, choice, onChoice, today } from './state.js';
+import { $, n1, S, save, toast, choice, onChoice, delBtn, onDel, today } from './state.js';
 import { ico, ill } from './img.js';
 
 const MET = {
@@ -33,7 +33,7 @@ export function renderHist() {
     <div style="margin-top:10px">${choice('hMet', opts, metric, '그래프 항목').replace('class="choice"', `class="choice n${opts.length}"`)}</div><div class="chart" id="hChart"></div>`;
   else h += `<div class="illrow"><div><p class="sub">기록이 1개예요. 다음에 인바디를 재고 아래에 '잰 날짜'와 함께 넣으면, 지난번보다 얼마나 변했는지 그래프로 보여 드려요.</p></div>${ill('compare')}</div>`;
   if (H.length > 1 && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30)) h += `<div class="note">${ico('lock')}${S.bk ? '마지막 백업이 30일도 더 지났어요.' : '아직 백업 파일이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라져요.<div class="btns"><button class="btn2" id="hBk">설정에서 백업하기</button></div></div>`;
-  h += `<ul class="hlist" aria-label="잰 날짜별 기록">${H.map((x, i) => `<li class="hrow"><span class="hd">${short(x.d)}<small>${x.d.slice(0, 4)}</small></span><span class="hvals"><span>체중 <b>${n1(x.kg)}</b>kg</span><span>체지방률 <b>${n1(x.pbf)}</b>%</span>${x.smm != null ? `<span>골격근 <b>${n1(x.smm)}</b>kg</span>` : ''}</span><span class="hb"><button class="btn2" data-use="${i}" aria-label="${full(x.d)} 몸을 3D로 보기">3D로</button><button class="btn2 danger" data-hdel="${i}" aria-label="${full(x.d)} 기록 지우기">지우기</button></span></li>`).reverse().join('')}</ul></div>`;
+  h += `<ul class="hlist" aria-label="잰 날짜별 기록">${H.map((x, i) => `<li class="hrow"><span class="hd">${short(x.d)}<small>${x.d.slice(0, 4)}</small></span><span class="hvals"><span>체중 <b>${n1(x.kg)}</b>kg</span><span>체지방률 <b>${n1(x.pbf)}</b>%</span>${x.smm != null ? `<span>골격근 <b>${n1(x.smm)}</b>kg</span>` : ''}</span><span class="hb"><button type="button" class="chip" data-use="${i}" aria-label="${full(x.d)} 몸을 3D로 보기">3D로</button>${delBtn(i, full(x.d) + ' 기록')}</span></li>`).reverse().join('')}</ul></div>`;
   return h;
 }
 
@@ -41,12 +41,7 @@ export function renderHist() {
 export function bindHist() {
   const card = $('#histCard'); if (!card) return;
   if ($('#hMet')) onChoice('hMet', v => { metric = v; histChart() });
-  let sure = -1, tm = 0;
-  card.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => {
-    const i = +b.dataset.hdel;
-    if (sure !== i) { sure = i; b.textContent = '한 번 더'; clearTimeout(tm); tm = setTimeout(() => { sure = -1; b.textContent = '지우기' }, 4000); return }
-    S.hist.splice(i, 1); save(); onUse(null); toast('그날 기록을 지웠어요');
-  });
+  onDel(card, i => { S.hist.splice(i, 1); save(); onUse(null); toast('그날 기록을 지웠어요') });
   card.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { onUse(S.hist[+b.dataset.use].d) });
   $('#hBk')?.addEventListener('click', () => { document.querySelector('.tabs button[data-p="info"]').click() });
   histChart();

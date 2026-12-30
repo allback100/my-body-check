@@ -138,6 +138,16 @@ export const field = (id, label, unit, v, x = '', ph = '') => `<label class="f $
 export const select = (id, label, opts, v, x = '') => `<label class="f ${x}"><span>${label}</span><select id="${id}">${opts.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 export const choice = (id, opts, v, label) => `<div class="choice" id="${id}" role="group" aria-label="${label}">${opts.map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
 export const onChoice = (id, f) => $('#' + id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); f(b.dataset.v) });
+// 줄마다 있는 휴지통 단추. 처음 누르면 "한 번 더"로 바뀌고, 4초 안에 다시 눌러야 지워진다
+const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5"/></svg>';
+export const delBtn = (n, label) => `<button type="button" class="x" data-del="${n}" aria-label="${label} 지우기">${BIN}</button>`;
+export function onDel(root, f) {
+  let on = null, tm = 0; const off = () => { clearTimeout(tm); if (on) { on.classList.remove('ask'); on.innerHTML = BIN; on.setAttribute('aria-label', on.dataset.l) } on = null };
+  root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    if (on === b) { off(); return f(+b.dataset.del) }
+    off(); on = b; b.dataset.l = b.getAttribute('aria-label'); b.classList.add('ask'); b.textContent = '한 번 더'; b.setAttribute('aria-label', '한 번 더 누르면 지워요'); tm = setTimeout(off, 4000);
+  });
+}
 export const val = id => $('#' + id).value.trim().replace(',', '.');
 
 /* 날짜 입력: 숫자로 바로 쓰거나, 년·월·일을 골라서 넣는다. 둘은 서로 맞춰진다 */

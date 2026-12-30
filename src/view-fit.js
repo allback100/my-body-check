@@ -3,7 +3,7 @@ import * as C from './calc.js';
 import { ico, ill } from './img.js';
 import { detail } from './fit-detail.js';
 import { sheet, closeSheet } from './ui.js';
-import { $, n1, SEX, S, save, toast, josa, ageBand, num, field, choice, onChoice, val, mark, cleanFit, sameFit, today } from './state.js';
+import { $, n1, SEX, S, save, toast, josa, ageBand, num, field, choice, delBtn, onDel, onChoice, val, mark, cleanFit, sameFit, today } from './state.js';
 
 let kind = 'lift', lastEx = 'bench', lastType = 'treadmill', refresh = () => {};
 export const initFit = f => { refresh = f };
@@ -77,15 +77,15 @@ export function renderFit() {
   if (o) {
     const order = items.map((_, n) => n).sort((x, y) => res[y].pct - res[x].pct || x - y);
     h += `<div class="card recs"><h2>기록별 순위${ico('cards')}</h2><p class="sub">${items.length > 1 ? '잘하는 순서예요. ' : ''}계단이 높을수록 앞선 등수예요.</p>${order.map((n, k) => { const i = items[n], r = res[n], [a, b] = describe(i, r), top = !k;
-      return `<div class="rec${top ? ' best' : ''}">${top ? ill(PIC(i)) : `<span class="no">${ico(PIC(i))}<i>${k + 1}</i></span>`}<div class="rt">${top && items.length > 1 ? '<span class="pill">가장 잘해요</span>' : ''}<b>${a}</b>${top ? `<strong>${r.rank}<small>등</small></strong>` : ''}<p>${b.split(/\. |, (?:비교|일반)/)[0]}</p>${delta(i, g)}</div>${stairs(i, r.rank, g, top ? 5 : 3)}<details class="rec-d"><summary>자세히 보기</summary>${trend(i, g)}${detail(i, r, v => rankFit(v, g), m)}</details><button class="x" data-del="${n}" aria-label="${a} 기록 지우기">×</button></div>` }).join('')}${res.every(r => r.real) ? '' : '<p class="sub">직접 잰 자료가 없는 운동은 비슷한 운동에서 환산해서 오차가 더 커요. 자세히 보기에 적혀 있어요.</p>'}</div>`;
+      return `<div class="rec${top ? ' best' : ''}">${top ? ill(PIC(i)) : `<span class="no">${ico(PIC(i))}<i>${k + 1}</i></span>`}<div class="rt">${top && items.length > 1 ? '<span class="pill">가장 잘해요</span>' : ''}<b>${a}</b>${top ? `<strong>${r.rank}<small>등</small></strong>` : ''}<p>${b.split(/\. |, (?:비교|일반)/)[0]}</p>${delta(i, g)}</div>${stairs(i, r.rank, g, top ? 5 : 3)}<details class="rec-d"><summary>자세히 보기</summary>${trend(i, g)}${detail(i, r, v => rankFit(v, g), m)}</details>${delBtn(n, a + ' 기록')}</div>` }).join('')}${res.every(r => r.real) ? '' : '<p class="sub">직접 잰 자료가 없는 운동은 비슷한 운동에서 환산해서 오차가 더 커요. 자세히 보기에 적혀 있어요.</p>'}</div>`;
   }
   el.innerHTML = h + '</div>';
   onChoice('gSel', v => { S.fit.group = v; save(); renderFit() });
   $('#fAdd1')?.addEventListener('click', openFit);
   el.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const k = b.dataset.new; kind = k === 'cardio' ? 'cardio' : 'lift'; if (k === 'lower') lastEx = 'squat'; else if (k === 'upper') lastEx = 'bench'; openFit() });
-  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+  onDel(el, k => {
     // 최신 기록을 지우면 바로 앞 기록이 다시 순위에 쓰인다
-    const [x] = items.splice(+b.dataset.del, 1), p = past(x).at(-1); if (p) { S.fit.log.splice(S.fit.log.lastIndexOf(p), 1); items.splice(+b.dataset.del, 0, p) }
+    const [x] = items.splice(k, 1), p = past(x).at(-1); if (p) { S.fit.log.splice(S.fit.log.lastIndexOf(p), 1); items.splice(k, 0, p) }
     save(); renderFit(); toast(p ? '최신 기록을 지우고 이전 기록으로 되돌렸어요' : '기록을 지웠어요');
   });
 }
