@@ -5,7 +5,7 @@ import { IMG } from './img.js';
 import { picOf } from './figure.js';
 
 const SPAN = 20, LO = 30, HI = 220; // 한 번에 보이는 길이(cm), 넣을 수 있는 가장 작은 키와 큰 키
-export const RULER = `<div class="ruly wide" id="gRul"><div class="rl-b"><svg class="rl-w" aria-hidden="true"></svg><img alt=""><i class="rl-l" hidden></i><div class="rl-h" role="slider" tabindex="0" aria-label="키 맞추기" aria-valuemin="${LO}" aria-valuemax="${HI}"><i></i><b></b></div></div>
+export const RULER = `<div class="ruly wide" id="gRul"><div class="rl-b"><svg class="rl-w" aria-hidden="true"></svg><div class="rl-p"><img alt=""></div><i class="rl-l" hidden></i><div class="rl-h" role="slider" tabindex="0" aria-label="키 맞추기" aria-valuemin="${LO}" aria-valuemax="${HI}"><i></i><b></b></div></div>
   <div class="rl-f"><button type="button" class="rnd" data-by="-1" aria-label="0.1cm 줄이기">−</button><p class="sub">막대를 위아래로 밀어요</p><button type="button" class="rnd" data-by="1" aria-label="0.1cm 늘리기">＋</button></div><p class="fd-n" id="gRulN"><small></small><b></b></p></div>`;
 /* show({ v, on, last, m, sex, small, big }): v 는 막대가 가리킬 키, on 은 이번에 맞춘 값인지(아니면 흐리게), last 는 지난번 키. pick(v): 막대를 옮겼을 때 */
 export function ruler(el, pick) {
@@ -14,7 +14,7 @@ export function ruler(el, pick) {
     const H = box.clientHeight, W = 92, p = H / SPAN; if (!H) return; const top = lo + SPAN - 62 / p, low = lo + SPAN * .42; // 값 이름표가 잘리지 않고, 아이 얼굴이 늘 보이는 자리
     if (v > top) lo += v - top; else if (v < low) lo += v - low; const Y = c => H - (c - lo) * p; let g = '';
     for (let c = Math.ceil(lo - 1); c <= lo + SPAN + 1; c++) { if (c < 0) continue; const b = c % 5 === 0; g += `<path d="M0 ${Y(c).toFixed(1)}H${b ? 32 : 18}" stroke-width="${b ? 3 : 2}"/>` + (b ? `<text x="40" y="${(Y(c) + 5).toFixed(1)}">${c}</text>` : '') }
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g; h.style.top = Y(v) + 'px'; img.style.top = Y(v) - 2 + 'px'; img.style.height = H * 1.35 + 'px';
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g; h.style.top = Y(v) + 'px'; img.style.top = Y(v) - 2 + 'px'; img.style.height = (now.m != null && now.m < 12 ? Math.min(box.clientWidth - W, H * .75) : H * 1.35) + 'px'; // 누운 아기는 자를 가리지 않게 칸 안에
     was.hidden = now.last == null || Y(now.last) < 0 || Y(now.last) > H; was.style.top = Y(now.last ?? 0) + 'px';
     h.classList.toggle('idle', !now.on); h.querySelector('b').innerHTML = `${n1(v)}<small>cm</small>`; h.setAttribute('aria-valuenow', v); h.setAttribute('aria-valuetext', `${n1(v)}cm${now.on ? '' : ', 아직 맞추지 않았어요'}`);
   };
