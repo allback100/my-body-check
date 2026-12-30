@@ -11,13 +11,15 @@ if (typeof window !== 'undefined') {
 export const rest = on => { for (const e of document.querySelectorAll('header.top,main,nav.tabs')) e.inert = on };
 function drop() {
   const { box, from, onClose } = now; now = null; box.remove(); rest(false); document.documentElement.classList.remove('mixing');
-  onClose?.(); if (from?.isConnected) from.focus({ preventScroll: true });
+  onClose?.(); // 기록을 넣고 화면을 다시 그려 누른 단추가 바뀌었으면 새 단추로, 없어졌으면 ＋ 단추로 간다
+  (from?.isConnected ? from : (from?.id && $('#' + from.id)) || $('#fab'))?.focus({ preventScroll: true });
 }
 export function sheet(title, html, { onClose, cls = '' } = {}) {
+  const from = now ? now.from : document.activeElement; // 이어서 연 창도 닫으면 처음 누른 곳으로 돌아간다
   if (now) { const o = now; now = null; o.box.remove(); o.onClose?.() } else history.pushState({ sheet: 1 }, '');
   const box = document.createElement('div'); box.className = 'sheet ' + cls;
   box.innerHTML = `<div class="sh-in" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh-top"><h2 id="shT">${title}</h2><button type="button" class="mix-x" id="shX" aria-label="닫기">${X}</button></div><div class="sh-body" id="shB">${html}</div></div>`;
-  now = { box, onClose, from: document.activeElement }; document.body.append(box); rest(true); document.documentElement.classList.add('mixing');
+  now = { box, onClose, from }; document.body.append(box); rest(true); document.documentElement.classList.add('mixing');
   $('#shX').onclick = closeSheet; box.addEventListener('pointerdown', e => { if (e.target === box) closeSheet() });
   $('#shX').focus({ preventScroll: true });
   return $('#shB');

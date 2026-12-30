@@ -1,5 +1,5 @@
 // '변화 기록': 인바디를 잴 때마다 저장한 값을 날짜순 그래프와 표로 보여 준다
-import { $, n1, S, save, toast, choice, onChoice, delBtn, onDel, today, guessed } from './state.js';
+import { $, n1, S, save, toast, choice, onChoice, delBtn, onDel, dropHist, today, guessed } from './state.js';
 import { ico, ill, GO } from './img.js';
 import { renderWeight, bindWeight } from './view-weight.js';
 
@@ -55,7 +55,7 @@ export function bindHist() {
   const card = $('#histCard'); if (!card) return; bindWeight();
   if ($('#hMet')) onChoice('hMet', v => { metric = v; histChart() });
   $('#histMore')?.addEventListener('toggle', e => { more = e.target.open; histChart() });
-  const list = $('#histDays'); onDel(list, i => { S.hist.splice(i, 1); save(); onUse(null); toast('그날 기록을 지웠어요') });
+  const list = $('#histDays'); onDel(list, i => { dropHist(i); save(); onUse(null); toast('그날 기록을 지웠어요') });
   list.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { onUse(S.hist[+b.dataset.use].d) });
   $('#hBk')?.addEventListener('click', () => { document.querySelector('.tabs button[data-p="info"]').click() });
   histChart();

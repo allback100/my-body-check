@@ -13,7 +13,8 @@ export const ageBand = a => a < 20 ? '10대' : a >= 80 ? '80대 이상' : Math.f
 export const num = (v, a, b) => { if (v === '' || v == null) return null; const n = Number(v); return Number.isFinite(n) && n >= a && n <= b ? n : null };
 export const LIM = { age: [10, 100, '나이'], cm: [90, 230, '키'], kg: [15, 300, '체중'], pbf: [3, 65, '체지방률'], smm: [4, 80, '골격근량'] };
 export const SEGLIM = { lean: { arm: [.2, 10], trunk: [4, 60], leg: [1, 25] }, fat: { arm: [.05, 15], trunk: [.1, 60], leg: [.1, 25] } };
-export const DATE = /^\d{4}-\d\d-\d\d$/;
+// 달력에 있는 날짜 글자(YYYY-MM-DD)만 받는다. 정규식만으로는 배열이나 2월 30일도 지나간다
+export const DATE = { test: d => !!d && parseDate(d) === d };
 
 export function cleanFit(i) { const r = fitBody(i); if (r && DATE.test(i.d)) r.d = i.d; return r }
 // 같은 운동인지(순위에는 운동마다 최신 기록 하나만 쓴다)
@@ -47,18 +48,18 @@ export function clean(s) {
   const f = s.fit || {};
   if (f.group === 'athlete') o.fit.group = 'athlete';
   for (const i of Array.isArray(f.items) ? f.items.slice(0, 60) : []) { const r = cleanFit(i); if (r) o.fit.items.push(r) }
-  for (const i of Array.isArray(f.log) ? f.log.slice(-3000) : []) { const r = cleanFit(i); if (r) o.fit.log.push(r) }
+  for (const i of Array.isArray(f.log) ? f.log : []) { const r = cleanFit(i); if (r) o.fit.log.push(r) }
   o.fit.log.sort((a, b) => (a.d || '') < (b.d || '') ? -1 : (a.d || '') > (b.d || '') ? 1 : 0);
   // 아이 여러 명. 예전에는 한 명(grow)만 있었다. grow 는 늘 지금 보는 아이를 가리킨다
   cleanKids(Array.isArray(s.kids) && s.kids.length ? s.kids : [s.grow]);
   // 인바디 변화 기록: 잰 날짜마다 하나
   const seen = new Set();
-  for (const i of Array.isArray(s.hist) ? s.hist.slice(-300) : []) { const r = cleanMe(i); if (r && DATE.test(i?.d) && !seen.has(i.d)) { seen.add(i.d); o.hist.push({ d: i.d, ...r }) } }
+  for (const i of Array.isArray(s.hist) ? s.hist : []) { const r = cleanMe(i); if (r && DATE.test(i?.d) && !seen.has(i.d)) { seen.add(i.d); o.hist.push({ d: i.d, ...r }) } }
   o.hist.sort((a, b) => a.d < b.d ? -1 : 1);
   // 체중만 잰 날(3.3 부터): 날짜마다 하나
-  const W = new Map(); for (const i of Array.isArray(s.wt) ? s.wt.slice(-4000) : []) { const kg = num(i?.kg, LIM.kg[0], LIM.kg[1]); if (kg != null && DATE.test(i?.d)) W.set(i.d, kg) }
+  const W = new Map(); for (const i of Array.isArray(s.wt) ? s.wt : []) { const kg = num(i?.kg, LIM.kg[0], LIM.kg[1]); if (kg != null && DATE.test(i?.d)) W.set(i.d, kg) }
   o.wt = [...W].map(([d, kg]) => ({ d, kg })).sort((a, b) => a.d < b.d ? -1 : 1);
-  if (DATE.test(s.bk)) o.bk = s.bk; if (DATE.test(s.later)) o.later = s.later; if (/^\d{4}-\d\d$/.test(s.recap)) o.recap = s.recap; // recap: 닫은 돌아보기 알림의 달
+  if (DATE.test(s.bk)) o.bk = s.bk; if (DATE.test(s.later)) o.later = s.later; if (typeof s.recap === 'string' && /^\d{4}-\d\d$/.test(s.recap)) o.recap = s.recap; // recap: 닫은 돌아보기 알림의 달
   o.demo = s.demo === true && !o.hist.length;
   o.face = cleanFace(typeof s.face === 'string' ? { img: s.face, ...s.tone } : s.face);
   if (s.goal && typeof s.goal === 'object') { const kg = num(s.goal.kg, 20, 250), pbf = num(s.goal.pbf, 3, 60), F = s.goal.from || {}, fk = num(F.kg, 15, 300), fp = num(F.pbf, 3, 65); if (kg != null && pbf != null && fk != null && fp != null && DATE.test(F.d)) o.goal = { kg, pbf, from: { d: F.d, kg: fk, pbf: fp } } }
@@ -133,18 +134,25 @@ export function putWt(d, kg) { S.wt = S.wt.filter(x => x.d !== d).concat({ d, kg
 // 같은 날 기록은 새 값으로 바꾼다
 export function putHist(d, m) { S.demo = false; S.wt = S.wt.filter(x => x.d !== d); S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
 
+// 기록 하나를 지운다. 마지막 하나면 인바디 값도 비워야 다시 열 때 seedHist 가 되살리지 않는다(체중은 체력 순위에 쓰여서 남긴다)
+export function dropHist(i) { S.hist.splice(i, 1); if (!S.hist.length) S.me = { ...S.me, pbf: null, smm: null, seg: { lean: {}, fat: {} } } }
+
 const read = () => { try { return seedHist(clean(JSON.parse(localStorage.getItem(KEY)))) } catch { return clean() } };
 export const S = read();
-export function save() { if (typeof window !== 'undefined') setTimeout(() => dispatchEvent(new Event('saved'))); try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { toast('저장 공간이 막혀 있어서 앱을 닫으면 입력값이 사라져요') } }
+// 저장했으면 true
+export function save() { if (typeof window !== 'undefined') setTimeout(() => dispatchEvent(new Event('saved'))); try { localStorage.setItem(KEY, JSON.stringify(S)); hold = 0; return true } catch { toast('저장 공간이 막혀 있어요. 앱을 닫으면 방금 바꾼 내용이 사라져요', true); return false } }
 export function reset(tab) { Object.assign(S, clean({ tab })); save() }
 export const ready = () => { const m = S.me; return m.age != null && m.cm != null && m.kg != null && m.pbf != null };
 
-let tt;
-export function toast(t) { const e = $('#toast'); e.textContent = t; clearTimeout(tt); tt = setTimeout(() => e.textContent = '', 2600) }
+// warn: 저장 실패 경고. 보이는 5초 동안은 뒤따르는 '저장했어요' 같은 알림이 덮지 못한다
+let tt, hold = 0;
+export function toast(t, warn) { if (!warn && Date.now() < hold) return; const e = $('#toast'), ms = warn ? 5000 : 2600; hold = warn ? Date.now() + ms : 0; e.textContent = t; clearTimeout(tt); tt = setTimeout(() => e.textContent = '', ms) }
 if (typeof window !== 'undefined') window.appToast = toast; // 안드로이드 앱이 알림을 띄울 때 쓴다
 
 /* 입력 부품 */
-export const field = (id, label, unit, v, x = '', ph = '') => `<label class="f ${x}"><span>${label}</span><div class="in u"><input id="${id}" inputmode="decimal" autocomplete="off" value="${v ?? ''}" placeholder="${ph}"><em>${unit}</em></div></label>`;
+const ESC = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' };
+export const esc = v => String(v ?? '').replace(/[&"<>]/g, c => ESC[c]);
+export const field = (id, label, unit, v, x = '', ph = '') => `<label class="f ${x}"><span>${label}</span><div class="in u"><input id="${id}" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="${ph}"><em>${unit}</em></div></label>`;
 export const select = (id, label, opts, v, x = '') => `<label class="f ${x}"><span>${label}</span><select id="${id}">${opts.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 export const choice = (id, opts, v, label) => `<div class="choice" id="${id}" role="group" aria-label="${label}">${opts.map(([k, t]) => `<button type="button" data-v="${k}" aria-pressed="${k === v}">${t}</button>`).join('')}</div>`;
 export const onChoice = (id, f) => $('#' + id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); f(b.dataset.v) });
@@ -196,10 +204,9 @@ export function claudeDownloads() {
   return dlWait ??= Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 5000))])
     .catch(() => null).then(d => { dlWait = null; return dlNs = d || null });
 }
-// 저장을 맡았으면 true. false 면 원래 방법(다운로드 링크)으로 저장한다
+// 저장했으면 'ok', 취소했거나 못 했으면 'no'. false 면 원래 방법(다운로드 링크)으로 저장한다
 export async function saveFile(name, data) {
   const d = await claudeDownloads(); if (!d) return false;
-  try { await d.save({ filename: name, data }); toast('파일을 저장했어요') }
-  catch (e) { toast(e?.code === 'declined' ? '저장을 취소했어요' : e?.code === 'rate_limited' ? '잠시 뒤에 다시 눌러 주세요' : '이 화면에서는 저장할 수 없어요. 브라우저에서 앱을 열어 주세요') }
-  return true;
+  try { await d.save({ filename: name, data }); toast('파일을 저장했어요'); return 'ok' }
+  catch (e) { toast(e?.code === 'declined' ? '저장을 취소했어요' : e?.code === 'rate_limited' ? '잠시 뒤에 다시 눌러 주세요' : '이 화면에서는 저장할 수 없어요. 브라우저에서 앱을 열어 주세요'); return 'no' }
 }

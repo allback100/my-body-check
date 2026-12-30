@@ -72,10 +72,11 @@ const KDCA = '<a href="https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHeal
 function talk(G, it) {
   const T = C.track(G, 'height'), me = T.find(p => p.i === picked), L = [], newest = picked === G.items.length - 1, age = G.birth ? C.monthsBetween(G.birth, today()) : -1;
   if (me) {
+    const { to } = span(T); // '앞으로'에서 보여 주는 나이까지만 예상한다
     const a = T.filter(p => p.m < me.m).at(-1);
     if (a) { const d = me.v - a.v; L.push([Math.abs(d) < .05 ? '지난번과 키가 같아요' : `지난번보다 ${n1(Math.abs(d))}cm ${d > 0 ? '자랐어요' : '작아요'}`, `${ageText(a.m)}부터 ${me.m - a.m}개월 동안이에요. 또래 중간은 ${n1(me.med - a.med)}cm 자라요. 등수는 ${a.rank}등에서 ${me.rank}등이 됐어요.`, 'change']) }
-    if (newest && age - me.m >= 3 && age <= 227) L.push([`오늘 재면 ${n1(C.sizeAt(G, 'height', age, T))}cm쯤일 거예요`, `잰 지 ${age - me.m}개월 됐어요. 3~6개월마다 비슷한 아침 시간에 재면 자라는 속도를 잘 알 수 있어요.`, 'form']);
-    if (newest && (age >= 0 ? age : me.m) < 216) { const b = age >= 0 ? C.birthday(G.birth, today()) : { age: Math.floor(me.m / 12) + 1 }; L.push([b.d ? `다음 생일에는 ${n1(C.sizeAt(G, 'height', b.age * 12, T))}cm쯤이에요` : `만 ${b.age}세가 되면 ${n1(C.sizeAt(G, 'height', b.age * 12, T))}cm쯤이에요`, `${b.d ? `${kday(b.d)}에 만 ${b.age}세가 돼요. ` : ''}지금 등수를 지킬 때의 키예요.`, 'next']) }
+    if (newest && age - me.m >= 3 && age <= to) L.push([`오늘 재면 ${n1(C.sizeAt(G, 'height', age, T))}cm쯤일 거예요`, `잰 지 ${age - me.m}개월 됐어요. 3~6개월마다 비슷한 아침 시간에 재면 자라는 속도를 잘 알 수 있어요.`, 'form']);
+    if (newest && (age >= 0 ? age : me.m) < 216) { const b = age >= 0 ? C.birthday(G.birth, today()) : { age: Math.floor(me.m / 12) + 1 }; if (b.age * 12 <= to) L.push([b.d ? `다음 생일에는 ${n1(C.sizeAt(G, 'height', b.age * 12, T))}cm쯤이에요` : `만 ${b.age}세가 되면 ${n1(C.sizeAt(G, 'height', b.age * 12, T))}cm쯤이에요`, `${b.d ? `${kday(b.d)}에 만 ${b.age}세가 돼요. ` : ''}지금 등수를 지킬 때의 키예요.`, 'next']) }
     S.kids.forEach((K, i) => { const v = K !== G ? C.sameAge(K, 'height', me.m) : null; if (v == null) return; const d = me.v - v; L.push([`${josa(kidName(K, i), '이', '가')} 이 나이였을 때는 ${n1(v)}cm쯤`, `${Math.abs(d) < .5 ? '둘이 거의 같아요' : `지금 ${josa(who(G), '이', '가')} ${n1(Math.abs(d))}cm 더 ${d > 0 ? '커요' : '작아요'}`}. 눌러서 두 아이의 곡선을 겹쳐 보세요.`, 'mate' + i]) });
   }
   if (newest && !G.birth) L.push(['생년월일을 넣어 두면 편해요', '다음부터는 잰 날만 고르면 나이를 저절로 계산해요.', 'kid']);
@@ -271,6 +272,8 @@ function put(G, v, { old, guess, sure }) {
   if (odd && !sure) { const t = `${ageText(odd.m)}에 잰 ${n1(odd.cm)}cm보다 ${odd === a ? '작아요' : '커요'}. 맞으면 한 번 더 눌러 주세요.`; bad('gCm', t); return t }
   if (v.by === 'date') G.birth = v.b;
   // 같은 달 기록은 하나로 합친다. 키만 새로 넣었으면 전에 넣은 몸무게는 그대로 둔다
-  const same = rest.find(x => x.m === v.m), rec = { m: v.m, cm: v.cm ?? same?.cm ?? null, kg: v.kg ?? same?.kg ?? null }; if (v.d && v.d !== guess) rec.d = v.d; G.items = rest.filter(x => x !== same).concat(rec).sort((p, q) => p.m - q.m); picked = G.items.indexOf(rec);
+  const same = rest.find(x => x.m === v.m), rec = { m: v.m, cm: v.cm ?? same?.cm ?? null, kg: v.kg ?? same?.kg ?? null }; 
+  // 날짜는 키를 잰 날이다. 몸무게만 더 넣었으면 바꾸지 않는다
+  const d = v.cm == null && same?.cm ? same.d : v.d !== guess && v.d; if (d) rec.d = d; G.items = rest.filter(x => x !== same).concat(rec).sort((p, q) => p.m - q.m); picked = G.items.indexOf(rec);
   closeSheet(); save(); if (!old) { part = 'now'; at = null; scrollTo({ top: 0, behavior: 'smooth' }) } renderGrow(); toast(same ? `${ageText(v.m)} 기록이 있어서 새 값으로 고쳤어요` : old ? '기록을 고쳤어요' : '기록을 추가했어요');
 }

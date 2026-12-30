@@ -48,16 +48,22 @@ export const stale = () => !!summary(S) && (!S.bk || (Date.parse(today()) - Date
 async function backup() {
   if (!summary(S)) return toast('저장할 기록이 아직 없어요');
   const d = new Date(), day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  S.bk = today(); save();
-  const text = JSON.stringify({ app: 'my-body-check', version: 1, data: S }, null, 1), name = `내몸체크-백업-${day}.json`;
+  // 백업한 날은 파일을 저장한 뒤에만 적는다. 파일 안에는 만든 날을 미리 넣어 둔다
+  const done = () => { S.bk = today(); save(); renderSet() };
+  // 공유 창과 브라우저 다운로드는 저장했는지 알려 주지 않아서 직접 묻는다
+  const ask = () => {
+    $('#ask').innerHTML = '<div class="note" role="status">백업 파일을 저장했나요? 저장했을 때만 백업한 날로 적어요.<div class="btns"><button class="btn2" id="bkY">저장했어요</button><button class="btn2" id="bkN">안 했어요</button></div></div>';
+    $('#bkY').onclick = () => { done(); toast('백업한 날을 적었어요') }; $('#bkN').onclick = () => { $('#ask').textContent = '' }; $('#ask').scrollIntoView({ block: 'center' });
+  };
+  const text = JSON.stringify({ app: 'my-body-check', version: 1, data: { ...S, bk: today() } }, null, 1), name = `내몸체크-백업-${day}.json`;
   // 안드로이드 앱 안에서는 다운로드가 안 되므로 앱에 넘겨 휴대폰의 공유 창으로 저장한다
-  if (window.ReactNativeWebView) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'backup', name, text })); renderSet(); return toast('저장할 곳을 골라 주세요') }
-  if (await saveFile(name, text)) return renderSet();
+  if (window.ReactNativeWebView) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'backup', name, text })); toast('저장할 곳을 골라 주세요'); return ask() }
+  const r = await saveFile(name, text); if (r) return r === 'ok' && done();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  toast('백업 파일을 만들었어요. 다운로드 폴더를 확인하세요'); renderSet();
+  toast('백업 파일을 만들었어요. 다운로드 폴더를 확인하세요'); ask();
 }
 async function restore(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -65,7 +71,11 @@ async function restore(e) {
   if (!d) { box.innerHTML = '<p class="err" role="alert">내몸체크 백업 파일이 아니거나 기록이 비어 있어요. 다른 파일을 골라 주세요.</p>'; return }
   box.innerHTML = `<div class="note" role="alert">파일에 ${summary(d)}가 들어 있어요. ${summary(S) ? '불러오면 지금 기록은 지워지고 이 내용으로 바뀌어요.' : ''}<div class="btns"><button class="btn2" id="yes">불러오기</button><button class="btn2" id="no">취소</button></div></div>`;
   $('#no').onclick = () => { box.textContent = '' };
-  $('#yes').onclick = () => { Object.assign(S, d, { tab: 'info' }); save(); refresh(); toast('백업 파일의 기록을 불러왔어요') };
+  $('#yes').onclick = () => {
+    const old = { ...S }; Object.assign(S, d, { tab: 'info' });
+    if (!save()) { Object.assign(S, old); return toast('저장 공간이 막혀 있어서 불러오지 못했어요. 지금 기록은 그대로예요', true) }
+    refresh(); toast('백업 파일의 기록을 불러왔어요');
+  };
 }
 
 // 접힌 줄 오른쪽에 보이는 지금 값

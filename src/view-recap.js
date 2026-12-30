@@ -16,9 +16,9 @@ function tiles(R) {
   const T = [], up = R.grew, b = R.body, d = R.days - R.before;
   T.push(up ? ['trophy', '가장 크게 는 운동', nameOf(up.i), step(up), 'butter'] : ['trophy', '가장 자주 한 운동', nameOf(R.often.i), `한 달에 ${R.often.n}번 했어요`, 'butter']);
   T.push(['run', '운동한 날', `${R.days}일`, !R.before ? '지난달에는 기록이 없어요' : d ? `지난달보다 ${Math.abs(d)}일 ${d > 0 ? '더 했어요' : '적어요'}` : '지난달과 같아요', 'sky']);
-  if (b) { const v = b.was ? b.now.kg - b.was.kg : 0; T.push(['goal', '내 몸', `${n1(b.now.kg)}kg`, !b.was ? `체지방률 ${n1(b.now.pbf)}%` : Math.abs(v) < .05 ? '지난번과 같아요' : `${mAgo(b.was.d, R.m)}보다 ${n1(Math.abs(v))}kg ${v > 0 ? '늘었어요' : '줄었어요'}`, 'lilac']) }
+  if (b) { const v = b.was ? b.now.kg - b.was.kg : 0; T.push(['goal', '내 몸', `${n1(b.now.kg)}kg`, !b.was ? `체지방률 ${n1(b.now.pbf)}%` : Math.abs(v) < .05 ? '지난번과 같아요' : `${b.was.d.startsWith(R.m) ? '지난번' : mAgo(b.was.d, R.m)}보다 ${n1(Math.abs(v))}kg ${v > 0 ? '늘었어요' : '줄었어요'}`, 'lilac']) }
   else if (S.hist.length) T.push(['inbody', '내 몸', '안 쟀어요', '한 달에 한 번 재면 좋아요', 'lilac']);
-  for (const { at, i, p } of R.kid.slice(0, 3)) { const v = p ? i.cm - p.cm : 0; T.push(['measure', `${kidName(S.kids[at], at)} 키`, `${n1(i.cm)}cm`, !p ? '처음 잰 키예요' : v > .04 ? `${ago(i.m - p.m)}보다 ${n1(v)}cm 컸어요` : '지난번과 비슷해요', 'pink']) }
+  for (const { at, i, p } of R.kid.slice(0, 3)) { const v = p ? i.cm - p.cm : 0; T.push(['measure', `${kidName(S.kids[at], at)} 키`, `${n1(i.cm)}cm`, !p ? '처음 잰 키예요' : Math.abs(v) <= .04 ? '지난번과 비슷해요' : `${ago(i.m - p.m)}보다 ${n1(Math.abs(v))}cm ${v > 0 ? '컸어요' : '작아요'}`, 'pink']) }
   return T;
 }
 export function openMonth(m) {

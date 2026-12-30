@@ -16,6 +16,12 @@ test('무엇이 바뀌었나: 오르면 오른 값, 내리면 내린 값 하나�
   assert.equal(changed(P(20), P(15), g).up, false); assert.match(changed(P(20), P(15), g).text, /5회 덜 했어요/);
   for (const [a, b] of [[L('bench', 60, '', 10), L('bench', 70, '', 5)], [L('bench', 70, '', 5), L('bench', 60, '', 12)], [R(5, 30), R(10, 65)], [R(10, 65), R(5, 28)], [L('bench', 60), L('bench', 62.5)]]) { const c = changed(a, b, g); if (c) { assert.equal(c.up, rate(b) > rate(a)); assert.doesNotMatch(c.text, /NaN|undefined/) } }
 });
+test('점수가 같아도 하나만 바뀌었으면 그 값을 알려 준다(파워를 넣은 실내자전거의 거리)', () => {
+  const B = (km, watts, min = 30) => ({ k: 'cardio', type: 'bikein', km, min, inc: 0, watts, effort: '2' }), c = changed(B(10, 150), B(12, 150), g), d = changed(B(12, 150), B(10, 150), g);
+  assert.deepEqual([c.up, c.from, c.to, c.unit], [true, '10', '12', 'km']); assert.match(c.text, /2km 더 갔어요/); assert.equal(d.up, false); assert.match(d.text, /2km 덜 갔어요/);
+  assert.equal(changed(B(null, 150, 3), B(null, 150, 2), g), null, '거리가 없으면 빨라졌다고 하지 않는다');
+  assert.equal(changed(B(10, 150), B(10, 150), g), null); assert.equal(changed(B(null, 150), B(12, 150), g), null);
+});
 test('최고 기록: 지난 기록이 있어야 하고, 같으면 아니다', () => {
   S.fit.log = [L('bench', 60, '2026-11-01'), L('bench', 62.5, '2026-11-20')];
   assert.equal(isBest(L('bench', 65), g), true); assert.equal(isBest(L('bench', 62.5), g), false); assert.equal(isBest(L('squat', 100), g), false); S.fit.log = [];
