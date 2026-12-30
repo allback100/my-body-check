@@ -44,3 +44,18 @@ test('사진 속 기록: 평균과 상위 25%, 10% 의 무게가 모두 나온�
   assert.ok(L.every(x => /^[\d.]+kg$/.test(x.v) && /한 번 최대 \d+kg/.test(x.more)), JSON.stringify(L));
   assert.match(L[0].more, new RegExp(`한 번 최대 ${Math.round(r.avg)}kg`)); // 위 표의 '비교 집단 중간'과 같은 값
 });
+
+// 막대 네 개와 다음 목표
+const barsOf = html => [...html.matchAll(/<li class="b-(mine|std)( none)?"><strong>(.*?)<\/strong><i style="--h:([\d.]+)"><\/i><b>(.*?)<\/b><small>(\d+)등<\/small><\/li>/g)].map(m => ({ who: m[1], none: !!m[2], v: m[3].replace(/<[^>]+>/g, ''), h: +m[4], name: m[5], R: +m[6] }));
+test('막대: 높이가 값에 비례하고 다음 목표가 맞는다', () => {
+  const S = [[{ k: 'lift', ex: 'bench', kg: 60, reps: 10, sets: 3, spare: '1' }, 'kg'], [{ k: 'pushup', reps: 18 }, 'reps'], [{ k: 'cardio', type: 'run', km: 5, min: 29, effort: '2', inc: 0 }, 'min'], [{ k: 'cardio', type: 'bikein', min: 40, watts: 150, effort: '2', inc: 0 }, 'watts']];
+  for (const me of people) for (const group of ['general', 'athlete']) for (const [i, key] of S) {
+    const rank = rankOf(me, group), r = rank(i), html = detail(i, r, rank, me), B = barsOf(html), L = rows(html), at = `${JSON.stringify(i)} ${JSON.stringify(me)} ${group}`;
+    assert.equal(B.length, 4, at); assert.deepEqual(B.map(b => b.v), L.map(x => x.v), at); assert.deepEqual(B.map(b => b.name), L.map(x => x.name), at);
+    const ok = B.filter(b => !b.none), top = Math.max(...ok.map(b => num(b.v))); for (const b of ok) assert.ok(Math.abs(b.h - Math.max(.04, num(b.v) / top)) < .02, `${b.v} ${b.h} ${at}`);
+    const n = /<p class="fd-n"><small>(.*?)<\/small><b>(.*?)<\/b>/.exec(html), T = L.filter(x => x.cls !== 'mine').sort((a, b) => b.R - a.R), goal = T.find(x => x.cls !== 'done');
+    if (!goal) { assert.match(n[2], /벌써 상위 10% 안/, at); continue }
+    if (goal.v === '기준 밖') continue;
+    assert.ok(n[2].includes(goal.name), n[2] + at); const by = num(n[2]), v = key === 'min' ? i.min - by : i[key] + by; assert.ok(rank({ ...i, [key]: v }).rank <= goal.R, `${n[2]} 를 하면 ${rank({ ...i, [key]: v }).rank}등 ${at}`);
+  }
+});

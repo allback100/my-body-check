@@ -47,7 +47,7 @@ export function clean(s) {
   const f = s.fit || {};
   if (f.group === 'athlete') o.fit.group = 'athlete';
   for (const i of Array.isArray(f.items) ? f.items.slice(0, 60) : []) { const r = cleanFit(i); if (r) o.fit.items.push(r) }
-  for (const i of Array.isArray(f.log) ? f.log.slice(-400) : []) { const r = cleanFit(i); if (r) o.fit.log.push(r) }
+  for (const i of Array.isArray(f.log) ? f.log.slice(-3000) : []) { const r = cleanFit(i); if (r) o.fit.log.push(r) }
   o.fit.log.sort((a, b) => (a.d || '') < (b.d || '') ? -1 : (a.d || '') > (b.d || '') ? 1 : 0);
   // 아이 여러 명. 예전에는 한 명(grow)만 있었다. grow 는 늘 지금 보는 아이를 가리킨다
   cleanKids(Array.isArray(s.kids) && s.kids.length ? s.kids : [s.grow]);

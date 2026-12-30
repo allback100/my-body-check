@@ -1,11 +1,12 @@
 // '아이 성장' 화면. 안쪽 메뉴 넷: 지금(또래와 비교), 변화(등수와 성장 곡선), 앞으로(예상 키), 기록
 import * as C from './calc.js';
-import { ico, ill, bi } from './img.js';
+import { ico, ill, bi, GO } from './img.js';
 import { $, n1, S, save, toast, num, DATE, field, choice, onChoice, val, mark, today, dateField, dateVal, bindDate, newKid, kidName, josa, daysSince, addDays } from './state.js';
 import { kidCard } from './view-card.js';
 import { sheet, closeSheet } from './ui.js';
 import { scene } from './figure.js';
 import { hill, lineup, people } from './rank-art.js';
+import { row, door, picks } from './grow-ahead.js';
 import { curve, ranks, ageText, NAME, UNIT, SIDE } from './grow-chart.js';
 
 const PARTS = [['now', '지금'], ['change', '변화'], ['next', '앞으로'], ['list', '기록']], KINDS = ['height', 'weight', 'bmi'], Y0 = new Date().getFullYear();
@@ -34,7 +35,7 @@ export function renderGrow() {
 // 다시 재기 알림: 마지막으로 잰 지 6개월이 지나면 보여 준다(만 18세까지)
 function remind(G) {
   const d = G.items.at(-1).d, n = d ? daysSince(d) : 0; if (n < 180 || G.later > today() || (G.birth && C.monthsBetween(G.birth, today()) > 227)) return '';
-  return `<div class="note rem" role="status"><p>${josa(who(G), '을', '를')} 잰 지 ${Math.floor(n / 30.4)}개월 지났어요. 3~6개월마다 재면 자라는 속도를 볼 수 있어요.</p><div class="btns"><button type="button" class="btn2" id="grNow">새로 넣기</button><button type="button" class="btn2" id="grLater">한 달 뒤에</button></div></div>`;
+  return `<div class="rem" role="status"><p>${josa(who(G), '을', '를')} 잰 지 <b>${Math.floor(n / 30.4)}개월</b> 지났어요</p><button type="button" class="chip" id="grNow">새로 넣기</button><button type="button" class="pen" id="grLater" aria-label="한 달 뒤에 다시 알리기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 }
 // 화면 맨 위의 큰 제목과 한 줄 설명(가장 마지막 기록)
 export function growTitle() {
@@ -101,13 +102,23 @@ const span = T => { const last = T.at(-1); return { from: T[0].m, now: last.m, t
 function next(G) {
   const T = C.track(G, 'height'); if (!T.length) return `<div><div class="card"><h2>앞으로 얼마나 클까요?</h2><p class="sub">키를 넣으면 앞으로의 예상 키를 보여 드려요.</p><button type="button" class="btn" id="gAdd2">키 넣기</button></div></div><div></div>`;
   const { from, now, to, baby } = span(T), last = T.at(-1), { own, mid } = C.adult(G, last, last), grown = now >= 216; at = C.clamp(at ?? now, from, to);
-  const stageCard = `<section class="card gh"><div class="gh-s" id="gStage"></div><div class="time"><button type="button" class="tl-play" id="gPlay" aria-label="자라는 모습 이어서 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button><div class="tl-m"><p id="gAt" role="status"></p><input type="range" id="gAge" min="${from}" max="${to}" step="1" value="${at}" aria-label="볼 나이"><div class="tl-e"><span>${ageText(from)}</span><span>${ageText(to)}</span></div></div></div></section>`;
+  const move = `<div class="card"><details class="fold solo" id="gMove"><summary>${ico('curve')}<span><b>나이를 옮겨 가며 보기</b><small>또래와 나란히 자라는 모습</small></span>${GO}</summary><div class="gh-s" id="gStage"></div><div class="time"><button type="button" class="tl-play" id="gPlay" aria-label="자라는 모습 이어서 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button><div class="tl-m"><p id="gAt" role="status"></p><input type="range" id="gAge" min="${from}" max="${to}" step="1" value="${at}" aria-label="볼 나이"><div class="tl-e"><span>${ageText(from)}</span><span>${ageText(to)}</span></div></div></div></details></div>`;
   const nums = `<div class="card"><h2>다 크면 얼마나 될까요?${ico('adult')}</h2>${grown ? '<p class="sub">거의 다 자란 나이예요.</p>' : ''}<div class="fu">${own != null && !grown ? `<div><span>지금 등수를 지키면</span><b>${n1(own)}cm</b><small>만 18세 11개월 때</small></div>` : ''}${mid ? `<div><span>부모 키로 보면</span><b>${n1(mid)}cm</b><small>보통 ${Math.round(mid - 8.5)}~${Math.round(mid + 8.5)}cm</small></div>` : ''}</div>${baby ? '<p class="note">두 돌 전에는 등수가 자주 바뀌어서, 지금 등수로는 만 6세까지만 보여 드려요.</p>' : ''}<button type="button" class="btn2 full" id="fuBtn">${mid ? '부모 키 고치기' : '부모 키를 넣어 비교하기'}</button><p class="sub fu-n">사춘기가 빠르거나 늦으면 많이 달라질 수 있어요. 참고만 해 주세요.</p></div>`;
   const today0 = G.birth ? C.clamp(C.monthsBetween(G.birth, today()), now, 227) : now, k0 = Math.floor(today0 / 12) + 1, ages = []; // 이미 지난 생일은 빼고
-   for (let a = k0; a * 12 <= to && a <= 18; a++) ages.push(a); const few = ages.length > 7 ? 5 : 7;
-  const row = a => { const m = a * 12, v = C.sizeAt(G, 'height', m, T), q = C.lmsAt('height', G.sex, m)[1]; return `<tr><th scope="row">만 ${a}세${G.birth ? `<small>${C.dayAt(G.birth, m).slice(0, 7).replace('-', '.')}</small>` : ''}</th><td><b>${n1(v)}</b></td><td>${n1(q)}</td></tr>` };
-  const list = ages.length ? `<div class="card"><h2>생일마다 예상 키${ico('cake')}</h2><p class="sub">${josa(who(G), '이', '가')} 지금 등수(${last.rank}등)를 지킬 때예요.</p><table class="gtab"><thead><tr><th scope="col">나이</th><th scope="col">예상 키(cm)</th><th scope="col">또래 중간</th></tr></thead><tbody>${ages.slice(0, few).map(row).join('')}</tbody>${ages.length > few ? `<tbody id="gMore" hidden>${ages.slice(few).map(row).join('')}</tbody>` : ''}</table>${ages.length > few ? `<button type="button" class="btn2 full" id="gMoreB">만 ${ages.at(-1)}세까지 모두 보기</button>` : ''}</div>` : '';
-  return `<div>${stageCard}${nums}</div><div>${list}</div>`;
+  for (let a = k0; a * 12 <= to && a <= 18; a++) ages.push(a);
+  const line = a => { const m = a * 12, v = C.sizeAt(G, 'height', m, T), q = C.lmsAt('height', G.sex, m)[1]; return `<tr><th scope="row">만 ${a}세${G.birth ? `<small>${C.dayAt(G.birth, m).slice(0, 7).replace('-', '.')}</small>` : ''}</th><td><b>${n1(v)}</b></td><td>${n1(q)}</td></tr>` };
+  const b = ages.length ? G.birth ? C.birthday(G.birth, today()) : { age: ages[0] } : null, keep = `지금 등수(${last.rank}등)를 지킬 때예요.`;
+  const ahead = ages.length ? `<section class="card ahead"><h2>${josa(who(G), '은', '는')} 이렇게 클 거예요</h2><p class="sub">${keep}</p><div class="chart" id="gRow"></div>${b && b.age * 12 <= to ? `<div class="nextb">${ico('cake')}<span><b>${G.birth ? '다음 생일에는' : `만 ${b.age}세에는`} ${n1(C.sizeAt(G, 'height', b.age * 12, T))}cm쯤</b><small>${b.d ? `${kday(b.d)}에 만 ${b.age}세가 돼요` : keep}</small></span></div>` : ''}
+    <details class="fold" id="gTab"><summary><span><b>생일마다 모두 보기</b><small>${ages.length > 1 ? `만 ${ages[0]}세부터 ${ages.at(-1)}세까지` : `만 ${ages[0]}세`}, 또래와 비교</small></span>${GO}</summary><table class="gtab"><thead><tr><th scope="col">나이</th><th scope="col">예상 키(cm)</th><th scope="col">또래 중간</th></tr></thead><tbody>${ages.map(line).join('')}</tbody></table></details></section>` : `<section class="card"><h2>${grown ? '거의 다 자랐어요' : '새로 재면 앞으로를 볼 수 있어요'}</h2><p class="sub">${grown ? '만 18세가 지나면 키가 거의 그대로예요.' : `마지막 기록이 ${ageText(now)} 때예요. 키를 새로 넣어 주세요.`}</p></section>`;
+  const frame = `<section class="card"><h2>문틀에 표시한 키${ico('ruler')}</h2><p class="sub">진한 줄은 잰 키${ages.length ? ', 점선은 앞으로의 예상' : ''}이에요.</p><div class="chart" id="gDoor"></div></section>`;
+  return `<div>${ahead}${nums}</div><div>${frame}${move}</div>`;
+}
+// 나란히 선 아이와 문틀. 아이 그림은 나이에 맞는 것으로 바뀐다
+function drawAhead(G) {
+  const T = C.track(G, 'height'); if (!T.length) return; const { now, to } = span(T), last = T.at(-1), day0 = G.birth ? C.clamp(C.monthsBetween(G.birth, today()), now, 227) : now, call = day0 - now < 3 ? '지금' : ageText(now), v = a => C.sizeAt(G, 'height', a * 12, T);
+  const L = picks(day0, to).map(a => ({ cm: v(a), m: a * 12, sex: G.sex, name: `만 ${a}세`, soft: true })), me = { cm: last.v, m: now, sex: G.sex, name: call }, more = []; for (let a = Math.floor(day0 / 12) + 1; a * 12 <= to && a <= 18; a++) more.push({ cm: v(a), name: `만 ${a}세`, soft: true });
+  if ($('#gRow')) row($('#gRow'), [me, ...L.map(p => ({ ...p, soft: false }))]);
+  if ($('#gDoor')) door($('#gDoor'), { me, was: T.slice(0, -1).reverse().map(p => ({ cm: p.v, name: ageText(p.m) })), will: [...L.slice().reverse(), ...more] });
 }
 function drawNext(G) {
   const T = C.track(G, 'height'); if (!T.length) return; const { now, to } = span(T), v = C.sizeAt(G, 'height', at, T), q = m => C.lmsAt('height', G.sex, m)[1], last = T.at(-1).v;
@@ -140,7 +151,7 @@ function bind(G, el) {
   for (const s of ['#gAdd1', '#gAdd2']) on(s, () => openGrow()); on('#gPrev', () => { picked--; renderGrow() }); on('#gNext', () => { picked++; renderGrow() }); on('#fuBtn', parents); on('#gCard', kidCard); on('#grNow', () => openGrow()); on('#grLater', () => { G.later = addDays(today(), 30); save(); renderGrow(); toast('한 달 뒤에 다시 알려 드릴게요') });
   each('tile', v => { metric = v; renderGrow() }); each('go', talkTo); each('mate', v => { mate = mate === +v ? null : +v; renderGrow() }); each('see', v => { picked = +v; goTo('now'); scrollTo({ top: 0, behavior: 'smooth' }) }); each('fix', v => openGrow(+v));
   if ($('#gLook')) onChoice('gLook', v => { look = v; renderGrow() }); if ($('#gMet')) onChoice('gMet', v => { metric = v; renderGrow(); $(`#gMet [data-v=${v}]`)?.focus({ preventScroll: true }) }); if ($('#gRange')) onChoice('gRange', v => { range = v; growChart() });
-  on('#gMoreB', e => { $('#gMore').hidden = false; e.currentTarget.remove() }); on('#gPlay', () => play(G)); $('#gAge')?.addEventListener('input', e => { stop(); at = +e.target.value; drawNext(G) });
+  on('#gMoreB', e => { $('#gMore').hidden = false; e.currentTarget.remove() }); on('#gPlay', () => play(G)); $('#gMove')?.addEventListener('toggle', () => $('#gStage') && drawNext(G)); $('#gAge')?.addEventListener('input', e => { stop(); at = +e.target.value; drawNext(G) });
 }
 // 그림만 다시 그린다. 화면 크기나 설정이 바뀌면 app.js 가 부른다
 export function growChart() {
@@ -148,7 +159,7 @@ export function growChart() {
   if ($('#gScene')) { const h = C.lmsAt('height', G.sex, it.m)[1]; scene($('#gScene'), [{ cm: it.cm, m: it.m, sex: G.sex, name: who(G), alt: '우리 아이' }, { cm: h, m: it.m, sex: G.sex, name: '또래 중간', soft: true }], { h: 236 }) }
   if ($('#gLine')) { const r = rankAll(G, it), k = r[metric] ? metric : KINDS.find(q => r[q]); lineup($('#gLine'), { G, kind: k, p: C.track(G, k).find(p => p.i === picked), name: short(G) }) }
   if ($('#gHill')) { const r = rankAll(G, it), k = r[metric] ? metric : KINDS.find(q => r[q]), W = { height: ['더 커요', '더 작아요'], weight: ['더 무거워요', '더 가벼워요'], bmi: ['더 높아요', '더 낮아요'] }[k]; hill($('#gHill'), { G, kind: k, p: { ...C.track(G, k).find(p => p.i === picked), cm: it.cm }, name: short(G), word: W, side: SIDE[k] }) }
-  if ($('#gRank')) ranks($('#gRank'), o); if ($('#gChart')) curve($('#gChart'), { ...o, range }); if ($('#gStage')) drawNext(G);
+  if ($('#gRank')) ranks($('#gRank'), o); if ($('#gChart')) curve($('#gChart'), { ...o, range }); if ($('#gStage')) { drawNext(G); drawAhead(G) }
 }
 
 /* ---------- 아이 고르기와 정보 ---------- */
