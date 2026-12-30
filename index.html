@@ -322,9 +322,9 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .lookp{margin:4px 0 10px}
 
 /* 1.8.0 새 구조: 3D 위 색칠 버튼, 타임머신, 안쪽 메뉴, 아래에서 올라오는 창 */
-.stage .paint{position:absolute;z-index:1;left:50%;top:10px;transform:translateX(-50%);width:auto;margin:0}
+.stage .paint{position:absolute;z-index:1;left:50%;top:5px;transform:translateX(-50%);width:auto;margin:0}
 .stage .paint button{flex:none;padding:0 16px;font-size:var(--t-s)}
-.stage-cap{top:56px;left:50%;transform:translateX(-50%);max-width:92%;width:max-content;text-align:center}
+.stage-cap{top:calc(var(--h-chip) + 17px);left:50%;transform:translateX(-50%);max-width:92%;width:max-content;text-align:center}
 .views{gap:5px;padding:0 8px}.views button{padding:0 12px;min-width:40px}
 .views button[aria-pressed=true]{background:var(--navy);color:var(--on-navy)}
 .stage-opt{display:grid;gap:10px;margin:12px 0 12px}
@@ -655,7 +655,7 @@ body{padding-bottom:calc(4.2rem + 34px + var(--sab))}#toast{bottom:calc(4.2rem +
 .lnk,.rec-d summary{min-height:44px;font-size:var(--t-s);font-weight:700;color:var(--link)}details summary{font-weight:700}
 button:disabled{opacity:.45;cursor:default}
 :is(.btn,.btn2,.chip,.chips button,.views button,.mix-x,.pen,.x,.gh-n,.stp button,.big-go,.big-all,.tile,.faces button,.gt button,.pick button):not(:disabled):active{filter:brightness(.94)}
-@media(max-width:300px){.chips button{padding:0 9px;min-width:44px}.views{gap:3px}.views button{padding:0 5px!important}}
+@media(max-width:300px){.stage .paint{top:2px}.chips button{padding:0 9px;min-width:44px}.views{gap:3px}.views button{padding:0 5px!important}}
 @media(max-width:345px){.dt-sel select{font-size:16px;padding:0 4px}}
 </style>
 <script>(()=>{const r="my-body-check-settings-v1",i={theme:[["device","기기 설정"],["light","밝게"],["dark","어둡게"]],text:[["s","작게",.9],["m","보통",1],["l","크게",1.15],["xl","아주 크게",1.3]],start:[["last","마지막 화면"],["body","내 몸"],["fit","체력"],["grow","아이 성장"]]},d={theme:"device",text:"m",start:"last"},g={light:"#eaf1ee",dark:"#0f1715"},a=matchMedia("(prefers-color-scheme: dark)"),c=document.documentElement;window.ReactNativeWebView&&c.classList.add("inapp");const s=t=>Object.fromEntries(Object.keys(d).map(n=>[n,i[n].some(y=>y[0]===(t==null?void 0:t[n]))?t[n]:d[n]])),m=t=>{try{return s(JSON.parse(t))}catch{return s()}};let e;try{e=m(localStorage.getItem(r))}catch{e=s()}const l=()=>e.theme==="device"?a.matches?"dark":"light":e.theme;function o(){const t=l();c.dataset.theme=t,c.dataset.text=e.text,c.style.setProperty("--fs",i.text.find(n=>n[0]===e.text)[2]),document.querySelector("meta[name=theme-color]").content=g[t],dispatchEvent(new CustomEvent("settingschange"))}function f(t,n){e=s({...e,[t]:n});try{localStorage.setItem(r,JSON.stringify(e))}catch{}o()}const h=()=>{e.theme==="device"&&o()};a.addEventListener?a.addEventListener("change",h):a.addListener(h),addEventListener("storage",t=>{t.key===r&&(e=m(t.newValue),o())}),o(),window.AppSettings={OPT:i,get:()=>({...e,shown:l()}),set:f}})();

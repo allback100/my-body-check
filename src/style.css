@@ -286,9 +286,9 @@ details summary{min-height:var(--h-btn);display:flex;align-items:center;font-wei
 .lookp{margin:4px 0 10px}
 
 /* 1.8.0 새 구조: 3D 위 색칠 버튼, 타임머신, 안쪽 메뉴, 아래에서 올라오는 창 */
-.stage .paint{position:absolute;z-index:1;left:50%;top:10px;transform:translateX(-50%);width:auto;margin:0}
+.stage .paint{position:absolute;z-index:1;left:50%;top:5px;transform:translateX(-50%);width:auto;margin:0}
 .stage .paint button{flex:none;padding:0 16px;font-size:var(--t-s)}
-.stage-cap{top:56px;left:50%;transform:translateX(-50%);max-width:92%;width:max-content;text-align:center}
+.stage-cap{top:calc(var(--h-chip) + 17px);left:50%;transform:translateX(-50%);max-width:92%;width:max-content;text-align:center}
 .views{gap:5px;padding:0 8px}.views button{padding:0 12px;min-width:40px}
 .views button[aria-pressed=true]{background:var(--navy);color:var(--on-navy)}
 .stage-opt{display:grid;gap:10px;margin:12px 0 12px}
@@ -619,5 +619,5 @@ body{padding-bottom:calc(4.2rem + 34px + var(--sab))}#toast{bottom:calc(4.2rem +
 .lnk,.rec-d summary{min-height:44px;font-size:var(--t-s);font-weight:700;color:var(--link)}details summary{font-weight:700}
 button:disabled{opacity:.45;cursor:default}
 :is(.btn,.btn2,.chip,.chips button,.views button,.mix-x,.pen,.x,.gh-n,.stp button,.big-go,.big-all,.tile,.faces button,.gt button,.pick button):not(:disabled):active{filter:brightness(.94)}
-@media(max-width:300px){.chips button{padding:0 9px;min-width:44px}.views{gap:3px}.views button{padding:0 5px!important}}
+@media(max-width:300px){.stage .paint{top:2px}.chips button{padding:0 9px;min-width:44px}.views{gap:3px}.views button{padding:0 5px!important}}
 @media(max-width:345px){.dt-sel select{font-size:16px;padding:0 4px}}
