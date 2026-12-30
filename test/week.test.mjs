@@ -1,7 +1,7 @@
 // 운동 달력, 아이 예상 키 그림에 쓰는 계산
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayMap, monday, weekInfo } from '../src/calendar.js';
+import { dayMap, kinds, monday, pastList, weekInfo } from '../src/calendar.js';
 import { picks, pickMarks } from '../src/grow-ahead.js';
 
 const L = (ex, d) => ({ k: 'lift', ex, kg: 50, reps: 10, sets: 3, spare: '1', d }), P = d => ({ k: 'pushup', reps: 10, d }), R = d => ({ k: 'cardio', type: 'run', km: 5, min: 30, d });
@@ -14,6 +14,12 @@ test('이번 주와 최근 네 주: 하루에 여러 번 해도 하루', () => {
   assert.deepEqual(w.rest, { cat: '하체', days: 10 }); assert.equal(dayMap(fit).get('2026-12-28').length, 2); assert.equal(dayMap(fit).size, 4);
   assert.equal(weekInfo({ items: [P('2026-12-24')], log: [] }, '2026-12-30').rest, null); assert.equal(weekInfo({ items: [P('2026-12-23')], log: [] }, '2026-12-30').rest.days, 7);
   assert.deepEqual([weekInfo({ items: [], log: [] }, '2026-12-30').n, weekInfo({ items: [], log: [] }, '2026-12-30').rest], [0, null]);
+});
+test('지난 이력: 새것부터 달마다, 빠지는 기록이 없다', () => {
+  const fit = { items: [L('bench', '2026-12-28'), P('2026-12-28'), { ...P(), d: undefined, reps: 3 }], log: [L('bench', '2025-12-30'), R('2026-11-02'), L('bench', '2026-12-01')] }, G = pastList(fit);
+  assert.deepEqual(G.map(g => [g.m, g.days, g.L.length]), [['2026-12', 2, 3], ['2026-11', 1, 1], ['2025-12', 1, 1], ['', 0, 1]]);
+  const one = pastList(fit, L('bench')); assert.deepEqual(one.flatMap(g => g.L.map(i => i.d)), ['2026-12-28', '2026-12-01', '2025-12-30']);
+  assert.deepEqual(kinds(fit).map(k => k.ex || k.k), ['bench', 'pushup', 'cardio']); assert.deepEqual(pastList({ items: [], log: [] }), []);
 });
 test('앞으로의 나이 고르기: 지금보다 뒤, 18세까지, 겹치지 않음', () => {
   assert.deepEqual(picks(102, 227), [11, 13, 18]);

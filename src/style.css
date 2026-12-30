@@ -701,3 +701,5 @@ button:disabled{opacity:.45;cursor:default}
 .dr-w{fill:var(--p-butter);opacity:.55}.dr-f{fill:#c79a68}.dr-b{stroke:#c79a68;stroke-width:4}#gDoor path:not(.dr-b){fill:none}#gDoor g>path{stroke:#1a7a57;stroke-width:3}:root[data-theme=dark] #gDoor g>path{stroke:#6fd3a8}#gDoor .soft>path{stroke:#8b7a55;stroke-width:2;stroke-dasharray:6 5}:root[data-theme=dark] #gDoor .soft>path{stroke:#b9a67c}#gDoor#gDoor .me>path{stroke:var(--me);stroke-width:4}
 .chart .dr-v{font-size:.875rem;font-weight:800;fill:var(--ink)}.chart .dr-n{font-size:.75rem;fill:var(--ink2)}#gDoor .me text tspan{fill:var(--warn);font-weight:800}
 #gMove .gh-s{margin-top:8px}
+/* 지난 이력 */
+#calV{margin-bottom:14px}#calV button{flex:1 1 0}.past-f{display:block;margin-bottom:10px}.past-f select{margin-top:4px}.cal-d small{font-size:var(--t-s);font-weight:600;color:var(--ink2)}.cal .coach li>div>span:not(.pic){flex:1}.cal .coach em{flex:none;font-style:normal;font-size:var(--t-s);font-weight:700;color:var(--ink2);white-space:nowrap}#pastM{margin-top:14px}

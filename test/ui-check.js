@@ -96,7 +96,7 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
       if (p === 'body') { for (const v of d.querySelector('#bMenu').hidden ? [] : ['part', 'hist', 'goal', 'sum']) { d.querySelector(`#bMenu [data-v=${v}]`).click(); await W(20); d.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '-' + v); const g = d.querySelector('#gEdit'); if (g) { g.click(); await W(20); look(p + '-goal-edit') } } await pop(p, '#avaB') }
       if (p === 'body') await pop(p, '#bCard'); if (p === 'info') for (const q of ['#setPeople [data-who=new]', '#setPeople [data-who=edit]']) await pop(p, q);
       await pop(p, '#fab');
-      if (p === 'fit') { await pop(p, '#fAdd1'); await pop(p, '#calGo') }
+      if (p === 'fit') { await pop(p, '#fAdd1'); await pop(p, '#calGo'); const g = d.querySelector('#calGo'); if (g) { g.click(); await W(20); d.querySelector('#calV [data-v=past]').click(); await W(10); look(p + '>past', d.querySelector('.sheet')); d.querySelector('#shX').click(); await W(30) } }
       if (p === 'grow') {
         // 아이마다 네 메뉴. 첫째에서 끝나고, 창은 첫째에서만 연다
         for (let k = d.querySelectorAll('[data-kid]').length - 1; k >= 0; k--) { d.querySelector(`[data-kid="${k}"]`).click(); if (!d.querySelector('#gMenu')) continue;
