@@ -1,21 +1,18 @@
 // '체력' 화면: 운동 기록 입력, 100명 중 순위, 일반/운동선수 비교
 import * as C from './calc.js';
 import { ico, ill, GO } from './img.js';
-import { detail } from './fit-detail.js';
-import { PIC, weekCard, openCal } from './calendar.js';
+import { detail, ladder } from './fit-detail.js';
+import { PIC, nameOf, brief, catOf, weekCard, weekInfo, openCal, WEEK_GOAL } from './calendar.js';
+import { rankFit, score, past, isBest, changed, fitReady } from './fit-score.js';
+import { openMonth, recapBar, lastMonth } from './view-recap.js';
 import { sheet, closeSheet } from './ui.js';
 import { stepper, bindSteps, putStep } from './step.js';
 import { $, n1, SEX, S, save, toast, josa, ageBand, num, field, choice, delBtn, onDel, onChoice, val, mark, cleanFit, sameFit, today } from './state.js';
 
 let kind = 'lift', lastEx = 'bench', lastType = 'treadmill', refresh = () => {};
 export const initFit = f => { refresh = f };
+export { fitReady };
 
-function rankFit(i, group) {
-  const m = S.me, b = { sex: m.sex, age: m.age, bw: m.kg, group };
-  if (i.k === 'lift') return C.liftRank({ ...b, ex: i.ex, kg: i.kg, reps: i.reps, sets: i.sets, spare: C.SPARE.find(s => s[0] === i.spare)[2] });
-  if (i.k === 'pushup') return C.pushupRank({ ...b, reps: i.reps });
-  return C.cardioRank({ ...b, type: i.type, km: i.km, min: i.min, incline: i.inc, watts: i.watts, effort: C.EFFORT.find(s => s[0] === i.effort)[2] });
-}
 function describe(i, r) {
   if (i.k === 'lift') return [C.LIFTS[i.ex].name, `${n1(i.kg)}kg ${i.reps}회 ${i.sets}세트. 1회 최대 약 ${Math.round(r.rm)}kg, 비교 집단 중간 ${Math.round(r.avg)}kg`];
   if (i.k === 'pushup') return [S.me.sex === 'F' ? '무릎 대고 팔굽혀펴기' : '팔굽혀펴기', `쉬지 않고 ${i.reps}회, 일반인 중간 ${Math.round(r.avg)}회`];
@@ -75,7 +72,7 @@ export function renderFit() {
   const grp = `<div class="set flat vs">${ico(g === 'general' ? 'gen' : 'ath', 'big')}<b>누구와 비교할까요?</b>${choice('gSel', [['general', '일반'], ['athlete', '운동선수']], g, '비교할 집단')}<p class="sub">${g === 'general' ? '체력 검사를 받은 일반 성인과 비교해요.' : '파워리프팅 대회 선수, 꾸준히 훈련하는 러너·사이클 선수와 비교해요. 국가대표만 모은 집단은 아니에요.'}</p></div>`;
   let h = '<div>';
   if (o) {
-    h += weekCard();
+    h += recapBar() + weekCard();
     const c = o.rank, other = C.overall(items.map(i => rankFit(i, g === 'general' ? 'athlete' : 'general'))), miss = C.CATS.filter(([k]) => !o.cats.some(x => x.k === k)).map(x => x[1]);
     h += `<div class="card rankc"><h2>내 체력 순위</h2><div class="rk">${ill('trophy')}<div><b class="rk-n">${c}<small>등</small></b><p class="sub">${people} 100명 중</p></div><span class="pill">${c < 100 ? `${100 - c}명보다 앞서요` : '이제 시작이에요'}</span></div>${podium(o.cats)}
     <p class="sub" style="margin-top:10px">${g === 'general' ? '운동선수와' : '일반인과'} 비교하면 ${other.rank}등이에요.</p>${tip(o, miss)}
@@ -91,7 +88,8 @@ export function renderFit() {
   el.innerHTML = h + '</div>';
   onChoice('gSel', v => { S.fit.group = v; save(); renderFit() });
   $('#fAdd1')?.addEventListener('click', openFit); $('#calGo')?.addEventListener('click', openCal);
-  el.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const k = b.dataset.new; kind = k === 'cardio' ? 'cardio' : 'lift'; if (k === 'lower') lastEx = 'squat'; else if (k === 'upper') lastEx = 'bench'; openFit() });
+  $('#rcGo')?.addEventListener('click', () => { S.recap = lastMonth(); save(); renderFit(); openMonth(S.recap) }); $('#rcX')?.addEventListener('click', () => { S.recap = lastMonth(); save(); renderFit() });
+  el.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const k = b.dataset.new; kind = k === 'cardio' ? 'cardio' : 'lift'; if (k === 'lower') lastEx = 'squat'; else if (k === 'upper') lastEx = 'bench'; openForm() });
   onDel(el, k => {
     // 최신 기록을 지우면 바로 앞 기록이 다시 순위에 쓰인다
     const [x] = items.splice(k, 1), p = past(x).at(-1); if (p) { S.fit.log.splice(S.fit.log.lastIndexOf(p), 1); items.splice(k, 0, p) }
@@ -100,14 +98,12 @@ export function renderFit() {
 }
 
 /* 운동별 지난 기록 */
-const past = i => S.fit.log.filter(x => sameFit(x, i));
-const score = (i, g) => { const r = rankFit(i, g); return i.k === 'lift' ? [r.rm, 'kg', '1회 최대'] : i.k === 'pushup' ? [i.reps, '회', '횟수'] : [r.vo2, '', '심폐 점수'] };
 const day = d => d ? d.slice(2).replaceAll('-', '.') : '';
 // 지난번과 견준 칸: 얼마나 올랐는지, 최고 기록인지, 지난 기록을 이은 선
 function ago(i, g) {
   const p = past(i).at(-1); if (!p) return i.d ? `<p class="dl">${day(i.d)}에 처음 넣은 기록이에요</p>` : '';
-  const [a, u, name] = score(p, g), [b] = score(i, g), v = b - a, best = Math.max(...past(i).map(x => score(x, g)[0]));
-  return `<div class="ago"><p class="dl ${v > .05 ? 'up' : v < -.05 ? 'down' : ''}"><span>지난번보다</span> <b>${Math.abs(v) < .05 ? '그대로예요' : `${n1(Math.abs(v))}${u || '점'} ${v > 0 ? '올랐어요' : '내려갔어요'}`}</b></p><p class="sub">${name} ${n1(a)}${u} → ${n1(b)}${u}${b > best + .05 ? ', <b>최고 기록!</b>' : ''}</p>${trend(i, g)}</div>`;
+  const [a, u, name] = score(p, g), [b] = score(i, g), v = b - a;
+  return `<div class="ago"><p class="dl ${v > .05 ? 'up' : v < -.05 ? 'down' : ''}"><span>지난번보다</span> <b>${Math.abs(v) < .05 ? '그대로예요' : `${n1(Math.abs(v))}${u} ${v > 0 ? '올랐어요' : '내려갔어요'}`}</b></p><p class="sub">${name} ${n1(a)}${u} → ${n1(b)}${u}${isBest(i, g) ? ', <b>최고 기록!</b>' : ''}</p>${trend(i, g)}</div>`;
 }
 // 지난 기록까지 이은 작은 꺾은선
 function trend(i, g) {
@@ -121,20 +117,62 @@ function tip(o, miss) {
   return `<p class="note"><b>${w.name}</b>이 가장 뒤처져 있어요(${w.rank}등). 이쪽을 먼저 올리면 전체 순위가 가장 빨리 올라요.</p>`;
 }
 
-export function openFit() {
+/* 넣기: 해 본 운동이 있으면 '지난번 그대로'부터, 없으면 바로 숫자 넣는 창 */
+export const openFit = () => S.fit.items.length ? openQuick() : openForm();
+function openForm() {
   allEx = false;
-  sheet('운동 기록 넣기', `<form id="ff" novalidate>${choice('fKind', [['lift', '근력 기구'], ['cardio', '유산소'], ['pushup', '팔굽혀펴기']], kind, '운동 종류')}<div id="fFields"></div><p class="err" id="fErr" role="alert"></p><button class="btn">기록 넣기</button></form>`);
+  sheet('운동 기록 넣기', `<form id="ff" novalidate>${choice('fKind', [['lift', '근력 기구'], ['cardio', '유산소'], ['pushup', '팔굽혀펴기']], kind, '운동 종류')}<div id="fFields"></div><div class="stick"><p class="err" id="fErr" role="alert"></p><small id="fSum"></small><button class="btn">기록 넣기</button></div></form>`);
   onChoice('fKind', v => { kind = v; drawFields() }); drawFields(); $('#ff').addEventListener('submit', add);
 }
-function done(i, was) {
-  const g = S.fit.group, r = rankFit(i, g), [nm] = describe(i, r);
-  sheet('기록을 넣었어요', `<div class="done">${ico(PIC(i), 'huge')}<p class="fd-t"><b>${nm}</b> <span>${r.rank}등</span></p>${detail(i, r, v => rankFit(v, g), S.me)}${was ? ago(i, g) : ''}</div><div class="btns two"><button type="button" class="btn2" id="fMore">하나 더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div>`);
-  $('#fMore').onclick = openFit; $('#fDone').onclick = closeSheet;
+// 기록 하나를 넣는다. 같은 운동은 최신 기록 하나만 순위에 쓰고, 이전 것은 지난 기록으로 옮긴다
+function put(o) {
+  const items = S.fit.items, j = items.findIndex(i => sameFit(i, o)), was = j >= 0 ? items.splice(j, 1)[0] : null, now = cleanFit({ ...o, d: today() });
+  if (was && was.d !== now.d) S.fit.log.push(was);
+  items.unshift(now); save(); renderFit(); return { now, was, j };
 }
-export const fitReady = () => S.me.age != null && S.me.kg != null && S.me.age >= 14;
+// 방금 넣은 기록을 빼고 앞 기록을 제자리에 돌려놓는다
+function undo({ now, was, j }) {
+  const items = S.fit.items, k = items.indexOf(now); if (k < 0) return; items.splice(k, 1); items.splice(Math.min(j, items.length), 0, was);
+  const q = S.fit.log.lastIndexOf(was); if (q >= 0) S.fit.log.splice(q, 1); save(); renderFit();
+}
+/* 지난번 그대로 넣기: 해 본 운동을 최근 것부터 늘어놓고, 한 번 눌러 오늘 기록으로 넣는다. 이름을 누르면 숫자를 바꿔 넣는다 */
+function openQuick() {
+  const now = today(), rows = [...S.fit.items].sort((a, b) => (a.d === now) - (b.d === now) || (b.d || '').localeCompare(a.d || '')).map(i => ({ i, put: null }));
+  sheet('운동 기록 넣기', `<div class="quick"><h3>지난번 그대로 넣기</h3><p class="sub">무게나 횟수가 달라졌으면 운동 이름을 눌러 바꿔요.</p><ul id="qL"></ul><p class="fd-n" role="status" id="qN"></p><div class="stick"><div class="btns two"><button type="button" class="btn2" id="qNew">다른 운동</button><button type="button" class="btn" id="qDone">다 했어요</button></div></div></div>`);
+  const draw = () => {
+    $('#qL').innerHTML = rows.map(({ i, put }, n) => `<li${put ? ' class="on"' : ''}><button type="button" class="qk" data-edit="${n}" aria-label="${nameOf(i)}, ${brief(i)}. 숫자 바꿔 넣기">${ico(PIC(i))}<span><b>${nameOf(i)}</b><small>${brief(i)}</small></span></button>${put ? `<button type="button" class="btn2" data-undo="${n}" aria-label="${nameOf(i)} 넣은 것 되돌리기">되돌리기</button>` : i.d === now ? '<em>오늘 넣음</em>' : `<button type="button" class="btn sm" data-same="${n}" aria-label="${nameOf(i)} 지난번 그대로 넣기">그대로 ＋</button>`}</li>`).join('');
+    const n = S.fit.items.filter(i => i.d === now).length; $('#qN').innerHTML = `<small>오늘 넣은 운동</small><b>${n ? n + '개' : '아직 없어요'}</b>`;
+  };
+  draw();
+  $('#qL').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const { edit, same, undo: back } = b.dataset;
+    if (edit) { const { i } = rows[edit]; kind = i.k; if (i.ex) lastEx = i.ex; if (i.type) lastType = i.type; return openForm() }
+    if (same) rows[same].put = put(rows[same].i); else { undo(rows[back].put); rows[back].put = null }
+    draw(); $(`[data-${same ? 'undo' : 'same'}="${same || back}"]`).focus({ preventScroll: true });
+  };
+  $('#qNew').onclick = openForm; $('#qDone').onclick = () => S.fit.items.some(i => i.d === now) ? sheet('오늘 운동 모음', `${dayBox()}<div class="stick"><div class="btns two"><button type="button" class="btn2" id="fMore">더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div></div>`) && ends() : closeSheet();
+}
+const ends = () => { $('#fMore').onclick = openFit; $('#fDone').onclick = closeSheet };
+/* 오늘 한 운동을 모두 모으고, 이번 주 목표를 얼마나 채웠는지 동그라미로 보여 준다 */
+function dayBox() {
+  const now = today(), g = S.fit.group, L = S.fit.items.filter(i => i.d === now), w = weekInfo(S.fit, now).n, left = WEEK_GOAL - w, n = c => L.filter(i => catOf(i) === c).length;
+  const tag = (i, r) => { const p = past(i).at(-1), d = p && rankFit(p, g).rank - r; return !p ? '첫 기록' : isBest(i, g) ? '최고 기록' : d > 0 ? `▲ ${d}등` : '' };
+  return `<div class="day3"><span class="ring" role="img" aria-label="이번 주 ${w}일, 목표 ${WEEK_GOAL}일"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41"/><circle class="on" cx="50" cy="50" r="41" pathLength="100" stroke-dasharray="${Math.min(100, w / WEEK_GOAL * 100)} 100"/></svg><b>${w}<small>/${WEEK_GOAL}일</small></b></span><div><small>${+now.slice(5, 7)}월 ${+now.slice(8)}일 ${'일월화수목금토'[new Date(now + 'T00:00:00Z').getUTCDay()]}요일</small><b>${left > 0 ? `이번 주 목표까지 ${['', '하루', '이틀', '사흘'][left] || left + '일'} 남았어요` : '이번 주 목표를 채웠어요!'}</b></div></div>
+  <div class="cal"><ul class="coach">${L.map(i => { const r = rankFit(i, g).rank, t = tag(i, r); return `<li><div>${ico(PIC(i))}<span><b>${nameOf(i)}</b><small>${brief(i)}, ${r}등</small></span>${t ? `<em class="df">${t}</em>` : ''}</div></li>` }).join('')}</ul></div>
+  <dl class="tri">${[['upper', '상체'], ['lower', '하체'], ['cardio', '심폐']].map(([k, t]) => `<div><dt>${t}</dt><dd>${n(k)}번</dd></div>`).join('')}</dl>`;
+}
+/* 기록을 넣은 뒤: 무엇이 나아졌는지 크게, 등수, 다음 목표, 오늘 한 운동 */
+function done(i) {
+  const g = S.fit.group, r = rankFit(i, g), nm = nameOf(i), p = past(i).at(-1), c = p && changed(p, i, g), best = isBest(i, g), was = p && rankFit(p, g).rank, big = (v, u) => `${v}<i>${u}</i>`, f = v => rankFit(v, g);
+  const first = i.k === 'lift' ? big(n1(i.kg), 'kg') : i.k === 'pushup' ? big(i.reps, '회') : i.km ? big(n1(i.km, 2), 'km') : big(n1(i.min), '분');
+  sheet('기록을 넣었어요', `<div class="done"><div class="win${best ? ' best' : ''}">${best ? ill('trophy') : ico(PIC(i), 'huge')}<b>${nm} ${best ? '최고 기록!' : p ? c ? c.up ? '올랐어요' : '잘했어요' : '꾸준해요' : '첫 기록!'}</b><strong>${c ? `${big(c.from, c.unit)} <em aria-label="에서">→</em> ${big(c.to, c.unit)}` : first}</strong><small>${c ? (c.name ? `${c.name}. ` : '') + c.text : p ? '지난번과 같은 기록이에요' : '다음부터는 지난번과 견줘 드려요'}</small></div>
+  <div class="rk2">${p ? `<div><small>지난번</small><b>${was}등</b></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>` : ''}<div class="on"><small>${p ? '지금' : '100명 중'}</small><b id="fRank">${r.rank}등</b></div></div>
+  ${ladder(i, r, f, S.me)}<details class="fold" id="fAll"><summary><span><b>자세히 보기</b><small>평균·상위 기록과 비교${p ? ', 지난 기록' : ''}</small></span>${GO}</summary>${detail(i, r, f, S.me)}${p ? ago(i, g) : ''}</details></div>
+  <h3 class="day-h">오늘 운동 모음</h3>${dayBox()}<div class="stick"><div class="btns two"><button type="button" class="btn2" id="fMore">더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div></div>`); ends();
+}
 
 /* ---------- 기록 넣기 창: 그림으로 고르고 −, ＋ 로 숫자를 맞춘다 ---------- */
-const FIRST = ['bench', 'squat', 'legpress', 'shoulder', 'curl', 'deadlift', 'lat'], SHOW = 7;
+const FIRST = ['bench', 'squat', 'legpress', 'shoulder', 'curl', 'deadlift', 'lat'], SHOW = 4;
 let spare = '1', effort = '2', allEx = false;
 // 해 본 운동이 앞에 온다(최근에 한 것부터)
 function exOrder() {
@@ -142,9 +180,10 @@ function exOrder() {
   return [...new Set([...used, ...FIRST, ...Object.keys(C.LIFTS)])];
 }
 const tile = (v, name, pic, on) => `<button type="button" class="tile" data-v="${v}" aria-pressed="${on}">${ico(pic)}<b>${name.replace(/ (\(.+\))/, ' <small>$1</small>')}</b></button>`;
+// 처음에는 넷만 보여 준다. 고른 운동이 넷 안에 없으면 마지막 자리에 넣는다
 function exTiles() {
-  const L = exOrder(); if (L.indexOf(lastEx) >= SHOW) allEx = true; const show = allEx ? L : L.slice(0, SHOW);
-  return show.map(k => tile(k, C.LIFTS[k].name, PIC({ k: 'lift', ex: k }), k === lastEx)).join('') + (allEx ? '' : `<button type="button" class="tile more" id="exMore"><i>＋</i><b>${L.length - SHOW}개 더</b></button>`);
+  const L = exOrder(), few = L.slice(0, SHOW), show = allEx ? L : few.includes(lastEx) ? few : [...few.slice(0, -1), lastEx];
+  return show.map(k => tile(k, C.LIFTS[k].name, PIC({ k: 'lift', ex: k }), k === lastEx)).join('');
 }
 // [한 번에 바뀌는 양, 가장 작은 값, 가장 큰 값, 빈칸에서 누르면 들어가는 값]
 const STEP = { lkg: [2.5, 1, 600, 20], reps: [1, 1, 50, 10], sets: [1, 1, 20, 3], km: [.5, .2, 300, 3], min: [1, 1, 1000, 30], inc: [.5, 0, 30, 1], watts: [5, 10, 600, 100] };
@@ -152,31 +191,38 @@ const STEP = { lkg: [2.5, 1, 600, 20], reps: [1, 1, 50, 10], sets: [1, 1, 20, 3]
 const rule = (id, up, v) => { const [by, lo, hi, from] = STEP[id]; return [id === 'lkg' && (up > 0 ? v < 20 : v <= 20) ? 1 : by, lo, id === 'reps' && kind === 'pushup' ? 200 : hi, from] };
 // 얼굴 네 개로 고르기. [값, 큰 말, 작은 말]
 const FACES = ['M8 17q4-4 8 0', 'M8 16h8', 'M8 15q4 3 8 0', 'M7 14q5 6 10 0'];
-const faces = (id, title, sub, L, on) => `<div class="q4"><b id="${id}T">${title}</b><p class="sub">${sub}</p><div class="faces" id="${id}" role="group" aria-labelledby="${id}T">${L.map(([v, t, d], k) => `<button type="button" data-v="${v}" aria-pressed="${v === on}"><svg class="f${k}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M8.6 10v.01M15.4 10v.01${FACES[k]}"/></svg><b>${t}</b>${d ? `<small>${d}</small>` : ''}</button>`).join('')}</div></div>`;
-const LEFT = { 0: '없어요', 1: '조금', 3: '꽤', 5: '많이' };
+const faces = (id, title, sub, L, on) => `<div class="q4"><b id="${id}T">${title}</b>${sub ? `<p class="sub">${sub}</p>` : ''}<div class="faces" id="${id}" role="group" aria-labelledby="${id}T">${L.map(([v, t, d], k) => `<button type="button" data-v="${v}" aria-pressed="${v === on}"><svg class="f${k}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M8.6 10v.01M15.4 10v.01${FACES[k]}"/></svg><b>${t}</b>${d ? `<small>${d}</small>` : ''}</button>`).join('')}</div></div>`;
+const LEFT = { 0: '못 해요', 1: '1~2번', 3: '3~4번', 5: '5번 이상' };
 const lastOf = i => S.fit.items.find(x => sameFit(x, i));
 
 function drawFields() {
   const el = $('#fFields'); $('#fErr').textContent = ''; spare = '1'; effort = '2';
   if (kind === 'lift') {
-    el.innerHTML = `<div class="tiles" id="ex" role="group" aria-label="기구">${exTiles()}</div><p class="sub ex-h" id="exHint"></p><div class="stps">${stepper('lkg', '무게', 'kg', '', 'wide')}${stepper('reps', '횟수', '회', '')}${stepper('sets', '세트', '세트', '3')}</div>${faces('spare', '힘이 얼마나 남았나요?', '다 하고 나서 몇 번 더 할 수 있었을지 골라 주세요. 10번 하고 2번 더 할 수 있었다면 <i>‘조금’이에요.</i>', C.SPARE.map(([v, t]) => [v, LEFT[v], t]), spare)}`;
+    el.innerHTML = `<div class="ex-t"><b>${S.fit.items.some(i => i.k === 'lift') ? '자주 하는 운동' : '운동 고르기'}</b><button type="button" class="lnk" id="exMore">전체 보기</button></div><div class="tiles few" id="ex" role="group" aria-label="기구">${exTiles()}</div><p class="sub ex-h" id="exHint"></p><div class="stps">${stepper('lkg', '무게', 'kg', '', 'line')}${stepper('reps', '횟수', '회', '', 'line')}${stepper('sets', '세트', '세트', '3', 'line')}</div>${faces('spare', '몇 번 더 할 수 있었나요?', '', C.SPARE.map(([v]) => [v, LEFT[v]]), spare)}`;
     // 고른 운동의 지난 기록을 채운다. 직접 넣은 숫자는 그대로 둔다
     const pick = () => {
       const t = C.LIFTS[lastEx].hint, p = lastOf({ k: 'lift', ex: lastEx }), free = id => !$('#' + id).dataset.own;
       $('#exHint').innerHTML = [p && `지난번 ${n1(p.kg)}kg ${p.reps}회 ${p.sets}세트`, t].filter(Boolean).map(x => `<span>${x}</span>`).join(''); $('#exHint').hidden = !p && !t;
-      if (free('lkg')) putStep('lkg', p?.kg); if (free('reps')) putStep('reps', p?.reps); if (free('sets')) putStep('sets', p?.sets ?? 3);
+      if (free('lkg')) putStep('lkg', p?.kg); if (free('reps')) putStep('reps', p?.reps); if (free('sets')) putStep('sets', p?.sets ?? 3); sum();
     };
-    const tap = () => { onChoice('ex', v => { if (!v) return; lastEx = v; pick() }); if ($('#exMore')) $('#exMore').onclick = e => { e.stopPropagation(); allEx = true; $('#ex').innerHTML = exTiles(); $('#ex').children[SHOW].focus() } };
-    tap(); bindSteps(el, rule); pick(); onChoice('spare', v => { spare = v });
+    onChoice('ex', v => { if (!v) return; lastEx = v; pick() });
+    $('#exMore').onclick = e => { allEx = true; e.currentTarget.remove(); $('#ex').classList.remove('few'); $('#ex').innerHTML = exTiles(); $('#ex [aria-pressed=true]').focus({ preventScroll: true }) };
+    bindSteps(el, rule, sum); pick(); onChoice('spare', v => { spare = v });
   } else if (kind === 'pushup') {
     const p = lastOf({ k: 'pushup' });
-    el.innerHTML = `<div class="exr" style="margin:12px 0">${ico('pushup', 'big')}<p class="sub">쉬지 않고 한 번에 할 수 있는 최대 횟수를 넣으세요.${S.me.sex === 'F' ? ' 여성 기준 자료는 무릎을 대고 하는 자세예요.' : ''}</p></div>${p ? `<p class="sub ex-h"><span>지난번 ${p.reps}회</span></p>` : ''}<div class="stps">${stepper('reps', '횟수', '회', p?.reps, 'wide')}</div>`;
-    bindSteps(el, rule);
+    el.innerHTML = `<div class="exr" style="margin:12px 0">${ico('pushup', 'big')}<p class="sub">쉬지 않고 한 번에 할 수 있는 최대 횟수를 넣으세요.${S.me.sex === 'F' ? ' 여성 기준 자료는 무릎을 대고 하는 자세예요.' : ''}</p></div>${p ? `<p class="sub ex-h"><span>지난번 ${p.reps}회</span></p>` : ''}<div class="stps">${stepper('reps', '횟수', '회', p?.reps, 'line')}</div>`;
+    bindSteps(el, rule, sum);
   } else {
     const bike = lastType.startsWith('bike'), indoor = lastType === 'bikein', slope = lastType === 'treadmill' || lastType === 'walk', p = lastOf({ k: 'cardio', type: lastType });
-    el.innerHTML = `<div class="tiles t5" id="ctype" role="group" aria-label="종류">${Object.entries(C.CARDIO).map(([k, t]) => tile(k, t, PIC({ k: 'cardio', type: k }), k === lastType)).join('')}</div>${p ? `<p class="sub ex-h"><span>지난번 ${p.km ? `${n1(p.km, 2)}km ` : ''}${n1(p.min)}분</span></p>` : ''}<div class="stps">${stepper('km', indoor ? '표시된 거리 (선택)' : '거리', 'km', p?.km, 'wide')}${stepper('min', '걸린 시간', '분', p?.min, 'wide')}${slope ? stepper('inc', '경사 (선택)', '%', p?.inc || '', 'wide') : ''}${bike ? stepper('watts', indoor ? '평균 파워' : '평균 파워 (선택)', 'W', p?.watts, 'wide') : ''}</div>${bike ? `<p class="sub">${indoor ? '기구마다 거리 계산이 달라서 파워(W)를 넣으면 훨씬 정확해요.' : '파워를 모르면 평지, 바람 없는 날로 보고 계산해요.'}</p>` : ''}${faces('eff', '얼마나 힘들었나요?', '끝났을 때 느낌으로 골라 주세요.', C.EFFORT, effort).replace(/<small>[^<]*<\/small>/g, '')}`;
-    onChoice('ctype', v => { if (v === lastType) return; lastType = v; drawFields(); $(`#ctype [data-v=${v}]`).focus() }); bindSteps(el, rule); onChoice('eff', v => { effort = v });
+    el.innerHTML = `<div class="tiles t5" id="ctype" role="group" aria-label="종류">${Object.entries(C.CARDIO).map(([k, t]) => tile(k, t, PIC({ k: 'cardio', type: k }), k === lastType)).join('')}</div>${p ? `<p class="sub ex-h"><span>지난번 ${p.km ? `${n1(p.km, 2)}km ` : ''}${n1(p.min)}분</span></p>` : ''}<div class="stps">${stepper('km', indoor ? '표시된 거리 (선택)' : '거리', 'km', p?.km, 'line')}${stepper('min', '걸린 시간', '분', p?.min, 'line')}${slope ? stepper('inc', '경사 (선택)', '%', p?.inc || '', 'line') : ''}${bike ? stepper('watts', indoor ? '평균 파워' : '평균 파워 (선택)', 'W', p?.watts, 'line') : ''}</div>${bike ? `<p class="sub">${indoor ? '기구마다 거리 계산이 달라서 파워(W)를 넣으면 훨씬 정확해요.' : '파워를 모르면 평지, 바람 없는 날로 보고 계산해요.'}</p>` : ''}${faces('eff', '얼마나 힘들었나요?', '끝났을 때 느낌으로 골라 주세요.', C.EFFORT, effort).replace(/<small>[^<]*<\/small>/g, '')}`;
+    onChoice('ctype', v => { if (v === lastType) return; lastType = v; drawFields(); $(`#ctype [data-v=${v}]`).focus() }); bindSteps(el, rule, sum); onChoice('eff', v => { effort = v });
   }
+  sum();
+}
+// 단추 위에 지금 넣을 내용을 한 줄로 적는다
+function sum() {
+  const v = (id, u) => $('#' + id) && val(id) !== '' ? val(id) + u : '', t = kind === 'lift' ? [v('lkg', 'kg'), v('reps', '회'), v('sets', '세트')] : kind === 'pushup' ? [v('reps', '회')] : [v('km', 'km'), v('min', '분')];
+  $('#fSum').textContent = [nameOf({ k: kind, ex: lastEx, type: lastType }), ...t].filter(Boolean).join(' ');
 }
 
 class Invalid extends Error {}
@@ -199,8 +245,5 @@ function add(e) {
       if (v && (v > max || v < 1.5)) fail(v > max ? 'km' : 'min', `시속 ${n1(v)}km로 계산돼요. 거리와 시간을 다시 확인해 주세요.`);
     }
   } catch (x) { if (x instanceof Invalid) return; throw x }
-  // 같은 운동은 최신 기록 하나만 순위에 쓰고, 이전 것은 지난 기록으로 옮긴다
-  const items = S.fit.items, j = items.findIndex(i => sameFit(i, o)), was = j >= 0 ? items.splice(j, 1)[0] : null, now = cleanFit({ ...o, d: today() });
-  if (was && was.d !== now.d) S.fit.log.push(was);
-  items.unshift(now); save(); renderFit(); done(now, was);
+  done(put(o).now);
 }

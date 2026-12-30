@@ -18,7 +18,7 @@ export const SAMPLES = {
   empty: null,
   full: { face: drawnFace(), goal: { kg: 72, pbf: 17, from: { d: '2025-11-03', kg: 84.6, pbf: 28.1 } },
     me: { sex: 'M', age: 35, cm: 174, kg: 78, pbf: 24, smm: 33, seg: { lean: { ra: 3.4, la: 3.1, tr: 26.2, rl: 9.1, ll: 8.7 }, fat: { ra: 1.1, la: 1.2, tr: 10.4, rl: 2.6, ll: 2.7 } } },
-    fit: { group: 'athlete', items: [{ k: 'lift', ex: 'legpress45', kg: 600, reps: 50, sets: 20, spare: '1' }, { k: 'lift', ex: 'bench', kg: 62.5, reps: 10, sets: 3, spare: '1' }, { k: 'cardio', type: 'treadmill', km: 10.25, min: 61.5, inc: 1.5, effort: '2' }, { k: 'cardio', type: 'bikein', km: 22.5, min: 45, watts: 165, effort: '2' }, { k: 'pushup', reps: 25, d: '2026-12-01' }], log: [{ k: 'pushup', reps: 15, d: '2026-06-01' }, { k: 'pushup', reps: 21, d: '2026-09-01' }] },
+    fit: { group: 'athlete', items: [{ k: 'lift', ex: 'legpress45', kg: 600, reps: 50, sets: 20, spare: '1' }, { k: 'lift', ex: 'bench', kg: 62.5, reps: 10, sets: 3, spare: '1', d: '2026-12-02' }, { k: 'cardio', type: 'treadmill', km: 10.25, min: 61.5, inc: 1.5, effort: '2' }, { k: 'cardio', type: 'bikein', km: 22.5, min: 45, watts: 165, effort: '2' }, { k: 'pushup', reps: 25, d: '2026-12-01' }], log: [{ k: 'pushup', reps: 15, d: '2026-06-01' }, { k: 'pushup', reps: 21, d: '2026-09-01' }] },
     kids: [{ name: '첫째아이이름여덟', sex: 'M', by: 'date', birth: '2019-03-20', pa: 175, ma: 162, items: [{ m: 0, cm: 50, kg: 3.3 }, { m: 70, cm: 116, kg: 21 }, { m: 87, cm: 128.4, kg: 29.5 }] }, { name: '', sex: 'F', by: 'months', birth: '', items: [] }, { name: '둘째', sex: 'F', by: 'date', birth: '2018-06-05', items: [{ m: 60, cm: 108, kg: 18 }, { m: 72, cm: 112.5, kg: 19.5 }, { m: 84, cm: 115.7, kg: 20.5, d: '2025-06-20' }, { m: 96, cm: 116.9, kg: 22, d: '2026-06-20' }] }, { name: '막내', sex: 'M', by: 'date', birth: '2026-02-10', items: [{ m: 0, cm: 50, kg: 3.4 }, { m: 9, cm: 72, kg: 9 }] }],
     hist: [['2025-11-03', 84.6, 28.1, 31.2], ['2026-02-14', 82.2, 26.9, 31.9], ['2026-05-30', 80.15, 25.4, null], ['2026-12-01', 78, 24, 33]].map(([d, kg, pbf, smm]) => ({ d, sex: 'M', age: 35, cm: 174, kg, pbf, smm, seg: { lean: {}, fat: {} } })),
   },
@@ -44,7 +44,7 @@ async function open(width, height = 780) {
 // 글자와 배경의 명암비
 const lum = c => { const v = c.match(/[\d.]+/g).slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4 }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2] };
 function contrast(w, e) {
-  let b = null; for (let p = e; p && !b; p = p.parentElement) { const c = w.getComputedStyle(p), g = c.backgroundColor; if (c.backgroundImage !== 'none') return 99; if (!/, 0\)$/.test(g) && g !== 'transparent') b = g }
+  let b = null; for (let p = e.closest('.stackk em') ? e.closest('.stackk') : e; p && !b; /* 쌓은 블록 옆 숫자는 블록 밖 카드 위에 있다 */ p = p.parentElement) { const c = w.getComputedStyle(p), g = c.backgroundColor; if (c.backgroundImage !== 'none') return 99; if (!/, 0\)$/.test(g) && g !== 'transparent') b = g }
   const x = lum(w.getComputedStyle(e).color), y = lum(b || 'rgb(255,255,255)'); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
 }
 
@@ -59,7 +59,7 @@ export function inspect(d, w, width, root = d.body) {
     if (own && e.scrollWidth > e.clientWidth + 1 && w.getComputedStyle(e).display !== 'inline') out.push(`글자 넘침 ${name(e)} ${e.scrollWidth}>${e.clientWidth}`);
     if (own) { const c = contrast(w, e); if (c < 4.5) out.push(`흐린 글자 ${c.toFixed(1)} ${name(e)}`) }
     if (['BUTTON', 'SELECT', 'SUMMARY'].includes(e.tagName) || (e.tagName === 'INPUT' && e.type !== 'checkbox')) {
-      if (r.height < 34 || r.width < 34) out.push(`작은 터치 ${name(e)} ${r.width | 0}×${r.height | 0}`);
+      if (r.height < 34 || r.width < (e.closest('.yr') && r.height > 60 ? 28 : 34) /* 한 해 열두 달은 한 줄로 길게 */) out.push(`작은 터치 ${name(e)} ${r.width | 0}×${r.height | 0}`);
       if (e.tagName === 'BUTTON' && own) { const g = d.createRange(), tx = e.querySelector('svg,img') && [...e.childNodes].filter(c => c.nodeType === 3 && c.textContent.trim()); // 아이콘 위에 글자를 둔 탭은 글자만 잰다
         if (tx?.length) { g.setStartBefore(tx[0]); g.setEndAfter(tx.at(-1)) } else g.selectNodeContents(e); const n = new Set([...g.getClientRects()].map(q => Math.round(q.top))).size; if (n > 1 && e.offsetWidth < width * .6) out.push(`두 줄 버튼 ${name(e)}`) }
     }
@@ -94,9 +94,15 @@ export async function matrix(widths = [320, 360, 390, 412, 768, 1280], texts = [
       d.querySelectorAll('details').forEach(x => { x.open = true });
       look(p);
       if (p === 'body') { for (const v of d.querySelector('#bMenu').hidden ? [] : ['part', 'hist', 'goal', 'sum']) { d.querySelector(`#bMenu [data-v=${v}]`).click(); await W(20); d.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '-' + v); const g = d.querySelector('#gEdit'); if (g) { g.click(); await W(20); look(p + '-goal-edit') } } await pop(p, '#avaB') }
+      // 처음 켰을 때: 세 걸음과 사진으로 넣는 창
+      if (p === 'body' && d.querySelector('#goNum')) { await pop(p, '#goPhoto'); d.querySelector('#goNum').click(); await W(20); for (const o of [{ age: 35, cm: 174 }, { kg: 78, pbf: 24 }, {}]) { d.querySelectorAll('.sheet details').forEach(x => { x.open = true }); look(p + '>first', d.querySelector('.sheet')); d.querySelector('#sG').click(); await W(5); if (o.age || o.kg) look(p + '>first-err', d.querySelector('.sheet')); for (const k in o) d.querySelector('#' + k).value = o[k]; if (o.age || o.kg) d.querySelector('#sG').click(); await W(10) } }
       if (p === 'body') await pop(p, '#bCard'); if (p === 'info') for (const q of ['#setPeople [data-who=new]', '#setPeople [data-who=edit]']) await pop(p, q);
       await pop(p, '#fab');
-      if (p === 'fit') { await pop(p, '#fAdd1'); await pop(p, '#calGo'); const g = d.querySelector('#calGo'); if (g) { g.click(); await W(20); d.querySelector('#calV [data-v=past]').click(); await W(10); look(p + '>past', d.querySelector('.sheet')); d.querySelector('#shX').click(); await W(30) } }
+      if (p === 'fit') { await pop(p, '#fAdd1'); await pop(p, '#calGo'); const S = () => d.querySelector('.sheet'), hit = async q => { d.querySelector(q)?.click(); await W(20) };
+        if (d.querySelector('#calGo')) { await hit('#calGo'); await hit('#calV [data-v=year]'); look(p + '>year', S()); await hit('#calV [data-v=cal]'); await hit('#calP'); if (d.querySelector('#calR:not([hidden])')) { await hit('#calR'); look(p + '>month', S()) } await hit('#shX') }
+        if (d.querySelector('#calGo')) { await hit('#fab'); await hit('[data-same]'); look(p + '>same', S()); await hit('#qDone'); if (S()) { look(p + '>today', S()); await hit('#shX') }
+          for (const v of ['lift', 'cardio', 'pushup']) { await hit('#fab'); await hit('#qNew'); await hit(`#fKind [data-v=${v}]`); await hit('#exMore'); look(p + '>form-' + v, S()); const o = { lift: { lkg: 65, reps: 10, sets: 3 }, cardio: { km: 5, min: 28 }, pushup: { reps: 30 } }[v]; for (const k in o) { const e = d.querySelector('#' + k); if (e) { e.value = o[k]; e.dispatchEvent(new w.Event('input', { bubbles: true })) } } await hit('#ff .stick .btn'); S()?.querySelectorAll('details').forEach(x => { x.open = true }); look(p + '>done-' + v, S()); await hit('#shX') } }
+        const g = d.querySelector('#calGo'); if (g) { g.click(); await W(20); d.querySelector('#calV [data-v=past]').click(); await W(10); look(p + '>past', d.querySelector('.sheet')); d.querySelector('#shX').click(); await W(30) } }
       if (p === 'grow') {
         // 아이마다 네 메뉴. 첫째에서 끝나고, 창은 첫째에서만 연다
         for (let k = d.querySelectorAll('[data-kid]').length - 1; k >= 0; k--) { d.querySelector(`[data-kid="${k}"]`).click(); if (!d.querySelector('#gMenu')) continue;

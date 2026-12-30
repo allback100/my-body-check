@@ -33,8 +33,7 @@ const gapText = (done, d, zero, ahead, need) => done ? d > zero ? `내가 ${ahea
 const dl = a => `<dl class="fd-s">${a.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 
 // i: 기록, r: calc 결과, rank: 값을 바꿔 다시 계산하는 함수, me: 내 정보
-export function detail(i, r, rank, me) {
-  const ahead = r.rank - 1, behind = 100 - r.rank;
+function nums(i, r, rank, me) {
   let stats, diff, goals, how, ask;
   if (i.k === 'lift') {
     const sp = C.SPARE.find(s => s[0] === i.spare)?.[1] ?? '', d = r.rm - r.avg;
@@ -73,6 +72,17 @@ export function detail(i, r, rank, me) {
     });
     goals.push([r.rank, '나', `${r.rank}등`, watt ? i.watts ? `${i.watts}W` : fmtMin(i.min) : fmtMin(i.min), `심폐 점수 ${n1(r.vo2)}`, '', null, watt ? +i.watts || 0 : i.min]);
   }
+  return { stats, diff, goals, how, ask };
+}
+/* 다음 목표까지 얼마나 왔는지: 이미 넘은 기준에서 다음 기준까지를 막대 하나로 보여 준다 */
+export function ladder(i, r, rank, me) {
+  const all = nums(i, r, rank, me).goals, L = all.slice(0, -1), me1 = all.at(-1), x = L.find(q => q[6] === false && q[8]), base = L.filter(q => q[6]).at(-1);
+  if (!x) return L.every(q => q[6]) ? '<p class="fd-n"><small>잘하고 있어요</small><b>벌써 상위 10% 안이에요</b></p>' : '';
+  const less = me1[7] > x[7], v = me1[7] ? less ? base ? (base[7] - me1[7]) / (base[7] - x[7]) : x[7] / me1[7] : base ? (me1[7] - base[7]) / (x[7] - base[7]) : me1[7] / x[7] : 0;
+  return `<div class="aim"><p><b>다음은 ${x[1]}</b><strong>${x[3]}</strong></p><i class="pg"><i style="width:${Math.round(C.clamp(v || 0, .05, .97) * 100)}%"></i></i><p class="ld-e"><span>${base ? `${base[1]} ${base[3]}` : '시작'}</span><em>나 ${me1[3]}</em></p><p class="sub">${x[8]} ${x[1]}${x[1] === '평균' ? '이에요' : '예요'}.</p></div>`;
+}
+export function detail(i, r, rank, me) {
+  const ahead = r.rank - 1, behind = 100 - r.rank, { stats, diff, goals, how, ask } = nums(i, r, rank, me);
   const basis = r.real ? '이 기록은 실제로 측정한 자료와 비교한 값이에요.' : '이 기록은 비슷한 운동에서 환산한 추정 기준이라 오차가 있을 수 있어요.';
   const L = line(goals, r.rank);
   return `<div class="fd"><p class="fd-v"><b>${r.rank}등</b>, 100명 중 ${ahead}명이 나보다 앞서고 ${behind}명이 뒤예요. <span class="gv ${r.rank <= 25 ? 'ok' : r.rank <= 75 ? 'mid' : 'far'}">${LEVEL(r.pct)}</span></p>

@@ -8,7 +8,7 @@ const MET = {
   smm: ['골격근량', 'kg', x => x.smm],
   fat: ['체지방량', 'kg', x => x.kg * x.pbf / 100],
 };
-let metric = 'kg', onUse = () => {};
+let metric = 'kg', onUse = () => {}, more = false; // more: '그래프와 잰 날'을 펼쳐 두었는지
 const short = d => { const [y, m, dd] = d.split('-'); return `${+m}.${+dd}` };
 const full = d => { const [y, m, dd] = d.split('-'); return `${y}년 ${+m}월 ${+dd}일` };
 const days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
@@ -32,25 +32,27 @@ export function renderHist() {
   if (!(metric in MET) || (metric === 'smm' && H.filter(x => x.smm != null).length < 2)) metric = 'kg';
   const opts = Object.entries(MET).filter(([k]) => k !== 'smm' || H.filter(x => x.smm != null).length >= 2).map(([k, v]) => [k, v[0]]);
   // 지방은 줄면, 근육은 늘면 초록
-  const cell = (t, v, u, good) => `<div class="${Math.abs(v) < .05 ? '' : v * good > 0 ? 'good' : 'bad'}"><dt>${t}</dt><dd>${Math.abs(v) < .05 ? '그대로' : `${v > 0 ? '▲' : '▼'} ${n1(Math.abs(v))}${u}`}</dd></div>`;
-  let h = '<div class="card" id="histCard">';
+  const row1 = (pic, t, a, b, u, good) => { const v = b - a, same = Math.abs(v) < .05; return `<li>${ico(pic)}<span><b>${t}</b><small>${n1(a)} → ${n1(b)}${u === '%p' ? '%' : u}</small></span><em class="${same ? '' : v * good > 0 ? 'good' : 'bad'}">${same ? '그대로' : `${v > 0 ? '+' : '−'}${n1(Math.abs(v))}${u}`}</em></li>` };
+  let h = '<div class="card" id="histCard">', graph = '';
   if (many) {
     const d = last.kg - first.kg, fat = MET.fat[2], smm = first.smm != null && last.smm != null;
     h += `<h2 class="hero"><small>${span(days(first.d, last.d))} 동안</small>${Math.abs(d) < .05 ? '<span>체중이 그대로예요</span>' : `<b>${n1(Math.abs(d))}<i>kg</i></b> <span>${d > 0 ? '늘었어요' : '줄었어요'}</span>`}</h2>
-    <dl class="tri">${cell('지방', fat(last) - fat(first), 'kg', -1)}${smm ? cell('골격근', last.smm - first.smm, 'kg', 1) : cell('근육', last.kg - fat(last) - first.kg + fat(first), 'kg', 1)}${cell('체지방률', last.pbf - first.pbf, '%p', -1)}</dl>
-    ${choice('hMet', opts, metric, '그래프 항목').replace('class="choice"', `class="choice n${opts.length}"`)}<div class="chart" id="hChart"></div>`;
+    <ul class="chg3">${row1('fat', '지방', fat(first), fat(last), 'kg', -1)}${smm ? row1('muscle', '골격근', first.smm, last.smm, 'kg', 1) : row1('muscle', '근육', first.kg - fat(first), last.kg - fat(last), 'kg', 1)}${row1('inbody', '체지방률', first.pbf, last.pbf, '%p', -1)}</ul>`;
+    graph = `${choice('hMet', opts, metric, '그래프 항목').replace('class="choice"', `class="choice n${opts.length}"`)}<div class="chart" id="hChart"></div>`;
   } else h += `<h2>변화 기록${ico('folder')}</h2><div class="illrow"><div><p class="sub">기록이 1개예요. 다음에 인바디를 재고 아래에 '잰 날짜'와 함께 넣으면, 지난번보다 얼마나 변했는지 그래프로 보여 드려요.</p></div>${ill('compare')}</div>`;
   if (many && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30)) h += `<div class="note">${ico('lock')}${S.bk ? '마지막 백업이 30일도 더 지났어요.' : '아직 백업 파일이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라져요.<div class="btns"><button class="btn2" id="hBk">설정에서 백업하기</button></div></div>`;
   const row = (x, i) => { const p = H[i - 1], v = p && x.kg - p.kg;
     return `<li><details class="hrow"${many ? '' : ' open'}><summary><span class="hd"><b>${+x.d.slice(5, 7)}월 ${+x.d.slice(8)}일</b><small>${x.d.slice(0, 4)}년</small></span><span class="hv2"><b>${n1(x.kg)}kg</b><small>체지방률 ${n1(x.pbf)}%</small></span><em class="df">${!p ? '처음' : Math.abs(v) < .05 ? '그대로' : `${v > 0 ? '▲' : '▼'} ${n1(Math.abs(v))}`}</em>${GO}</summary>
     <div class="hin">${x.smm != null ? `<p>골격근량 <b>${n1(x.smm)}kg</b></p>` : ''}${p ? `<p class="sub">${Math.round(days(p.d, x.d))}일 전보다</p><ul class="chg">${change(p, x).map(t => `<li>${t}</li>`).join('')}</ul>` : ''}<div class="hb"><button type="button" class="chip" data-use="${i}" aria-label="${full(x.d)} 몸을 3D로 보기">3D로 보기</button>${delBtn(i, full(x.d) + ' 기록')}</div></div></details></li>` };
-  return h + `</div><div class="card" id="histDays"><h2>잰 날</h2><p class="sub">누르면 그날 몸을 3D로 보거나 지울 수 있어요.</p><ul class="hlist" aria-label="잰 날짜별 기록">${H.map(row).reverse().join('')}</ul></div>`;
+  const days1 = `<div id="histDays"><h2>잰 날</h2><p class="sub">누르면 그날 몸을 3D로 보거나 지울 수 있어요.</p><ul class="hlist" aria-label="잰 날짜별 기록">${H.map(row).reverse().join('')}</ul></div>`;
+  return h + `</div><div class="card">${many ? `<details class="fold solo" id="histMore"${more ? ' open' : ''}><summary>${ico('curve')}<span><b>그래프와 잰 날</b><small>${H.length}번 쟀어요</small></span>${GO}</summary><div id="histG">${graph}</div>${days1}</details>` : days1}</div>`;
 }
 
 // renderHist 를 넣은 뒤 버튼과 그래프를 붙인다
 export function bindHist() {
   const card = $('#histCard'); if (!card) return;
   if ($('#hMet')) onChoice('hMet', v => { metric = v; histChart() });
+  $('#histMore')?.addEventListener('toggle', e => { more = e.target.open; histChart() });
   const list = $('#histDays'); onDel(list, i => { S.hist.splice(i, 1); save(); onUse(null); toast('그날 기록을 지웠어요') });
   list.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { onUse(S.hist[+b.dataset.use].d) });
   $('#hBk')?.addEventListener('click', () => { document.querySelector('.tabs button[data-p="info"]').click() });

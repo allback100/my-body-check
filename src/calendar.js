@@ -3,6 +3,7 @@ import * as C from './calc.js';
 import { $, n1, S, today, addDays, josa, choice, onChoice, sameFit } from './state.js';
 import { ico, GO } from './img.js';
 import { sheet } from './ui.js';
+import { openMonth, drawYear, resetYear } from './view-recap.js';
 
 export const WEEK_GOAL = 3; // 일주일에 운동할 날 수
 // 기록 옆에 붙는 그림, 이름, 짧은 설명
@@ -41,8 +42,9 @@ const shift = (m, n) => { const t = +m.slice(0, 4) * 12 + +m.slice(5) - 1 + n; r
 const lastDay = m => +addDays(shift(m, 1) + '-01', -1).slice(8);
 const inMonth = (M, m) => [...M].filter(([d]) => d.startsWith(m)).sort((a, b) => a[0] < b[0] ? -1 : 1);
 export function openCal() {
-  cur = today().slice(0, 7); sel = ''; pick = ''; shown = PAGE; sheet('운동 달력', `${choice('calV', [['cal', '달력'], ['past', '지난 이력']], 'cal', '보는 방법')}<div id="calB" class="cal"></div>`); draw();
-  onChoice('calV', v => (hold(), v === 'past') ? drawPast() : draw());
+  cur = today().slice(0, 7); sel = ''; pick = ''; shown = PAGE; sheet('운동 달력', `${choice('calV', [['cal', '달력'], ['past', '지난 이력'], ['year', '한 해']], 'cal', '보는 방법')}<div id="calB" class="cal"></div>`); draw();
+  resetYear();
+  onChoice('calV', v => { hold(); v === 'past' ? drawPast() : v === 'year' ? drawYear(m => { cur = m; sel = ''; $('#calV [data-v=cal]').click(); $('#calV [data-v=cal]').focus({ preventScroll: true }) }) : draw() });
 }
 
 /* 지난 이력: 넣은 운동을 새것부터 달마다 묶는다. pick: 한 운동만 볼 때 그 운동의 번호, shown: 지금 보이는 줄 수 */
@@ -73,9 +75,11 @@ function draw(focus) {
   const cells = [...Array(dow(cur + '-01')).fill('<span></span>'), ...[...Array(lastDay(cur))].map((_, k) => { const d = `${cur}-${String(k + 1).padStart(2, '0')}`, x = M.get(d), c = d === now ? ' now' : ''; return x ? `<button type="button" class="d${c}" data-d="${d}" aria-pressed="${d === sel}" aria-label="${md(d)}, ${nameOf(x.at(-1))}${x.length > 1 ? ` 외 ${x.length - 1}개` : ''}"><small>${k + 1}</small>${stamp(x)}</button>` : `<span class="d${c}${d > now ? ' nxt' : ''}"><small>${k + 1}</small><u></u></span>` })];
   $('#calB').innerHTML = `<div class="gh-top">${nav('calP', '앞 달 보기', cur <= first)}<div><h3 id="calT" role="status">${y}년 ${m}월</h3><p class="sub">${L.length ? `${L.length}일 운동했어요${prev.length ? `, 지난달보다 ${diff ? `${Math.abs(diff)}일 ${diff > 0 ? '많아요' : '적어요'}` : '같아요'}`.replace('지난달보다 같아요', '지난달과 같아요') : ''}` : '이 달에는 기록이 없어요'}</p></div>${nav('calN', '다음 달 보기', cur >= top)}</div>
   <div class="cal7 cal-w" aria-hidden="true">${[...'일월화수목금토'].map(x => `<span>${x}</span>`).join('')}</div><div class="cal7">${cells.join('')}</div>
+  ${L.length ? `<button type="button" class="btn2 full" id="calR">${m}월 돌아보기</button>` : ''}
   <dl class="tri">${Object.entries(CAT).map(([k, t]) => `<div><dt>${t}</dt><dd>${n(k)}번</dd></div>`).join('')}</dl>
   ${sel ? `<h3 class="cal-d">${md(sel)}${sel === now ? ', 오늘' : ''}</h3><ul class="coach">${M.get(sel).map(i => `<li><div>${ico(PIC(i))}<span><b>${nameOf(i)}</b><small>${brief(i)}</small></span></div></li>`).join('')}</ul>` : ''}`;
   $('#calP').onclick = () => { cur = shift(cur, -1); draw('#calP') }; $('#calN').onclick = () => { cur = shift(cur, 1); draw('#calN') };
+  if ($('#calR')) $('#calR').onclick = () => openMonth(cur);
   for (const b of document.querySelectorAll('#calB [data-d]')) b.onclick = () => { sel = b.dataset.d; draw(`[data-d="${sel}"]`) };
   if (focus) ($(focus + ':not(:disabled)') || $('#calP:not(:disabled)') || $('#calN:not(:disabled)'))?.focus({ preventScroll: true });
 }

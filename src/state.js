@@ -35,7 +35,7 @@ export function clean(s) {
   const o = {
     tab: 'body', me: { sex: 'M', age: null, cm: null, kg: null, pbf: null, smm: null, seg: { lean: {}, fat: {} } },
     fit: { group: 'general', items: [], log: [] }, kids: [], kid: 0, grow: null,
-    hist: [], bk: '', face: null, goal: null, demo: false, later: '', adults: [{ name: '' }], adult: 0,
+    hist: [], bk: '', face: null, goal: null, demo: false, later: '', recap: '', adults: [{ name: '' }], adult: 0,
   };
   const cleanKids = a => { o.kids = (a.length ? a : [{}]).slice(0, 6).map(cleanKid); o.kid = Math.min(num(s?.kid, 0, 5) | 0, o.kids.length - 1); o.grow = o.kids[o.kid]; return o };
   if (!s || typeof s !== 'object') return cleanKids([]);
@@ -55,7 +55,7 @@ export function clean(s) {
   const seen = new Set();
   for (const i of Array.isArray(s.hist) ? s.hist.slice(-300) : []) { const r = cleanMe(i); if (r && DATE.test(i?.d) && !seen.has(i.d)) { seen.add(i.d); o.hist.push({ d: i.d, ...r }) } }
   o.hist.sort((a, b) => a.d < b.d ? -1 : 1);
-  if (DATE.test(s.bk)) o.bk = s.bk; if (DATE.test(s.later)) o.later = s.later;
+  if (DATE.test(s.bk)) o.bk = s.bk; if (DATE.test(s.later)) o.later = s.later; if (/^\d{4}-\d\d$/.test(s.recap)) o.recap = s.recap; // recap: 닫은 돌아보기 알림의 달
   o.demo = s.demo === true && !o.hist.length;
   o.face = cleanFace(typeof s.face === 'string' ? { img: s.face, ...s.tone } : s.face);
   if (s.goal && typeof s.goal === 'object') { const kg = num(s.goal.kg, 20, 250), pbf = num(s.goal.pbf, 3, 60), F = s.goal.from || {}, fk = num(F.kg, 15, 300), fp = num(F.pbf, 3, 65); if (kg != null && pbf != null && fk != null && fp != null && DATE.test(F.d)) o.goal = { kg, pbf, from: { d: F.d, kg: fk, pbf: fp } } }
@@ -67,7 +67,7 @@ export function clean(s) {
   return o;
 }
 // 어른 한 사람에게 딸린 기록
-const OWN = ['me', 'fit', 'hist', 'goal', 'face', 'later'], own = o => Object.fromEntries(OWN.map(k => [k, o[k]]));
+const OWN = ['me', 'fit', 'hist', 'goal', 'face', 'later', 'recap'], own = o => Object.fromEntries(OWN.map(k => [k, o[k]]));
 export const ADULTS = 4;
 export const cleanName = t => typeof t === 'string' ? t.replace(/[<>&"'`]/g, '').trim().slice(0, 8) : '';
 export const adultName = (i = S.adult) => S.adults[i].name || (i ? `가족 ${i + 1}` : '나');

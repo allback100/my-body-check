@@ -49,9 +49,9 @@ export function drawKidCard() {
   return p.end(['등수는 또래 100명을 큰 순서로 세운 추정값이에요. 진단이 아니에요.', '자료: 질병관리청·대한소아청소년과학회, 2017 소아청소년 성장도표', `만든 날 ${dot(today())}`]);
 }
 
-function show(c, name) {
+function show(c, name, title = '한 장 요약', why = '병원이나 가족에게 보여 주기 좋은 그림이에요.') {
   const url = c.toDataURL('image/jpeg', .92);
-  sheet('한 장 요약', `<p class="sub">병원이나 가족에게 보여 주기 좋은 그림이에요. 저장하기 전에는 어디로도 보내지 않아요.</p><button type="button" class="btn" id="cSave">그림 저장하기</button><img class="cardimg" id="cImg" alt="한 장 요약 그림" src="${url}" style="margin-top:12px">`);
+  sheet(title, `<p class="sub">${why} 저장하기 전에는 어디로도 보내지 않아요.</p><button type="button" class="btn" id="cSave">그림 저장하기</button><img class="cardimg" id="cImg" alt="${title} 그림" src="${url}" style="margin-top:12px">`);
   $('#cSave').onclick = async () => {
     if (window.ReactNativeWebView) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'image', name, data: url })); return toast('저장할 곳을 골라 주세요') }
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92)); if (await saveFile(name, blob)) return;
@@ -59,5 +59,9 @@ function show(c, name) {
   };
 }
 const day = () => today().replaceAll('-', '');
+export const monthCard = (m, tiles, rows) => {
+  const p = paper(`${+m.slice(5)}월 돌아보기`, `${S.adult || S.adults[0].name ? adultName() + '님의 ' : ''}${m.slice(0, 4)}년 ${+m.slice(5)}월`);
+  p.head('이만큼 했어요'); p.boxes(tiles); p.head('한 운동'); p.rows(rows.slice(0, 14)); show(p.end([`만든 날 ${dot(today())}`]), `내몸체크-${m}-돌아보기.jpg`, `${+m.slice(5)}월 돌아보기`, '한 달 동안 한 것을 모은 그림이에요.');
+};
 export const bodyCard = () => show(drawBodyCard(), `내몸체크-요약-${day()}.jpg`);
 export const kidCard = () => show(drawKidCard(), `내몸체크-성장-${day()}.jpg`);
