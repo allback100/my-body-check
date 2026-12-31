@@ -1,0 +1,69 @@
+# 만들어 둔 내몸체크 AAB를 구글 플레이 "비공개 테스트"에 올리기. 직접 실행할 때만 돌아요. 운영 출시는 하지 않아요.
+# 준비: Secrets 에 PLAY_SERVICE_ACCOUNT (서비스 계정 키 JSON 전체). Play Console 에서 그 계정에 테스트 트랙 출시 권한
+name: 스토어 비공개 테스트에 올리기
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 'AAB를 만든 실행 번호 (android-aab.yml 실행 주소의 맨 끝 숫자)'
+        default: ''
+      name:
+        description: '출시명 (예: 1.2.0)'
+        default: ''
+      notes:
+        description: '출시 노트 (500자까지)'
+        default: ''
+      check:
+        description: '접속과 권한만 확인하고 아무것도 올리지 않기'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: play-upload
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: 접속과 권한 확인
+        if: inputs.check
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+        run: node tools/play-upload.mjs --check
+      - name: 파일 받아서 이름과 버전 확인
+        if: ${{ !inputs.check }}
+        env:
+          RUN: ${{ inputs.run }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "::error::run 은 숫자여야 해요"; exit 1; }
+          [ "$(gh run view "$RUN" --json workflowDatabaseId,conclusion -q '"\(.workflowDatabaseId) \(.conclusion)"')" = "$(gh api "repos/$GH_REPO/actions/workflows/android-aab.yml" -q .id) success" ] || { echo "::error::성공한 android-aab.yml 실행이 아니에요"; exit 1; }
+          gh run download "$RUN" -D "$RUNNER_TEMP/aab"
+          mapfile -t F < <(find "$RUNNER_TEMP/aab" -name '*.aab' ! -name 'test-only*')
+          [ "${#F[@]}" = 1 ] || { echo "::error::스토어용 AAB가 하나가 아니에요 (${#F[@]}개)"; exit 1; }
+          curl -sSfL -o "$RUNNER_TEMP/bt.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          m() { java -jar "$RUNNER_TEMP/bt.jar" dump manifest --bundle "${F[0]}" --xpath "$1"; }
+          P=$(m /manifest/@package); C=$(m /manifest/@android:versionCode); V=$(m /manifest/@android:versionName)
+          echo "이름 $P · 버전 $V ($C)"
+          [ "$P" = io.github.allback100.mybodycheck ] || { echo "::error::다른 앱 파일이에요"; exit 1; }
+          { echo "AAB=${F[0]}"; echo "CODE=$C"; echo "VER=$V"; } >> "$GITHUB_ENV"
+      - name: 비공개 테스트에 올리기
+        if: ${{ !inputs.check }}
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+          NAME: ${{ inputs.name }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          printf '%s' "$NOTES" > "$RUNNER_TEMP/notes.txt"
+          node tools/play-upload.mjs "$AAB" "$CODE" "${NAME:-$VER}" "$RUNNER_TEMP/notes.txt"
