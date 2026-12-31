@@ -101,6 +101,8 @@ export function renderSet() {
   $('#wipe').onclick = e => {
     const b = e.currentTarget.querySelector('b');
     if (!sure) { b.textContent = '한 번 더 누르면 모두 지워요'; sure = setTimeout(() => { sure = 0; b.textContent = '입력한 값 모두 지우기' }, 4000); return }
-    clearTimeout(sure); reset('info'); forget(); refresh(); toast('모두 지웠어요');
+    clearTimeout(sure); const old = { ...S };
+    if (!reset('info')) { Object.assign(S, old); sure = 0; b.textContent = '입력한 값 모두 지우기'; return toast('저장 공간이 막혀 있어서 지우지 못했어요. 지금 기록은 그대로예요', true) }
+    forget(); refresh(); toast('모두 지웠어요');
   };
 }

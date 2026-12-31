@@ -15,8 +15,8 @@ export const resetSibs = () => { who = null };
 export function olders(L, B) {
   return L.filter(x => x !== B && x.last.m > B.last.m + 2).map(x => ({ ...x, cm: C.sameAge(x.K, 'height', B.last.m), sure: x.T.some(p => p.m === B.last.m) })).filter(x => x.cm != null).sort((a, b) => a.last.m - b.last.m);
 }
-// 1년 동안 자란 키. 1년 전(앞뒤 한 달) 기록이 있으면 그 값으로, 없으면 앞뒤 기록으로 어림한다. 그보다 앞선 기록이 없으면 null
-export function yearUp(K, T) { const b0 = T.at(-1), near = T.filter(p => Math.abs(b0.m - 12 - p.m) <= 1).sort((p, q) => Math.abs(b0.m - 12 - p.m) - Math.abs(b0.m - 12 - q.m))[0]; if (near) return { v: b0.v - near.v, sure: true }; const b = T.at(-1), v = T[0].m <= b.m - 12 ? C.sizeAt(K, 'height', b.m - 12, T) : null; return v == null ? null : { v: b.v - v, sure: false } }
+// 1년 동안 자란 키. 1년 전(앞뒤 한 달) 기록이 있으면 그 값으로(꼭 12개월이 아니면 어림값), 없으면 앞뒤 기록으로 어림한다. 그보다 앞선 기록이 없으면 null
+export function yearUp(K, T) { const b0 = T.at(-1), near = T.filter(p => Math.abs(b0.m - 12 - p.m) <= 1).sort((p, q) => Math.abs(b0.m - 12 - p.m) - Math.abs(b0.m - 12 - q.m))[0]; if (near) return { v: b0.v - near.v, sure: b0.m - near.m === 12 }; const b = T.at(-1), v = T[0].m <= b.m - 12 ? C.sizeAt(K, 'height', b.m - 12, T) : null; return v == null ? null : { v: b.v - v, sure: false } }
 
 export function sibTitle() {
   const L = sibs(), s = L.map(x => `${x.name} ${n1(x.last.v)}cm`).join(', '), [a, b] = [...L].sort((p, q) => q.last.v - p.last.v), d = a.last.v - b.last.v;

@@ -55,7 +55,7 @@ export function bindHist() {
   const card = $('#histCard'); if (!card) return; bindWeight();
   if ($('#hMet')) onChoice('hMet', v => { metric = v; histChart() });
   $('#histMore')?.addEventListener('toggle', e => { more = e.target.open; histChart() });
-  const list = $('#histDays'); onDel(list, i => { dropHist(i); save(); onUse(null); toast('그날 기록을 지웠어요') });
+  const list = $('#histDays'); onDel(list, i => { dropHist(i); save(); onUse(null); toast(!S.hist.length && S.wt.length ? '기록을 지웠어요. 체중만 넣은 기록은 인바디를 다시 넣으면 보여요' : '그날 기록을 지웠어요') });
   list.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { onUse(S.hist[+b.dataset.use].d) });
   $('#hBk')?.addEventListener('click', () => { document.querySelector('.tabs button[data-p="info"]').click() });
   histChart();

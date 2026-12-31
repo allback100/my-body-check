@@ -27,7 +27,8 @@ export function weekInfo(fit, now) {
 }
 const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
 // 그날 한 부위의 색. 둘 넘게 했으면 비스듬히 나눠 칠한다
-const paint = L => { const k = Object.keys(CAT).filter(c => L.some(i => catOf(i) === c)), n = k.length; return n > 1 ? `linear-gradient(135deg,${k.map((c, i) => `var(--c-${c}) ${Math.round(i / n * 100)}% ${Math.round((i + 1) / n * 100)}%`).join(',')})` : `var(--c-${k[0]})` };
+const cats = L => Object.keys(CAT).filter(c => L.some(i => catOf(i) === c));
+const paint = L => { const k = cats(L), n = k.length; return n > 1 ? `linear-gradient(135deg,${k.map((c, i) => `var(--c-${c}) ${Math.round(i / n * 100)}% ${Math.round((i + 1) / n * 100)}%`).join(',')})` : `var(--c-${k[0]})` };
 /* 한 달 동안 어느 부위가 많고 모자랐는지. n: { upper, lower, cardio } 횟수. 세 번은 해야 말해 준다 */
 export function balance(n) {
   const v = Object.values(n), hi = Math.max(...v), lo = Math.min(...v), of = x => Object.keys(CAT).filter(k => n[k] === x).map(k => CAT[k]).join('·');
@@ -79,7 +80,7 @@ function draw(focus) {
   if (!M.has(sel) || !sel.startsWith(cur)) sel = L.at(-1)?.[0] || '';
   const all = L.flatMap(x => x[1]), n = c => all.filter(i => catOf(i) === c).length, diff = L.length - prev.length, bal = balance({ upper: n('upper'), lower: n('lower'), cardio: n('cardio') }), t = cur === top ? '이번 달은' : '이 달은', [y, m] = cur.split('-').map(Number);
   const nav = (id, t, off) => `<button type="button" class="gh-n" id="${id}" aria-label="${t}"${off ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
-  const cells = [...Array(dow(cur + '-01')).fill('<span></span>'), ...[...Array(lastDay(cur))].map((_, k) => { const d = `${cur}-${String(k + 1).padStart(2, '0')}`, x = M.get(d), c = d === now ? ' now' : ''; return x ? `<button type="button" class="d on${c}" style="--b:${paint(x)}" data-d="${d}" aria-pressed="${d === sel}" aria-label="${md(d)}, ${nameOf(x.at(-1))}${x.length > 1 ? ` 외 ${x.length - 1}개` : ''}"><small>${k + 1}</small>${stamp(x)}</button>` : `<span class="d${c}${d > now ? ' nxt' : ''}"><small>${k + 1}</small><u></u></span>` })];
+  const cells = [...Array(dow(cur + '-01')).fill('<span></span>'), ...[...Array(lastDay(cur))].map((_, k) => { const d = `${cur}-${String(k + 1).padStart(2, '0')}`, x = M.get(d), c = d === now ? ' now' : ''; return x ? `<button type="button" class="d on${c}" style="--b:${paint(x)}" data-d="${d}" aria-pressed="${d === sel}" aria-label="${md(d)}, ${cats(x).map(c => CAT[c]).join('·')}, ${nameOf(x.at(-1))}${x.length > 1 ? ` 외 ${x.length - 1}개` : ''}"><small>${k + 1}</small>${stamp(x)}</button>` : `<span class="d${c}${d > now ? ' nxt' : ''}"><small>${k + 1}</small><u></u></span>` })];
   $('#calB').innerHTML = `<div class="gh-top">${nav('calP', '앞 달 보기', cur <= first)}<div><h3 id="calT" role="status">${y}년 ${m}월</h3><p class="sub">${L.length ? `${L.length}일 운동했어요${prev.length ? `, 지난달보다 ${diff ? `${Math.abs(diff)}일 ${diff > 0 ? '많아요' : '적어요'}` : '같아요'}`.replace('지난달보다 같아요', '지난달과 같아요') : ''}` : '이 달에는 기록이 없어요'}</p></div>${nav('calN', '다음 달 보기', cur >= top)}</div>
   <div class="cal7 cal-w" aria-hidden="true">${[...'일월화수목금토'].map(x => `<span>${x}</span>`).join('')}</div><div class="cal7">${cells.join('')}</div>
   ${L.length ? `<button type="button" class="btn2 full" id="calR">${m}월 돌아보기</button>` : ''}

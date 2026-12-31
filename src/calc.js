@@ -128,10 +128,10 @@ export function goalBody(m, g) {
   for (const t of ['lean', 'fat']) for (const p in m.seg[t]) seg[t][p] = m.seg[t][p] * k[t];
   return { ...m, kg: g.kg, pbf: g.pbf, smm: m.smm == null ? null : m.smm * k.lean, seg };
 }
-// 목표까지 온 정도(%): 체중과 체지방률이 움직인 비율의 평균
+// 목표까지 온 정도(%): 체중과 체지방률이 움직인 비율의 평균. 한쪽이 목표를 넘겨도 다른 쪽의 모자람을 채우지 않는다
 export function progress(g, m) {
-  const one = (a, b, c) => Math.abs(b - a) < .05 ? null : (c - a) / (b - a), v = [one(g.from.kg, g.kg, m.kg), one(g.from.pbf, g.pbf, m.pbf)].filter(x => x != null);
-  return v.length ? Math.round(clamp(v.reduce((a, b) => a + b) / v.length, 0, 1) * 100) : 100;
+  const one = (a, b, c) => Math.abs(b - a) < .05 ? null : Math.abs(c - b) < .05 ? 1 : Math.min(1, (c - a) / (b - a)), v = [one(g.from.kg, g.kg, m.kg), one(g.from.pbf, g.pbf, m.pbf)].filter(x => x != null);
+  return v.every(x => x === 1) ? 100 : Math.min(99, Math.round(clamp(v.reduce((a, b) => a + b) / v.length, 0, 1) * 100)); // 100 은 둘 다 닿았을 때만
 }
 
 /* 다 자라면 키가 얼마나 될까: 지금 등수를 그대로 지킬 때의 키, 부모 키로 본 키 */

@@ -38,7 +38,7 @@ export function drawClinicCard(ask = '') {
   const m = S.me, H = S.hist, g = guessed(), a = g ? H.at(-1) : H.at(-2), d = g ? g.d : H.at(-1)?.d || today(), kid = m.age < 19, [lo, hi] = m.sex === 'M' ? [10, 20] : [18, 28], bmi = x => x.kg / (x.cm / 100) ** 2, fat = x => x.kg * x.pbf / 100, RED = '#b3410f', md = q => `${+q.slice(5, 7)}월 ${+q.slice(8)}일`, yr = q => q.slice(0, 4) === d.slice(0, 4) ? md(q) : `${q.slice(2, 4)}년 ${md(q)}`;
   const mark = (v, l, h) => kid || v == null ? '' : v < l ? '낮아요' : v > h ? '높아요' : '';
   const L = [['체중', S.goal && !kid ? `목표 ${n1(S.goal.kg)}kg` : '', x => x.kg, 'kg', ''], ['BMI', kid ? '' : '정상 18.5~23', bmi, '', mark(bmi(m), 18.5, 23 - 1e-9)], ['체지방률', kid ? '' : `인바디 표준 ${lo}~${hi}%`, x => x.pbf, '%', mark(m.pbf, lo, hi)], ['골격근량', g ? `${md(g.of)}에 잰 값` : '', x => x.smm, 'kg', ''], ['체지방량', g ? '어림값' : '', fat, 'kg', '']].filter(q => q[2](m) != null);
-  const c = document.createElement('canvas'); c.width = W; c.height = 2600; const x = c.getContext('2d'); let y = 0;
+  const c = document.createElement('canvas'); c.width = W; c.height = 2600 + ask.split('\n').length * 62; const x = c.getContext('2d'); let y = 0;
   const T = (t, px, py, size, { w = 500, col = INK, al = 'left', max } = {}) => { let s = size; do x.font = `${w} ${s}px ${FONT}`; while (max && x.measureText(t).width > max && (s -= 1) > 18); x.fillStyle = col; x.textAlign = al; x.fillText(t, px, py) }, rule = () => { x.fillStyle = LINE; x.fillRect(P, y, W - P * 2, 3) };
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height);
   T(`${S.adult || S.adults[0].name ? adultName() + '님 ' : ''}몸 기록`, P, 118, 72, { w: 800, max: 520 }); T(`${SEX[m.sex]}, 만 ${m.age}세, ${n1(m.cm)}cm`, W - P, 114, 40, { col: INK2, al: 'right', max: 410 }); y = 160;
@@ -57,7 +57,7 @@ export function drawClinicCard(ask = '') {
   if (ask.trim()) {
     // 물어볼 것: 칸 너비에 맞춰 줄을 바꾼다
     x.font = `800 46px ${FONT}`; const R = []; for (const t of ask.trim().split(/\n+/)) { let s = ''; for (const w of t.trim().split(/\s+/)) { for (let k = s ? s + ' ' + w : w; ;) { if (x.measureText(k).width <= W - P * 2 - 80) { s = k; break } if (s) { R.push(s); s = ''; k = w; continue } let n = k.length; while (n > 1 && x.measureText(k.slice(0, n)).width > W - P * 2 - 80) n--; R.push(k.slice(0, n)); k = k.slice(n) } } if (s) R.push(s) }
-    const B = R.slice(0, 8), h = 104 + B.length * 62; y += 30; x.fillStyle = '#ffefc0'; x.beginPath(); x.roundRect ? x.roundRect(P, y, W - P * 2, h, 32) : x.rect(P, y, W - P * 2, h); x.fill(); T('물어볼 것', P + 40, y + 62, 34, { w: 700, col: '#4c4a36' }); B.forEach((t, i) => T(t, P + 40, y + 122 + i * 62, 46, { w: 800 })); y += h;
+    const B = R, h = 104 + B.length * 62; y += 30; x.fillStyle = '#ffefc0'; x.beginPath(); x.roundRect ? x.roundRect(P, y, W - P * 2, h, 32) : x.rect(P, y, W - P * 2, h); x.fill(); T('물어볼 것', P + 40, y + 62, 34, { w: 700, col: '#4c4a36' }); B.forEach((t, i) => T(t, P + 40, y + 122 + i * 62, 46, { w: 800 })); y += h;
   }
   y += 56; for (const t of [...(g ? [GUESS(g)] : []), `내몸체크 앱에 넣은 기록이에요. 만든 날 ${dot(today())}`]) { T(t, P, y, 28, { col: INK2, max: W - P * 2 }); y += 42 } y += 20;
   const o = document.createElement('canvas'); o.width = W; o.height = Math.min(y, c.height); o.getContext('2d').drawImage(c, 0, 0); return o;

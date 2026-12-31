@@ -13,12 +13,14 @@ export const initWeight = f => { after = f };
 export function renderWeight() {
   if (!S.hist.length) return '';
   const w = weekWt(S, today()), L = S.wt, add = `<button type="button" class="card wt-add" id="wtAdd">${ico('inbody')}<span><b>오늘 체중 넣기</b><small>숫자 하나면 끝나요</small></span>${GO}</button>`;
-  if (!w.n || !L.length) return add;
+  if (!L.length) return add;
   const d = w.diff, say = d == null ? '평균이 내려가면 빠지는 중이에요' : Math.abs(d) < .15 ? '지난주와 거의 같아요' : d < 0 ? '평균이 내려갔으니 빠지는 중이에요' : '평균이 올랐으니 늘고 있어요';
   const rows = L.slice().reverse().slice(0, shown).map(x => `<li><span><b>${n1(x.kg)}kg</b><small>${x.d.slice(0, 4)}년 ${md(x.d)}</small></span>${delBtn(L.indexOf(x), `${md(x.d)} 체중`)}</li>`).join('');
+  const list = `<details class="fold" id="wtMore"${open ? ' open' : ''}><summary><span><b>체중만 넣은 날</b><small>${L.length}번 넣었어요</small></span>${GO}</summary><ul class="wt-l">${rows}</ul>${L.length > shown ? `<button type="button" class="btn2 full" id="wtNext">더 보기 (${L.length - shown}개 남음)</button>` : ''}</details>`;
+  if (!w.n) return `<div class="card">${list}</div>${aim()}${add}`; // 이번 주에 안 쟀어도 지난 기록은 보고 지울 수 있다
   return `<div class="card wt" id="wtCard"><h2 class="hero"><small>${w.n > 1 ? '이번 주 평균' : '이번 주에 잰 체중'}</small><b>${n1(w.avg)}<i>kg</i></b></h2><p class="wt-d"><em>${d == null ? w.n > 1 ? '다음 주에 견줘 드려요' : '두 번 넘게 재면 평균이 나와요' : same(d) ? '지난주 평균과 같아요' : `지난주 평균보다 ${signed(d)}kg`}</em></p>
   <div class="chart" id="wtChart"></div><p class="fd-n"><small>하루 체중은 물과 밥 때문에 오르내려요</small><b>${say}</b></p>
-  <details class="fold" id="wtMore"${open ? ' open' : ''}><summary><span><b>체중만 넣은 날</b><small>${L.length}번 넣었어요</small></span>${GO}</summary><ul class="wt-l">${rows}</ul>${L.length > shown ? `<button type="button" class="btn2 full" id="wtNext">더 보기 (${L.length - shown}개 남음)</button>` : ''}</details></div>${aim()}${add}`;
+  ${list}</div>${aim()}${add}`;
 }
 // 목표가 있으면 얼마나 남았는지
 function aim() {

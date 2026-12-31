@@ -62,7 +62,7 @@ export function clean(s) {
   if (DATE.test(s.bk)) o.bk = s.bk; if (DATE.test(s.later)) o.later = s.later; if (typeof s.recap === 'string' && /^\d{4}-\d\d$/.test(s.recap)) o.recap = s.recap; // recap: 닫은 돌아보기 알림의 달
   o.demo = s.demo === true && !o.hist.length;
   o.face = cleanFace(typeof s.face === 'string' ? { img: s.face, ...s.tone } : s.face);
-  if (s.goal && typeof s.goal === 'object') { const kg = num(s.goal.kg, 20, 250), pbf = num(s.goal.pbf, 3, 60), F = s.goal.from || {}, fk = num(F.kg, 15, 300), fp = num(F.pbf, 3, 65); if (kg != null && pbf != null && fk != null && fp != null && DATE.test(F.d)) o.goal = { kg, pbf, from: { d: F.d, kg: fk, pbf: fp } } }
+  if (s.goal && typeof s.goal === 'object') { const kg = num(s.goal.kg, LIM.kg[0], LIM.kg[1]), pbf = num(s.goal.pbf, LIM.pbf[0], LIM.pbf[1]), F = s.goal.from || {}, fk = num(F.kg, 15, 300), fp = num(F.pbf, 3, 65); if (kg != null && pbf != null && fk != null && fp != null && DATE.test(F.d)) o.goal = { kg, pbf, from: { d: F.d, kg: fk, pbf: fp } } }
   // 어른 여러 명(2.3 부터). 지금 보는 사람의 기록은 늘 바깥(me·fit·hist·goal·face)에 있고, 나머지 사람은 adults 안에 넣어 둔다
   if (Array.isArray(s.adults) && s.adults.length) {
     const L = s.adults.slice(0, ADULTS); o.adult = Math.min(num(s.adult, 0, ADULTS - 1) | 0, L.length - 1);
@@ -131,8 +131,8 @@ export const syncMe = () => { const m = newest(S); if (m) S.me = m };
 export const guessed = (o = S) => { const l = o.hist.at(-1), w = o.wt.at(-1); return l && w && w.d >= l.d && w.kg !== l.kg && o.me.kg === w.kg ? { d: w.d, of: l.d } : null };
 // 체중만 넣기. 같은 날 값은 새 값으로 바꾼다
 export function putWt(d, kg) { S.wt = S.wt.filter(x => x.d !== d).concat({ d, kg }).sort((a, b) => a.d < b.d ? -1 : 1); syncMe() }
-// 같은 날 기록은 새 값으로 바꾼다
-export function putHist(d, m) { S.demo = false; S.wt = S.wt.filter(x => x.d !== d); S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
+// 같은 날 기록은 새 값으로 바꾼다. 그날 따로 넣은 체중은, 인바디의 다른 값만 고쳤으면(체중이 그대로면) 남겨 둔다
+export function putHist(d, m) { S.demo = false; if (S.hist.find(x => x.d === d)?.kg !== m.kg) S.wt = S.wt.filter(x => x.d !== d); S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
 
 // 기록 하나를 지운다. 마지막 하나면 인바디 값도 비워야 다시 열 때 seedHist 가 되살리지 않는다(체중은 체력 순위에 쓰여서 남긴다)
 export function dropHist(i) { S.hist.splice(i, 1); if (!S.hist.length) S.me = { ...S.me, pbf: null, smm: null, seg: { lean: {}, fat: {} } } }
@@ -141,7 +141,7 @@ const read = () => { try { return seedHist(clean(JSON.parse(localStorage.getItem
 export const S = read();
 // 저장했으면 true
 export function save() { if (typeof window !== 'undefined') setTimeout(() => dispatchEvent(new Event('saved'))); try { localStorage.setItem(KEY, JSON.stringify(S)); hold = 0; return true } catch { toast('저장 공간이 막혀 있어요. 앱을 닫으면 방금 바꾼 내용이 사라져요', true); return false } }
-export function reset(tab) { Object.assign(S, clean({ tab })); save() }
+export function reset(tab) { Object.assign(S, clean({ tab })); return save() }
 export const ready = () => { const m = S.me; return m.age != null && m.cm != null && m.kg != null && m.pbf != null };
 
 // warn: 저장 실패 경고. 보이는 5초 동안은 뒤따르는 '저장했어요' 같은 알림이 덮지 못한다

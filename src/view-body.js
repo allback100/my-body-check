@@ -304,7 +304,7 @@ function goalView(m, r) {
   const el = $('#bodyOut');
   if (m.age < 19) { el.innerHTML = `<div class="card"><h2>목표 몸${ico('goal')}</h2><p class="note">만 19세가 되기 전에는 키와 근육이 계속 자라서 목표 체중을 정하지 않는 게 좋아요. 또래와의 비교는 아이 성장 화면에서 볼 수 있어요.</p></div>`; return }
   if (S.goal && !editing) return pathView(m, el);
-  const e = r.expect, kg0 = Math.round(m.kg * 2) / 2, lo = Math.max(30, Math.floor(m.kg * .6)), hi = Math.ceil(m.kg * 1.35), plo = m.sex === 'M' ? 5 : 12, phi = Math.max(40, Math.ceil(m.pbf) + 5);
+  const e = r.expect, kg0 = Math.round(m.kg * 2) / 2, lo = Math.max(30, Math.floor(m.kg * .6)), hi = Math.min(LIM.kg[1], Math.ceil(m.kg * 1.35)), plo = m.sex === 'M' ? 5 : 12, phi = Math.min(LIM.pbf[1], Math.max(40, Math.ceil(m.pbf) + 5));
   preview ??= S.goal ? { kg: S.goal.kg, pbf: S.goal.pbf } : { kg: kg0, pbf: Math.round(m.pbf * 2) / 2 };
   el.innerHTML = `<div class="card"><h2>목표 몸 미리 보기${ico('before')}</h2><p class="sub">막대를 움직이면 위쪽 3D에서 지금 몸과 목표 몸을 나란히 보여 드려요.</p>
   <div class="chips" id="gPre"><button type="button" data-v="fat">지방만 3kg 빼기</button><button type="button" data-v="mus">근육 2kg 늘리기</button><button type="button" data-v="avg">같은 키 평균</button></div>
@@ -390,7 +390,7 @@ export function openForm(all) {
   const cap = id => { const e = $('#' + id + 'C'), v = num(val(id), 0, 999), p = prior[id], u = id === 'pbf' ? '%p' : 'kg'; if (!e) return; e.className = ''; if (!real || p == null) { e.textContent = id === 'smm' ? '몰라도 돼요' : '결과지의 숫자'; return }
     const d = v == null ? 0 : v - p; e.textContent = v == null ? `지난번 ${n1(p, 2)}` : Math.abs(d) < .005 ? fix ? '오늘 넣은 값' : '지난번과 같아요' : `${fix ? '처음' : '지난번'}보다 ${d > 0 ? '▲' : '▼'} ${n1(Math.abs(d), 2)}${u}`; e.className = Math.abs(d) < .005 ? '' : 'on' };
   const line = () => { const a = val('age'), c = val('cm'); const w = $('#bWhoT'); if (w) w.textContent = a || c ? `${[a && a + '세', SEX[sex]].filter(Boolean).join(' ')}${c ? `, ${c}cm` : ''}` : '나이와 키'; const d = dateVal('bDay'); $('#bDayT').textContent = !d ? '날짜를 골라 주세요' : d === today() ? `오늘, ${+d.slice(5, 7)}월 ${+d.slice(8)}일` : `${d.slice(0, 4)}년 ${+d.slice(5, 7)}월 ${+d.slice(8)}일` };
-  let sex = m.sex, sure = false, at1 = 0; const G1 = [['age', 'cm'], ['kg', 'pbf'], []];
+  let sex = m.sex, sure = false, over = '', at1 = 0; const G1 = [['age', 'cm'], ['kg', 'pbf'], []];
   // 걸음 옮기기
   const toStep = (n, focus = true) => { at1 = n; el.querySelectorAll('.st1').forEach((x, i) => { x.hidden = i !== n }); $('#sBar').innerHTML = STEPS.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join(''); $('#sT').textContent = STEPS[n][0]; $('#sT').setAttribute('aria-label', `세 걸음 중 ${n + 1}. ${STEPS[n][0]}`); $('#sS').textContent = STEPS[n][1]; $('#sN').textContent = STEPS[n][2]; $('#sB').hidden = !n; $('#sB').parentNode.classList.toggle('one', !n); $('#sG').textContent = n < 2 ? '다음' : '내 몸 보기'; $('#bErr').textContent = ''; if (focus) { $('#shB').scrollTop = 0; $('#sT').focus({ preventScroll: true }) } };
   bindSteps(el, id => ({ kg: [.1, 15, 300, sex === 'F' ? 57 : 72], pbf: [.1, 3, 65, sex === 'F' ? 29 : 22], smm: [.1, 4, 80, sex === 'F' ? 21 : 32], age: [1, 10, 100, 35], cm: [1, 100, 230, sex === 'F' ? 161 : 174] })[id], cap); ['kg', 'pbf', 'smm'].forEach(cap); line();
@@ -431,6 +431,9 @@ export function openForm(all) {
     }
     // 지난 값을 고치지 않고 저장하면 실수일 수 있어 한 번 더 묻는다
     if (real && !fix && !sure && ['kg', 'pbf', 'smm'].every(k => o[k] === prior[k]) && !Object.keys(o.seg.lean).length && !Object.keys(o.seg.fat).length) { sure = true; $('#bErr').textContent = '지난번과 숫자가 모두 같아요. 맞으면 저장하기를 한 번 더 눌러 주세요.'; return }
+    // 저장하면 없어지는 기록(그날의 인바디나 체중만 넣은 값)이 있으면 먼저 알린다. 값을 고치면 다시 묻는다
+    const had = S.hist.find(x => x.d === day), old = fix && day === today() ? null : had, w = had?.kg !== o.kg && S.wt.find(x => x.d === day && x.kg !== o.kg), key = JSON.stringify([day, o]);
+    if ((old || w) && over !== key) { over = key; $('#bErr').textContent = `${day.replaceAll('-', '.')}에 넣은 ${old ? `기록(${n1(old.kg)}kg, ${n1(old.pbf)}%)이` : `체중 ${n1(w.kg)}kg이`} 이미 있어요. 한 번 더 누르면 지금 넣은 값으로 바꿔요.`; return }
     putHist(day, o);
     // 지난 날짜 기록을 넣을 때는 지금 보고 있는 최신 값을 그대로 둔다
     const newest = S.hist.at(-1).d === day;
