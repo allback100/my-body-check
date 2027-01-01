@@ -6,7 +6,9 @@ const SEGLIM = { lean: { arm: [.2, 10], trunk: [4, 60], leg: [1, 25] }, fat: { a
 const SEGS = [['la', '왼팔', 'arm', /leftarm/], ['ra', '오른팔', 'arm', /rightarm/], ['tr', '몸통', 'trunk', /trunk/], ['ll', '왼다리', 'leg', /leftleg/], ['rl', '오른다리', 'leg', /rightleg/]];
 
 // 이름 앞에 이 말이 붙으면 다른 값(적정체중, 표준체중 등)이라 건너뛴다
-const NOT = /(적정|표준|목표|조절|변화|이상|평균|추천)$/;
+const NOT = /(적정|표준|목표|조절|변화|이상|평균|추천|(target|standard|ideal|average|recommended)(body)?)$/, NOT2 = /^(조절|변화|control|change)/; // NOT2: 이름 뒤에 붙는 말
+// 줄에서 그 이름이 나오는 첫 자리. 다른 값의 이름이면 같은 줄의 다음 것을 본다
+const hit = (low, re) => [...low.matchAll(new RegExp(re, 'g'))].find(m => !NOT.test(low.slice(0, m.index)) && !NOT2.test(low.slice(m.index + m[0].length)));
 const LABELS = {
   kg: [/체중/, /몸무게/, /weight/, /체증/], // 뒤쪽은 글자 인식이 자주 틀리는 모양
   cm: [/신장/, /^키/, /height/],
@@ -56,9 +58,8 @@ const dec = t => t == null || t.includes('.') ? t : t.length === 3 ? `${t.slice(
 
 function findScalar(lines, k) {
   for (const re of LABELS[k]) for (const raw of lines) {
-    const line = tidy(raw), low = key(line), m = low.match(re);
+    const line = tidy(raw), low = key(line), m = hit(low, re);
     if (!m) continue;
-    if (NOT.test(low.slice(0, m.index)) || /^(조절|변화)/.test(low.slice(m.index + m[0].length))) continue;
     // 띄어쓰기를 지운 문자열의 위치를 원래 줄의 위치로 옮긴다
     let i = 0, seen = 0; const want = m.index + m[0].length;
     while (i < line.length && seen < want) { if (!/[\s_]/.test(line[i])) seen++; i++ }
@@ -72,8 +73,8 @@ function findScalar(lines, k) {
 const ANY = /체[중증]|몸무게|weight|신장|height|나이|연[령렁]|골격근|smm|체지방|fat|bmi|체수분|단백질|무기질|제지방|오른|왼|몸통|arm|leg|trunk|점수|적정|조절/;
 function below(lines, k) {
   for (const re of LABELS[k]) for (let n = 0; n + 1 < lines.length; n++) {
-    const low = key(tidy(lines[n])), m = low.match(re), next = tidy(lines[n + 1]);
-    if (!m || NOT.test(low.slice(0, m.index)) || /^(조절|변화)/.test(low.slice(m.index + m[0].length)) || ANY.test(key(next))) continue;
+    const low = key(tidy(lines[n])), m = hit(low, re), next = tidy(lines[n + 1]);
+    if (!m || ANY.test(key(next))) continue;
     const head = /신장|height|나이|연[령렁]|성별|gender/.test(low);
     if (!head && /\d/.test(noScale(tidy(lines[n]).replace(/\([^)]*\)/g, ' ')))) continue;
     const t = next.replace(/\d{2,4}[.\/-]\s?\d{1,2}[.\/-]\s?\d{1,2}.*$/, ' '); // 검사일은 뺀다
@@ -129,6 +130,7 @@ function graphs(lines) {
     const v = L[i].match(/\d+(?:\.\d+)?/g).map(Number), k = /bmi/i.test(L[i]) ? 'bmi' : was === 'bmi' ? 'pbf' : SCALE.find(([, s, n]) => s.filter(x => v.includes(x)).length >= n)?.[0] || (was === 'fat' ? 'bmi' : '');
     was = k; if (!k) continue;
     for (let j = i + 1; j < Math.min(L.length, i + 3) && !isScale(L[j]) && !/부위별|segmental/i.test(L[j]); j++) {
+      const low = key(L[j]), N = LABELS[k] || []; if (N.some(re => re.test(low)) && !N.some(re => hit(low, re))) continue; // 목표 체중처럼 다른 값의 줄
       const m = [...L[j].matchAll(/(?<![\d.])\d{1,3}\.\d(?!\d)/g)].at(-1), x = m && fit(m[0], k === 'fat' ? [1, 200] : k === 'bmi' ? [8, 90] : LIM[k]); if (x != null) { out[k] ??= x; break }
     }
   }

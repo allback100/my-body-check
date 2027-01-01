@@ -3,7 +3,7 @@ import { $, S, save, claudeDownloads, pull, undemo, toast } from './state.js';
 import { initBody, renderBody, formBody, drawBody, loadFace, stageCap, openForm, resizeStage, resetMode, bodyTitle, drawWay } from './view-body.js';
 import { initFit, renderFit, openFit, fitReady, fitTitle } from './view-fit.js';
 import { renderGrow, growChart, resetGrow, openGrow, growTitle } from './view-grow.js';
-import { initSet, renderSet, showDevice } from './view-set.js';
+import { initSet, renderSet, showDevice, syncSet } from './view-set.js';
 import { histChart } from './view-hist.js';
 import { weightChart } from './view-weight.js';
 import { avatar, initFace, upgrade } from './face.js';
@@ -43,7 +43,7 @@ function other() { if (!pull()) return; closeSheet(); again(); toast('다른 창
 addEventListener('storage', other); document.addEventListener('visibilitychange', () => { if (!document.hidden) other() });
 let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'grow') growChart(); if (S.tab === 'body') { resizeStage(); histChart(); weightChart(); drawWay() } showDevice() }, 150) });
-addEventListener('settingschange', () => { renderBody(); drawBody(); renderGrow(); showDevice() });
+addEventListener('settingschange', () => { renderBody(); drawBody(); renderGrow(); showDevice(); syncSet() });
 const start = window.AppSettings.get().start;
 if (start !== 'last') S.tab = start;
 initFit(all);

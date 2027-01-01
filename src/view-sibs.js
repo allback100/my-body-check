@@ -19,8 +19,8 @@ export function olders(L, B) {
 export function yearUp(K, T) { const b0 = T.at(-1), near = T.filter(p => Math.abs(b0.m - 12 - p.m) <= 1).sort((p, q) => Math.abs(b0.m - 12 - p.m) - Math.abs(b0.m - 12 - q.m))[0]; if (near) return { v: b0.v - near.v, sure: b0.m - near.m === 12 }; const b = T.at(-1), v = T[0].m <= b.m - 12 ? C.sizeAt(K, 'height', b.m - 12, T) : null; return v == null ? null : { v: b.v - v, sure: false } }
 
 export function sibTitle() {
-  const L = sibs(), s = L.map(x => `${x.name} ${n1(x.last.v)}cm`).join(', '), [a, b] = [...L].sort((p, q) => q.last.v - p.last.v), d = a.last.v - b.last.v;
-  return [L.length > 2 ? `${josa(a.name, '이', '가')} 가장 커요` : same(d) ? '둘의 키가 똑같아요' : `${josa(a.name, '이', '가')} ${n1(d)}cm 더 커요`, `${s}. 마지막으로 잰 키예요.`];
+  const L = sibs(), s = L.map(x => `${x.name} ${n1(x.last.v)}cm`).join(', '), [a, b] = [...L].sort((p, q) => q.last.v - p.last.v), d = a.last.v - b.last.v, top = L.filter(x => same(a.last.v - x.last.v)).map(x => x.name).join(', ');
+  return [L.length > 2 ? `${josa(top, '이', '가')} 가장 커요` : same(d) ? '둘의 키가 똑같아요' : `${josa(a.name, '이', '가')} ${n1(d)}cm 더 커요`, `${s}. 마지막으로 잰 키예요.`];
 }
 export function sibView() {
   const L = sibs(), out = S.kids.length - L.length, ds = L.map(x => x.K.items[x.last.i].d).filter(Boolean).sort(), gap = ds.length > 1 ? daysSince(ds[0]) - daysSince(ds.at(-1)) : 0, late = L.find(x => x.K.items[x.last.i].d === ds[0]);

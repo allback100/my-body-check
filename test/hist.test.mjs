@@ -55,9 +55,9 @@ test('오래된 기록도 개수 때문에 잘리지 않는다', () => {
 test('저장에 실패하면 false 를 돌려주고, 뒤따르는 알림이 경고를 덮지 못한다', async () => {
   const { toast } = await import('../src/state.js'), box = { textContent: '' }, old = ['document', 'localStorage'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]), set = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   try {
-    set('document', { querySelector: () => box }); set('localStorage', { setItem() { throw Error('full') } });
+    set('document', { querySelector: () => box }); set('localStorage', { getItem: () => null, setItem() { throw Error('full') } });
     assert.equal(save(), false); toast('저장했어요'); assert.match(box.textContent, /막혀/);
-    set('localStorage', { setItem() {} }); assert.equal(save(), true); toast('저장했어요'); assert.equal(box.textContent, '저장했어요');
+    set('localStorage', { getItem: () => null, setItem() {} }); assert.equal(save(), true); toast('저장했어요'); assert.equal(box.textContent, '저장했어요');
   } finally { for (const [k, d] of old) d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k] }
 });
 

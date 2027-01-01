@@ -397,6 +397,7 @@ export function openForm(all) {
   bindSteps(el, id => ({ kg: [.1, 15, 300, sex === 'F' ? 57 : 72], pbf: [.1, 3, 65, sex === 'F' ? 29 : 22], smm: [.1, 4, 80, sex === 'F' ? 21 : 32], age: [1, 10, 100, 35], cm: [1, 100, 230, sex === 'F' ? 161 : 174] })[id], cap); ['kg', 'pbf', 'smm'].forEach(cap); line();
   for (const id of ['bWho', 'bWhen'].filter(id => $('#' + id))) for (const t of ['input', 'change', 'click', 'focusout']) $('#' + id).addEventListener(t, () => setTimeout(() => $('#bDayT') && line()));
   onChoice('bSex', v => { sex = v; for (const x of el.querySelectorAll('#bAva:not(.my)')) x.src = IMG[v === 'F' ? 'hellof' : 'hellom']; if (!real) draft.sex = v; if (!ready()) { trySex = v; drawBody() } });
+  if (!ready() && sex !== S.me.sex) { trySex = sex; drawBody() } // 쓰다 만 성별로 다시 열었을 때
   const top = () => scrollTo({ top: 0, behavior: 'smooth' });
   if (steps) { toStep(0, false); $('#bPhoto').onclick = () => { openForm(true); $('#bFile').click() }; $('#sB').onclick = () => toStep(at1 - 1); $('#fb').addEventListener('input', () => { Object.assign(draft, Object.fromEntries(['age', 'cm', 'kg', 'pbf', 'smm'].map(k => [k, val(k) || null]))) }) }
   else $('#bPhoto').onclick = () => $('#bFile').click(); $('#bOnly')?.addEventListener('click', openWeight);
@@ -507,7 +508,9 @@ async function fromPhoto(file) {
   const names = foundNames(r);
   if (!names.length) { box.innerHTML = '<p class="note warn">값을 찾지 못했어요. 결과지가 화면에 꽉 차게, 그림자 없이 밝고 반듯하게 다시 찍어 주세요. 아래에 직접 넣어도 돼요.</p>'; return }
   $('#fb').querySelectorAll('.got').forEach(x => x.classList.remove('got'));
-  const put = (id, v) => { const e = $('#' + id); if (!e) return; if (e.closest('.stp')) { putStep(id, String(v)); e.dispatchEvent(new Event('input')); delete e.dataset.own } else e.value = String(v); mark(id, false); e.closest('.in')?.classList.add('got'); const f = e.closest('details'); if (f) f.open = true };
+  // 앞 사진에서 읽은 부위별 값은 지운다(직접 고친 값은 둔다). 그러지 않으면 두 결과지가 섞인다
+  for (const e of $('#fb').querySelectorAll('.segtable input')) { if (e.dataset.auto && e.value === e.dataset.auto) e.value = ''; delete e.dataset.auto }
+  const put = (id, v) => { const e = $('#' + id); if (!e) return; if (e.closest('.stp')) { putStep(id, String(v)); e.dispatchEvent(new Event('input')); delete e.dataset.own } else e.dataset.auto = e.value = String(v); mark(id, false); e.closest('.in')?.classList.add('got'); const f = e.closest('details'); if (f) f.open = true };
   for (const k of ['age', 'cm', 'kg', 'pbf', 'smm']) if (r[k] != null) put(k, r[k]);
   for (const t of ['lean', 'fat']) for (const k in r.seg[t]) put(`${t}-${k}`, r.seg[t][k]);
   if (r.sex) $(`#bSex [data-v="${r.sex}"]`)?.click();

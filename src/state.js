@@ -142,14 +142,21 @@ export function dropHist(i) { S.hist.splice(i, 1); if (!S.hist.length) S.me = { 
 let last = null; // 마지막으로 읽거나 쓴 저장본
 const read = () => { try { return seedHist(clean(JSON.parse(last = localStorage.getItem(KEY)))) } catch { return clean() } };
 export const S = read();
-// 다른 창(탭)이 기록을 바꿨으면 그 기록으로 바꾸고 true. 그러지 않으면 이 창의 옛 기록이 다음 저장 때 새 기록을 덮는다. 보는 화면이나 적힌 차례만 다르면 그대로 둔다
+// 기록만 견준다. 보는 화면과 보는 아이, 적힌 차례는 빼고 본다
+const differs = (a, b) => {
+  const bare = x => { try { return JSON.stringify({ ...seedHist(clean(JSON.parse(x))), tab: 0, kid: 0, grow: 0 }, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v) } catch { return '' } };
+  return a !== b && bare(a) !== bare(b);
+};
+// 다른 창(탭)이 기록을 바꿨으면 그 기록으로 바꾸고 true. 그러지 않으면 이 창의 옛 기록이 다음 저장 때 새 기록을 덮는다
 export function pull() {
-  let t; try { t = localStorage.getItem(KEY) } catch { return false } if (t === last) return false;
-  const bare = x => { try { return JSON.stringify({ ...seedHist(clean(JSON.parse(x))), tab: 0 }, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v) } catch { return '' } }, same = bare(t) === bare(last), tab = S.tab;
-  if (same) last = t; else Object.assign(S, read(), { tab }); return !same;
+  let t; try { t = localStorage.getItem(KEY) } catch { return false }
+  if (!differs(t, last)) { last = t; return false }
+  Object.assign(S, read(), { tab: S.tab }); return true;
 }
-// 저장했으면 true
-export function save() { if (typeof window !== 'undefined') setTimeout(() => dispatchEvent(new Event('saved'))); try { const t = JSON.stringify(S); localStorage.setItem(KEY, t); last = t; hold = 0; return true } catch { toast('저장 공간이 막혀 있어요. 앱을 닫으면 방금 바꾼 내용이 사라져요', true); return false } }
+// 저장을 부른 쪽의 일이 끝난 뒤에 알리고, 거절한 내용이 화면에 남지 않게 저장된 기록을 다시 읽는다(app.js 가 storage 를 받는다)
+const clash = () => { toast('다른 창에서 먼저 기록을 바꿔서 방금 바꾼 내용은 저장하지 않았어요. 다시 넣어 주세요', true); dispatchEvent(new Event('storage')) };
+// 저장했으면 true. 아직 읽지 못한 다른 창의 기록이 있으면 덮지 않는다
+export function save() { if (typeof window !== 'undefined') setTimeout(() => dispatchEvent(new Event('saved'))); try { const t = JSON.stringify(S), was = localStorage.getItem(KEY); if (was && differs(was, last)) { last = ''; if (typeof window !== 'undefined') setTimeout(clash); return false } localStorage.setItem(KEY, t); last = t; hold = 0; return true } catch { toast('저장 공간이 막혀 있어요. 앱을 닫으면 방금 바꾼 내용이 사라져요', true); return false } }
 export function reset(tab) { Object.assign(S, clean({ tab })); return save() }
 export const ready = () => { const m = S.me; return m.age != null && m.cm != null && m.kg != null && m.pbf != null };
 

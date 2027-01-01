@@ -36,8 +36,8 @@ export const showDevice = () => { const e = $('#device'); if (e) e.textContent =
 
 /* 백업 파일 */
 const has = m => !!m && (m.cm != null || m.age != null), real = () => { const d = { ...S }; if (d.demo) undemo(d); return d }; // real: 예시를 보는 중이면 예시 대신 내 값
-const filled = a => !!(has(a.me) || a.hist?.length || a.fit?.items.length);
-const summary = s => [has(s.me) && (s.adult ? '몸 정보' : '내 몸 정보'), s.adults.some(filled) && `다른 가족 ${s.adults.filter(filled).length}명`, s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.wt.length && `체중 ${s.wt.length}번`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
+const filled = a => !!(has(a.me) || a.face || a.hist?.length || a.fit?.items.length);
+const summary = s => [has(s.me) && (s.adult ? '몸 정보' : '내 몸 정보'), s.face && '얼굴', s.adults.some(filled) && `다른 가족 ${s.adults.filter(filled).length}명`, s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.wt.length && `체중 ${s.wt.length}번`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
 // 파일 내용을 검사해서 쓸 수 있는 기록만 돌려준다. 이 앱의 파일이 아니면 null
 export function readBackup(text) {
   let o; try { o = JSON.parse(text) } catch { return null }
@@ -45,7 +45,7 @@ export function readBackup(text) {
   const d = seedHist(clean(o.data)); return summary(d) ? d : null;
 }
 // 기록이 있는데 30일 넘게 백업하지 않았으면 알려 준다
-export const stale = () => !!summary(S) && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30);
+export const stale = () => !!summary(real()) && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30);
 async function backup() {
   const mine = real(); if (!summary(mine)) return toast('저장할 기록이 아직 없어요');
   const d = new Date(), day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -81,8 +81,10 @@ async function restore(e) {
 
 // 접힌 줄 오른쪽에 보이는 지금 값
 const nowOf = k => A.OPT[k].find(o => o[0] === A.get()[k])[1], opened = new Set();
+// 이 창이나 다른 창에서 설정을 바꾸면 고른 단추와 접힌 줄의 값을 맞춘다
+export const syncSet = () => { for (const k in A.OPT) { const v = $('#v-' + k); if (!v) return; v.textContent = nowOf(k); for (const b of $('#s-' + k).children) b.setAttribute('aria-pressed', b.dataset.v === A.get()[k]) } };
 export function renderSet() {
-  const m = S.me, row = (id, pic, t, v = '', x = '') => `<button type="button" class="srow ${x}" id="${id}">${ico(pic)}<b>${t}</b><span>${v}</span>${GO}</button>`;
+  const m = real().me, row = (id, pic, t, v = '', x = '') => `<button type="button" class="srow ${x}" id="${id}">${ico(pic)}<b>${t}</b><span>${v}</span>${GO}</button>`;
   const fold = (id, pic, t, v, body) => `<details class="sfold" id="${id}"${opened.has(id) ? ' open' : ''}><summary class="srow">${ico(pic)}<b>${t}</b><span>${v}</span>${GO}</summary><div class="sin">${body}</div></details>`;
   const pick = (k, pic, t, note = '') => fold('f-' + k, pic, t, `<i id="v-${k}">${nowOf(k)}</i>`, choice('s-' + k, A.OPT[k], A.get()[k], t).replace('class="choice"', `class="choice n${A.OPT[k].length}"`) + (note && `<p class="sub">${note}</p>`));
   const who = m.age != null ? `${m.age}세 ${SEX[m.sex]}${m.cm ? `, ${n1(m.cm)}cm` : ''}` : '아직 몸 정보가 없어요', group = (t, h) => `<div class="sg"><h2>${t}</h2><div class="card">${h}</div></div>`;
@@ -92,7 +94,7 @@ export function renderSet() {
   ${group('가족과 기록', fold('f-people', 'people', '어른 가족', S.adults.length > 1 ? S.adults.length + '명' : adultName(), peopleCard()) + row('save', 'export', '백업 파일 만들기') + row('load', 'import', '백업 파일 불러오기') + '<input type="file" id="file" accept=".json,application/json" hidden><div id="ask"></div>' + row('wipe', 'trash', '입력한 값 모두 지우기', '', 'red') + '<p class="sub">입력한 값과 얼굴 사진은 이 기기에만 저장되고 어디로도 보내지 않아요. 백업 파일에는 얼굴 사진도 들어 있어요.</p>')}
   ${group('앱 정보', row('upd', 'update', '새 버전 확인하기', __VERSION__) + fold('f-basis', 'cards', '순위 계산 방법', '', `<div class="info">${BASIS}</div>`) + fold('f-src', 'folder', '자료 출처', '', `<div class="info">${SOURCES}</div>`) + `<a class="srow" href="https://allback100.github.io/my-body-check/privacy.html" target="_blank" rel="noopener">${ico('heart')}<b>개인정보처리방침</b><span></span>${GO}</a><p class="note">건강 상태를 진단하는 앱이 아니에요. 몸에 이상이 있거나 아이 성장이 걱정되면 병원에서 확인하세요.</p><p class="sub" id="device"></p>`)}`;
   showDevice();
-  for (const k in A.OPT) onChoice('s-' + k, v => { A.set(k, v); $('#v-' + k).textContent = nowOf(k) });
+  for (const k in A.OPT) onChoice('s-' + k, v => A.set(k, v));
   $('#p-info').querySelectorAll('.sfold').forEach(d => d.ontoggle = () => opened[d.open ? 'add' : 'delete'](d.id));
   bindPeople(refresh); $('#setFace').onclick = faceSheet; $('#upd').onclick = () => checkUpdate(true);
   $('#save').onclick = backup; $('#save2')?.addEventListener('click', backup);
