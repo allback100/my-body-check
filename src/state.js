@@ -36,7 +36,7 @@ export function clean(s) {
   const o = {
     tab: 'body', me: { sex: 'M', age: null, cm: null, kg: null, pbf: null, smm: null, seg: { lean: {}, fat: {} } },
     fit: { group: 'general', items: [], log: [] }, kids: [], kid: 0, grow: null,
-    hist: [], wt: [], bk: '', face: null, goal: null, demo: false, later: '', recap: '', adults: [{ name: '' }], adult: 0,
+    hist: [], wt: [], bk: '', face: null, goal: null, demo: false, mine: null, later: '', recap: '', adults: [{ name: '' }], adult: 0,
   };
   const cleanKids = a => { o.kids = (a.length ? a : [{}]).slice(0, 6).map(cleanKid); o.kid = Math.min(num(s?.kid, 0, 5) | 0, o.kids.length - 1); o.grow = o.kids[o.kid]; return o };
   if (!s || typeof s !== 'object') return cleanKids([]);
@@ -60,7 +60,7 @@ export function clean(s) {
   const W = new Map(); for (const i of Array.isArray(s.wt) ? s.wt : []) { const kg = num(i?.kg, LIM.kg[0], LIM.kg[1]); if (kg != null && DATE.test(i?.d)) W.set(i.d, kg) }
   o.wt = [...W].map(([d, kg]) => ({ d, kg })).sort((a, b) => a.d < b.d ? -1 : 1);
   if (DATE.test(s.bk)) o.bk = s.bk; if (DATE.test(s.later)) o.later = s.later; if (typeof s.recap === 'string' && /^\d{4}-\d\d$/.test(s.recap)) o.recap = s.recap; // recap: 닫은 돌아보기 알림의 달
-  o.demo = s.demo === true && !o.hist.length;
+  o.demo = s.demo === true && !o.hist.length; if (o.demo && s.mine) o.mine = clean({ me: s.mine }).me; // mine: 예시를 보는 동안 맡아 둔 내 값
   o.face = cleanFace(typeof s.face === 'string' ? { img: s.face, ...s.tone } : s.face);
   if (s.goal && typeof s.goal === 'object') { const kg = num(s.goal.kg, LIM.kg[0], LIM.kg[1]), pbf = num(s.goal.pbf, LIM.pbf[0], LIM.pbf[1]), F = s.goal.from || {}, fk = num(F.kg, 15, 300), fp = num(F.pbf, 3, 65); if (kg != null && pbf != null && fk != null && fp != null && DATE.test(F.d)) o.goal = { kg, pbf, from: { d: F.d, kg: fk, pbf: fp } } }
   // 어른 여러 명(2.3 부터). 지금 보는 사람의 기록은 늘 바깥(me·fit·hist·goal·face)에 있고, 나머지 사람은 adults 안에 넣어 둔다
@@ -75,8 +75,10 @@ const OWN = ['me', 'fit', 'hist', 'wt', 'goal', 'face', 'later', 'recap'], own =
 export const ADULTS = 4;
 export const cleanName = t => typeof t === 'string' ? t.replace(/[<>&"'`]/g, '').trim().slice(0, 8) : '';
 export const adultName = (i = S.adult) => S.adults[i].name || (i ? `가족 ${i + 1}` : '나');
-const stash = () => { if (S.demo) { S.demo = false; S.me = clean().me } S.adults[S.adult] = { name: S.adults[S.adult].name, ...own(S) } };
-const take = i => { S.adult = i; const a = S.adults[i]; Object.assign(S, own({ ...clean(), ...a })); S.adults[i] = { name: a.name } };
+// 예시를 그만 보고 내 값으로 돌아간다
+export const undemo = (o = S) => { o.demo = false; o.me = o.mine || clean().me; o.mine = null };
+const stash = () => { if (S.demo) undemo(); S.adults[S.adult] = { name: S.adults[S.adult].name, ...own(S) } };
+const take = i => { S.demo = false; S.mine = null; S.adult = i; const a = S.adults[i]; Object.assign(S, own({ ...clean(), ...a })); S.adults[i] = { name: a.name } };
 export function switchAdult(i) { if (i === S.adult || !S.adults[i]) return; stash(); take(i); save() }
 export function addAdult(name, sex) { if (S.adults.length >= ADULTS) return; stash(); S.adults.push({ name: cleanName(name) }); take(S.adults.length - 1); S.me.sex = sex === 'F' ? 'F' : 'M'; save() }
 // 지금 보는 사람을 지우고 첫 사람으로 돌아간다. 마지막 한 사람은 지우지 않는다
@@ -120,7 +122,7 @@ export const today = () => { const d = new Date(); return `${d.getFullYear()}-${
 // 변화 기록이 생기기 전에 넣어 둔 값은 오늘 기록으로 한 번 옮겨 둔다
 export function seedHist(o) {
   // 예시 몸은 내 기록이 아니므로 다시 열면 지운다
-  if (o.demo) { o.demo = false; o.me = clean().me }
+  if (o.demo) undemo(o);
   const r = cleanMe(o.me); if (!o.hist.length && r) o.hist.push({ d: today(), ...r });
   // '지금 몸'은 늘 가장 최근 기록이다
   const l = newest(o); if (l && !(r && ['sex', 'age', 'cm', 'kg', 'pbf'].every(k => r[k] === l[k]))) o.me = l; return o }
@@ -132,15 +134,22 @@ export const guessed = (o = S) => { const l = o.hist.at(-1), w = o.wt.at(-1); re
 // 체중만 넣기. 같은 날 값은 새 값으로 바꾼다
 export function putWt(d, kg) { S.wt = S.wt.filter(x => x.d !== d).concat({ d, kg }).sort((a, b) => a.d < b.d ? -1 : 1); syncMe() }
 // 같은 날 기록은 새 값으로 바꾼다. 그날 따로 넣은 체중은, 인바디의 다른 값만 고쳤으면(체중이 그대로면) 남겨 둔다
-export function putHist(d, m) { S.demo = false; if (S.hist.find(x => x.d === d)?.kg !== m.kg) S.wt = S.wt.filter(x => x.d !== d); S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
+export function putHist(d, m) { S.demo = false; S.mine = null; if (S.hist.find(x => x.d === d)?.kg !== m.kg) S.wt = S.wt.filter(x => x.d !== d); S.hist = S.hist.filter(x => x.d !== d).concat({ d, ...structuredClone(m) }).sort((a, b) => a.d < b.d ? -1 : 1) }
 
 // 기록 하나를 지운다. 마지막 하나면 인바디 값도 비워야 다시 열 때 seedHist 가 되살리지 않는다(체중은 체력 순위에 쓰여서 남긴다)
 export function dropHist(i) { S.hist.splice(i, 1); if (!S.hist.length) S.me = { ...S.me, pbf: null, smm: null, seg: { lean: {}, fat: {} } } }
 
-const read = () => { try { return seedHist(clean(JSON.parse(localStorage.getItem(KEY)))) } catch { return clean() } };
+let last = null; // 마지막으로 읽거나 쓴 저장본
+const read = () => { try { return seedHist(clean(JSON.parse(last = localStorage.getItem(KEY)))) } catch { return clean() } };
 export const S = read();
+// 다른 창(탭)이 기록을 바꿨으면 그 기록으로 바꾸고 true. 그러지 않으면 이 창의 옛 기록이 다음 저장 때 새 기록을 덮는다. 보는 화면이나 적힌 차례만 다르면 그대로 둔다
+export function pull() {
+  let t; try { t = localStorage.getItem(KEY) } catch { return false } if (t === last) return false;
+  const bare = x => { try { return JSON.stringify({ ...seedHist(clean(JSON.parse(x))), tab: 0 }, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v) } catch { return '' } }, same = bare(t) === bare(last), tab = S.tab;
+  if (same) last = t; else Object.assign(S, read(), { tab }); return !same;
+}
 // 저장했으면 true
-export function save() { if (typeof window !== 'undefined') setTimeout(() => dispatchEvent(new Event('saved'))); try { localStorage.setItem(KEY, JSON.stringify(S)); hold = 0; return true } catch { toast('저장 공간이 막혀 있어요. 앱을 닫으면 방금 바꾼 내용이 사라져요', true); return false } }
+export function save() { if (typeof window !== 'undefined') setTimeout(() => dispatchEvent(new Event('saved'))); try { const t = JSON.stringify(S); localStorage.setItem(KEY, t); last = t; hold = 0; return true } catch { toast('저장 공간이 막혀 있어요. 앱을 닫으면 방금 바꾼 내용이 사라져요', true); return false } }
 export function reset(tab) { Object.assign(S, clean({ tab })); return save() }
 export const ready = () => { const m = S.me; return m.age != null && m.cm != null && m.kg != null && m.pbf != null };
 
@@ -190,7 +199,8 @@ export function bindDate(id) {
   const t = $('#' + id), Y = $('#' + id + '-y'), M = $('#' + id + '-m'), D = $('#' + id + '-d');
   const days = () => { const y = +Y.value || 2000, m = +M.value || 1, n = new Date(y, m, 0).getDate(); for (const o of D.options) o.hidden = o.disabled = +o.value > n && o.value !== ''; if (+D.value > n) D.value = String(n) };
   const fromText = () => { const iso = parseDate(t.value); if (iso) { const [y, m, d] = iso.split('-').map(Number); Y.value = String(y); if (!Y.value) { Y.add(new Option(y + '년', y), 1); Y.value = String(y) } M.value = String(m); days(); D.value = String(d); t.value = dots(iso) } mark(id, false) };
-  const fromSel = () => { days(); if (Y.value && M.value && D.value) t.value = `${Y.value}.${String(M.value).padStart(2, '0')}.${String(D.value).padStart(2, '0')}`; mark(id, false) };
+  // 셋 중 하나라도 비었으면 고른 데까지만 적는다. 앞 날짜를 남겨 두면 그 날짜로 저장된다
+  const fromSel = () => { days(); t.value = Y.value && M.value && D.value ? `${Y.value}.${String(M.value).padStart(2, '0')}.${String(D.value).padStart(2, '0')}` : [[Y, '년'], [M, '월'], [D, '일']].filter(([e]) => e.value).map(([e, u]) => e.value + u).join(' '); mark(id, false) };
   t.addEventListener('change', fromText); t.addEventListener('blur', fromText);
   for (const e of [Y, M, D]) e.addEventListener('change', fromSel);
   days();

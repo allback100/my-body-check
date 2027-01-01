@@ -161,7 +161,7 @@ export async function settings() {
   // 백업한 내용을 빈 앱에서 불러온다
   let text;
   await run(SAMPLES.full, null, async (d, w) => {
-    const real = w.URL.createObjectURL; let blob; w.URL.createObjectURL = b => { blob = b; return real.call(w.URL, b) };
+    const real = w.URL.createObjectURL; let blob; w.URL.createObjectURL = b => { if (b.type === 'application/json') blob = b; return real.call(w.URL, b) };
     w.HTMLAnchorElement.prototype.click = function () { if (!this.download) ok('내려받기 이름', false) };
     click(d, '#t-info'); click(d, '#save'); await W(80); text = blob && await blob.text(); ok('백업 파일 만들기', !!text && JSON.parse(text).app === 'my-body-check');
   });

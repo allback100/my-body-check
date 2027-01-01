@@ -270,9 +270,11 @@ function put(G, v, { old, guess, sure }) {
   if (z.weight && Math.abs(z.weight.z) > 6) return bad('gKg', `${ageText(v.m)} ${kid} 몸무게로는 너무 ${z.weight.z > 0 ? '많아요' : '적어요'}. 숫자를 다시 확인해 주세요.`);
   const rest = G.items.filter(x => x !== old), a = rest.filter(x => x.cm && x.m < v.m).at(-1), b = rest.find(x => x.cm && x.m > v.m), odd = v.cm && a && v.cm < a.cm - 1 ? a : v.cm && b && v.cm > b.cm + 1 ? b : null;
   if (odd && !sure) { const t = `${ageText(odd.m)}에 잰 ${n1(odd.cm)}cm보다 ${odd === a ? '작아요' : '커요'}. 맞으면 한 번 더 눌러 주세요.`; bad('gCm', t); return t }
+  // 같은 달 기록은 하나로 합친다. 키만 새로 넣었으면 전에 넣은 몸무게는 그대로 둔다. 전에 넣은 값이 없어지면 먼저 알린다
+  const same = rest.find(x => x.m === v.m), gone = [v.cm && same?.cm && v.cm !== same.cm && `키 ${n1(same.cm)}cm`, v.kg && same?.kg && v.kg !== same.kg && `몸무게 ${n1(same.kg)}kg`].filter(Boolean);
+  if (gone.length) { const t = `${same.d ? dot(same.d) : ageText(same.m)}에 넣은 ${gone.join(', ')}이 있어요. 한 달에 하나만 남아서, 한 번 더 누르면 지금 값으로 바꿔요.`; if (sure !== t) { bad(gone[0][0] === '키' ? 'gCm' : 'gKg', t); return t } }
   if (v.by === 'date') G.birth = v.b;
-  // 같은 달 기록은 하나로 합친다. 키만 새로 넣었으면 전에 넣은 몸무게는 그대로 둔다
-  const same = rest.find(x => x.m === v.m), rec = { m: v.m, cm: v.cm ?? same?.cm ?? null, kg: v.kg ?? same?.kg ?? null }; 
+  const rec = { m: v.m, cm: v.cm ?? same?.cm ?? null, kg: v.kg ?? same?.kg ?? null }; 
   // 날짜는 키를 잰 날이다. 몸무게만 더 넣었으면 바꾸지 않는다
   const d = v.cm == null && same?.cm ? same.d : v.d !== guess && v.d; if (d) rec.d = d; G.items = rest.filter(x => x !== same).concat(rec).sort((p, q) => p.m - q.m); picked = G.items.indexOf(rec);
   closeSheet(); save(); if (!old) { part = 'now'; at = null; scrollTo({ top: 0, behavior: 'smooth' }) } renderGrow(); toast(same ? `${ageText(v.m)} 기록이 있어서 새 값으로 고쳤어요` : old ? '기록을 고쳤어요' : '기록을 추가했어요');

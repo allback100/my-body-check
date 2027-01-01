@@ -50,7 +50,7 @@ function shapes(m, r, boost = 1) {
   const me = { P: solved(C.bodyShape(m, r, boost)), minor, female, arms: r.bmi > 30 ? 22 : 31, top, style: faceStyle() };
   return [me, () => ({ P: solved({ sex: m.sex, age: m.age, cm: m.cm, kg: e.kg, fatPct: e.fat / e.kg * 100, muscleZ: 0 }), minor, female, avg: true, arms: 31, top })];
 }
-const shownBody = () => ready() ? S.me : { sex: S.me.sex, age: 35, ...(S.me.sex === 'F' ? { cm: 161, kg: 57, pbf: 29 } : { cm: 174, kg: 72, pbf: 22 }) };
+const shownBody = () => ready() ? S.me : { sex: trySex || S.me.sex, age: 35, ...((trySex || S.me.sex) === 'F' ? { cm: 161, kg: 57, pbf: 29 } : { cm: 174, kg: 72, pbf: 22 }) };
 
 // 크게 보기 화면이 쓰는 값: 지금 보고 있는 때의 몸과 비교 결과
 const seenNow = () => { const L = moments(), x = ready() && at != null && L[at]; return x && !x.now ? x : null };
@@ -136,7 +136,8 @@ function layFacts() {
   stage.dirty = true;
 }
 export function stageCap() { const t = !ready() ? '입력 전이라 평균 체형이에요' : finishing() ? '얼굴을 더 또렷하게 다듬는 중이에요' : ''; $('#stageCap').textContent = t; $('#vHint').hidden = !!t || !!stage?.toFz }
-export async function loadFace(zoom) { try { fmap = await faceMap() } catch { fmap = null } if (zoom && stage) { if (menu === 'goal') menuTo('sum'); stage.view(0); look(true) } drawBody() }
+export async function loadFace(zoom) { const f = S.face; let m = null; try { m = await faceMap() } catch { /* 얼굴 없이 보여 준다 */ } if (S.face !== f) return; fmap = m; // 기다리는 사이 다른 사람으로 바뀌었으면 버린다
+  if (zoom && stage) { if (menu === 'goal') menuTo('sum'); stage.view(0); look(true) } drawBody() }
 // 얼굴 가까이 보기
 function look(on) { const was = !!stage?.toFz; stage?.face(on); $('#vFace').hidden = !on; $('#vTurn').hidden = !!on; if (was !== !!on && stage?.bodies.length) drawBody(); else stageCap() }
 
@@ -358,17 +359,17 @@ export function formBody() {
   const way = (id, pic, t, d, x = '') => `<button type="button" class="way1${x}" id="${id}">${ico(pic)}<span><b>${t}</b><small>${d}</small></span>${GO}</button>`;
   el.innerHTML = `<div class="ways">${way('goPhoto', 'scan', '결과지 사진으로', '인바디 종이를 찍으면 숫자를 읽어요', ' hot')}${way('goNum', 'inbody', '숫자 직접 넣기', '키, 체중, 체지방률이면 돼요')}${way('bSample', 'look', '예시로 둘러보기', '내 기록에는 남지 않아요')}</div><p class="sub ways-n">사진과 숫자는 이 기기 밖으로 나가지 않아요.</p>`;
   $('#goPhoto').onclick = () => { openForm(true); $('#bFile').click() }; $('#goNum').onclick = () => openForm();
-  $('#bSample').onclick = () => { S.me = structuredClone(SAMPLE); S.demo = true; save(); refresh(); toast('예시 몸이에요. ‘＋’를 눌러 내 값을 넣어 보세요'); scrollTo({ top: 0, behavior: 'smooth' }) };
+  $('#bSample').onclick = () => { S.mine = S.me; S.me = structuredClone(SAMPLE); S.demo = true; save(); refresh(); toast('예시 몸이에요. ‘＋’를 눌러 내 값을 넣어 보세요'); scrollTo({ top: 0, behavior: 'smooth' }) };
 }
 
 /* 값 넣기 창. 처음 넣을 때는 세 걸음으로 나눠 묻고, 사진으로 채우거나 다시 잴 때는 한 장에 모두 보여 준다 */
-let draft = {}; // 처음 넣다가 창을 닫아도 쓰던 숫자를 잊지 않는다
+let draft = {}, trySex = ''; // draft: 처음 넣다가 창을 닫아도 쓰던 숫자를 잊지 않는다. trySex: 창이 열린 동안만 3D에 보여 줄 성별
 const STEPS = [['누구의 몸을 볼까요?', '세 번만 답하면 3D로 보여 드려요.', '다음은 체중과 체지방률이에요'], ['체중과 체지방률은요?', '인바디 결과지에 있는 숫자예요.', '다음은 안 넣어도 되는 것들이에요'], ['더 알면 넣어 주세요', '몰라도 괜찮아요. 바로 내 몸을 볼 수 있어요.', '']];
 export function openForm(all) {
   const has = ready(), real = has && !S.demo, steps = !real && all !== true;
-  sheet(real ? (S.hist.at(-1)?.d === today() ? '오늘 인바디 고치기' : '인바디 새로 넣기') : '인바디 정보 입력', '<div id="bodyFormS"></div>'); const el = $('#bodyFormS');
+  sheet(real ? (S.hist.at(-1)?.d === today() ? '오늘 인바디 고치기' : '인바디 새로 넣기') : '인바디 정보 입력', '<div id="bodyFormS"></div>', { onClose: () => { if (trySex) { trySex = ''; drawBody() } } }); const el = $('#bodyFormS');
   // 오늘 넣은 기록이 있으면 고치는 것으로 보고 채워 둔다. 새로 잰 것이면 나이·키만 두고, 지난 값은 흐리게 보여 준다
-  const none = { lean: {}, fat: {} }, fix = real && S.hist.at(-1)?.d === today(), m = fix ? S.me : real ? { sex: S.me.sex, age: S.me.age, cm: S.me.cm, seg: none } : { ...draft, sex: S.me.sex, seg: none }, was = v => real && !fix && v != null ? `지난번 ${n1(v, 2)}` : '';
+  const none = { lean: {}, fat: {} }, fix = real && S.hist.at(-1)?.d === today(), m = fix ? S.me : real ? { sex: S.me.sex, age: S.me.age, cm: S.me.cm, seg: none } : { ...draft, sex: draft.sex || (S.mine || S.me).sex, seg: none }, was = v => real && !fix && v != null ? `지난번 ${n1(v, 2)}` : '';
   // 체중·체지방률·골격근량은 지난 값에서 시작해 −, ＋ 로 고친다. 오늘 인바디를 고칠 때는 체중만 따로 넣은 값이 아니라 인바디 값을 보여 준다
   const known = m.age != null && m.cm != null, prior = fix ? S.hist.at(-1) : S.me, first = real ? prior : m, line1 = steps ? 'line' : '';
   const kg = stepper('kg', '체중', 'kg', first.kg, line1 || 'wide', ''), pbf = stepper('pbf', '체지방률', '%', first.pbf, line1, ''), smm = stepper('smm', steps ? '골격근량' : '골격근량 (선택)', 'kg', first.smm, line1, ''), stps = (...L) => `<div class="stpw"><div class="stps">${L.join('')}</div></div>`;
@@ -395,9 +396,9 @@ export function openForm(all) {
   const toStep = (n, focus = true) => { at1 = n; el.querySelectorAll('.st1').forEach((x, i) => { x.hidden = i !== n }); $('#sBar').innerHTML = STEPS.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join(''); $('#sT').textContent = STEPS[n][0]; $('#sT').setAttribute('aria-label', `세 걸음 중 ${n + 1}. ${STEPS[n][0]}`); $('#sS').textContent = STEPS[n][1]; $('#sN').textContent = STEPS[n][2]; $('#sB').hidden = !n; $('#sB').parentNode.classList.toggle('one', !n); $('#sG').textContent = n < 2 ? '다음' : '내 몸 보기'; $('#bErr').textContent = ''; if (focus) { $('#shB').scrollTop = 0; $('#sT').focus({ preventScroll: true }) } };
   bindSteps(el, id => ({ kg: [.1, 15, 300, sex === 'F' ? 57 : 72], pbf: [.1, 3, 65, sex === 'F' ? 29 : 22], smm: [.1, 4, 80, sex === 'F' ? 21 : 32], age: [1, 10, 100, 35], cm: [1, 100, 230, sex === 'F' ? 161 : 174] })[id], cap); ['kg', 'pbf', 'smm'].forEach(cap); line();
   for (const id of ['bWho', 'bWhen'].filter(id => $('#' + id))) for (const t of ['input', 'change', 'click', 'focusout']) $('#' + id).addEventListener(t, () => setTimeout(() => $('#bDayT') && line()));
-  onChoice('bSex', v => { sex = v; for (const x of el.querySelectorAll('#bAva:not(.my)')) x.src = IMG[v === 'F' ? 'hellof' : 'hellom']; if (!ready()) { S.me.sex = v; drawBody() } });
+  onChoice('bSex', v => { sex = v; for (const x of el.querySelectorAll('#bAva:not(.my)')) x.src = IMG[v === 'F' ? 'hellof' : 'hellom']; if (!real) draft.sex = v; if (!ready()) { trySex = v; drawBody() } });
   const top = () => scrollTo({ top: 0, behavior: 'smooth' });
-  if (steps) { toStep(0, false); $('#bPhoto').onclick = () => { openForm(true); $('#bFile').click() }; $('#sB').onclick = () => toStep(at1 - 1); $('#fb').addEventListener('input', () => { draft = Object.fromEntries(['age', 'cm', 'kg', 'pbf', 'smm'].map(k => [k, val(k) || null])) }) }
+  if (steps) { toStep(0, false); $('#bPhoto').onclick = () => { openForm(true); $('#bFile').click() }; $('#sB').onclick = () => toStep(at1 - 1); $('#fb').addEventListener('input', () => { Object.assign(draft, Object.fromEntries(['age', 'cm', 'kg', 'pbf', 'smm'].map(k => [k, val(k) || null]))) }) }
   else $('#bPhoto').onclick = () => $('#bFile').click(); $('#bOnly')?.addEventListener('click', openWeight);
   if ($('#bFile')) $('#bFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) fromPhoto(f) };
   $('#fb').addEventListener('submit', e => {
@@ -424,7 +425,7 @@ export function openForm(all) {
       else if (o.smm != null && o.smm > o.kg - fat) bad.push(['smm', '골격근량이 체중에서 지방을 뺀 값보다 커요.']);
     }
     if (mid && !bad.length) return toStep(at1 + 1);
-    if (bad.length) {
+    if (bad.length) { over = '';
       if (steps) { const n = [...el.querySelectorAll('.st1')].findIndex(x => x.querySelector('#' + bad[0][0])); if (n !== at1) toStep(n, false) }
       $('#bErr').textContent = bad[0][0] === 'age' && num(val('age'), 0, 9) != null ? '내 몸 분석은 만 10세부터 할 수 있어요. 더 어린 아이는 아이 성장 탭을 이용해 주세요.' : bad[0][1];
       mark(bad[0][0], true); const e = $('#' + bad[0][0]), f = e.closest('details'); if (f) f.open = true; e.focus(); return;
@@ -433,7 +434,7 @@ export function openForm(all) {
     if (real && !fix && !sure && ['kg', 'pbf', 'smm'].every(k => o[k] === prior[k]) && !Object.keys(o.seg.lean).length && !Object.keys(o.seg.fat).length) { sure = true; $('#bErr').textContent = '지난번과 숫자가 모두 같아요. 맞으면 저장하기를 한 번 더 눌러 주세요.'; return }
     // 저장하면 없어지는 기록(그날의 인바디나 체중만 넣은 값)이 있으면 먼저 알린다. 값을 고치면 다시 묻는다
     const had = S.hist.find(x => x.d === day), old = fix && day === today() ? null : had, w = had?.kg !== o.kg && S.wt.find(x => x.d === day && x.kg !== o.kg), key = JSON.stringify([day, o]);
-    if ((old || w) && over !== key) { over = key; $('#bErr').textContent = `${day.replaceAll('-', '.')}에 넣은 ${old ? `기록(${n1(old.kg)}kg, ${n1(old.pbf)}%)이` : `체중 ${n1(w.kg)}kg이`} 이미 있어요. 한 번 더 누르면 지금 넣은 값으로 바꿔요.`; return }
+    if ((old || w) && over !== key) { over = key; $('#bErr').textContent = `${day.replaceAll('-', '.')}에 넣은 ${[old && `기록(${n1(old.kg)}kg, ${n1(old.pbf)}%)`, w && `체중 ${n1(w.kg)}kg`].filter(Boolean).join('과 따로 넣은 ')}이 이미 있어요. 한 번 더 누르면 지금 넣은 값으로 바꿔요.`; return }
     putHist(day, o);
     // 지난 날짜 기록을 넣을 때는 지금 보고 있는 최신 값을 그대로 둔다
     const newest = S.hist.at(-1).d === day;
@@ -476,12 +477,12 @@ export function initBody(onSave) {
   setTimeout(async () => {
     try {
       // 등록한 얼굴은 몸을 준비하는 동안 뒤에서 다듬어, 처음부터 내 얼굴로 보이게 한다(오래 걸리면 몸 먼저 보여 준다)
-      const mine = S.face ? faceMap().catch(() => null) : null;
+      const f0 = S.face, mine = f0 ? faceMap().catch(() => null) : null;
       [B, fmap] = await Promise.all([loadBody(b64), mine && Promise.race([mine, new Promise(ok => setTimeout(ok, 2500, null))])]);
       stage = new Stage($('#stage'), B); stage.ondraw = () => { placeTags(); placeBig(); if (!bigOpen()) lines($('#segs'), $('#segL'), k => { const b = stage.bodies.length - 1; if (b < 0) return null; const q = stage.bodies[b].at[k], v = PIN[k]; return stage.anchor(q[0] + v[0], q[1] + v[1], q[2] + v[2], b) }) };
       $('#segs').onclick = e => { const k = e.target.closest('button')?.dataset.seg; if (k) pickSeg(k) };
       stage.ontap = (x, y) => { if (bigOpen() || $('#p-body').classList.contains('goal')) return; const p = partAt(stage, x, y); if (p) big(p) }; $('#bigGo').hidden = false;
-      $('#stageLoad').remove(); drawBody(); if (mine && !fmap) await loadFace();
+      $('#stageLoad').remove(); drawBody(); if (S.face !== f0 || (mine && !fmap)) await loadFace();
     }
     catch (e) { console.error(e); stage = null; $('#stageLoad').textContent = '이 기기에서는 3D를 열 수 없어요. 아래 비교 결과는 그대로 볼 수 있어요.' }
   }, 30);
@@ -496,11 +497,12 @@ async function fromPhoto(file) {
   box.innerHTML = '<div class="note ocrbox"><span id="bOcrT">사진을 준비하는 중</span><div class="prog"><i id="bOcrP"></i></div></div>';
   let r;
   try {
-    r = await readSheet(file, (t, p) => { const a = $('#bOcrT'), b = $('#bOcrP'); if (a) a.textContent = `${t} ${Math.round(p * 100)}%`; if (b) b.style.width = `${Math.round(p * 100)}%` });
+    r = await readSheet(file, (t, p) => { if (!box.isConnected) return; const a = $('#bOcrT'), b = $('#bOcrP'); if (a) a.textContent = `${t} ${Math.round(p * 100)}%`; if (b) b.style.width = `${Math.round(p * 100)}%` });
   } catch (err) {
     box.innerHTML = `<p class="err">${err.message === 'load' ? '글자 인식 프로그램을 받지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.' : '사진을 열지 못했어요. 다른 사진으로 해 주세요.'}</p>`;
     btn.disabled = false; return;
   }
+  if (!box.isConnected) return; // 읽는 사이 창을 닫았으면 새로 연 창(다른 사람일 수 있다)에 넣지 않는다
   btn.disabled = false;
   const names = foundNames(r);
   if (!names.length) { box.innerHTML = '<p class="note warn">값을 찾지 못했어요. 결과지가 화면에 꽉 차게, 그림자 없이 밝고 반듯하게 다시 찍어 주세요. 아래에 직접 넣어도 돼요.</p>'; return }

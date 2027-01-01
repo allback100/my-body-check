@@ -1,5 +1,5 @@
 // 화면 전환
-import { $, S, save, claudeDownloads } from './state.js';
+import { $, S, save, claudeDownloads, pull, undemo, toast } from './state.js';
 import { initBody, renderBody, formBody, drawBody, loadFace, stageCap, openForm, resizeStage, resetMode, bodyTitle, drawWay } from './view-body.js';
 import { initFit, renderFit, openFit, fitReady, fitTitle } from './view-fit.js';
 import { renderGrow, growChart, resetGrow, openGrow, growTitle } from './view-grow.js';
@@ -14,6 +14,7 @@ import { peopleBar } from './view-people.js';
 
 function go(p) {
   S.tab = p;
+  if (p === 'fit' && S.demo) { undemo(); formBody(); drawBody() } // 체력은 예시 몸이 아니라 내 값으로 견준다
   for (const b of document.querySelectorAll('.tabs button')) { const on = b.dataset.p === p; b.setAttribute('aria-selected', on); $('#p-' + b.dataset.p).hidden = !on }
   $('#remB').hidden = p !== 'body'; avatar(); peopleBar($('#people'), p === 'body' || p === 'fit', again);
   ({ body: () => { renderBody(); resizeStage() }, fit: renderFit, grow: renderGrow, info: renderSet })[p]();
@@ -25,9 +26,9 @@ function title() { const [t, d] = TITLE[S.tab](); if ($('#hiT').textContent !== 
 addEventListener('saved', title); addEventListener('title', title);
 function all(morph) { formBody(); renderBody(); drawBody(morph === true); go(S.tab) }
 
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { go(b.dataset.p); save(); scrollTo(0, 0) });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { other(); go(b.dataset.p); save(); scrollTo(0, 0) });
 // 위쪽 앱 이름을 누르면 처음 화면(내 몸)의 맨 위로
-$('#home').onclick = () => { go('body'); save(); scrollTo({ top: 0, behavior: 'smooth' }) };
+$('#home').onclick = () => { other(); go('body'); save(); scrollTo({ top: 0, behavior: 'smooth' }) };
 // 넣기 단추: 보고 있는 화면의 기록을 바로 넣는다. 설정에서는 무엇을 넣을지 먼저 고른다
 const ADD = { body: ['인바디 결과', 'inbody', openForm], fit: ['운동 기록', 'dumbbell', () => fitReady() ? openFit() : ($('#t-fit').click(), $('#pAge')?.focus())], grow: ['아이 키와 몸무게', 'measure', openGrow] };
 $('#fab').onclick = () => {
@@ -37,6 +38,9 @@ $('#fab').onclick = () => {
 };
 // 사람을 바꾸거나 기록을 통째로 바꿨을 때
 function again() { resetGrow(); resetMode(); all(); loadFace() }
+// 같은 앱을 두 창에 열어 두고 다른 창에서 기록을 바꿨을 때
+function other() { if (!pull()) return; closeSheet(); again(); toast('다른 창에서 바꾼 기록을 불러왔어요') }
+addEventListener('storage', other); document.addEventListener('visibilitychange', () => { if (!document.hidden) other() });
 let rz;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.tab === 'grow') growChart(); if (S.tab === 'body') { resizeStage(); histChart(); weightChart(); drawWay() } showDevice() }, 150) });
 addEventListener('settingschange', () => { renderBody(); drawBody(); renderGrow(); showDevice() });

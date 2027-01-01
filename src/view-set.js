@@ -1,5 +1,5 @@
 // '설정' 화면: 화면색, 글자 크기, 시작 화면, 기록 관리, 앱 정보(계산 기준과 출처)
-import { $, n1, S, SEX, adultName, clean, save, reset, toast, choice, onChoice, seedHist, today, saveFile } from './state.js';
+import { $, n1, S, SEX, adultName, clean, save, reset, undemo, toast, choice, onChoice, seedHist, today, saveFile } from './state.js';
 import { stageOn } from './view-body.js';
 import { ico, IMG, GO } from './img.js';
 import { faceSheet, facePic, faceTip, forget } from './face.js';
@@ -35,8 +35,9 @@ const device = () => `화면 정보: 폭 ${innerWidth}px, 배율 ${n1(devicePixe
 export const showDevice = () => { const e = $('#device'); if (e) e.textContent = device() };
 
 /* 백업 파일 */
-const filled = a => !!(a.me?.cm || a.hist?.length || a.fit?.items.length);
-const summary = s => [s.me.cm && (s.adult ? '몸 정보' : '내 몸 정보'), s.adults.some(filled) && `다른 가족 ${s.adults.filter(filled).length}명`, s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.wt.length && `체중 ${s.wt.length}번`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
+const has = m => !!m && (m.cm != null || m.age != null), real = () => { const d = { ...S }; if (d.demo) undemo(d); return d }; // real: 예시를 보는 중이면 예시 대신 내 값
+const filled = a => !!(has(a.me) || a.hist?.length || a.fit?.items.length);
+const summary = s => [has(s.me) && (s.adult ? '몸 정보' : '내 몸 정보'), s.adults.some(filled) && `다른 가족 ${s.adults.filter(filled).length}명`, s.hist.length > 1 && `변화 기록 ${s.hist.length}개`, s.wt.length && `체중 ${s.wt.length}번`, s.fit.items.length && `체력 기록 ${s.fit.items.length}개`, s.kids.some(k => k.items.length) && `성장 기록 ${s.kids.reduce((a, k) => a + k.items.length, 0)}개`].filter(Boolean).join(', ');
 // 파일 내용을 검사해서 쓸 수 있는 기록만 돌려준다. 이 앱의 파일이 아니면 null
 export function readBackup(text) {
   let o; try { o = JSON.parse(text) } catch { return null }
@@ -46,7 +47,7 @@ export function readBackup(text) {
 // 기록이 있는데 30일 넘게 백업하지 않았으면 알려 준다
 export const stale = () => !!summary(S) && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30);
 async function backup() {
-  if (!summary(S)) return toast('저장할 기록이 아직 없어요');
+  const mine = real(); if (!summary(mine)) return toast('저장할 기록이 아직 없어요');
   const d = new Date(), day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   // 백업한 날은 파일을 저장한 뒤에만 적는다. 파일 안에는 만든 날을 미리 넣어 둔다
   const done = () => { S.bk = today(); save(); renderSet() };
@@ -55,7 +56,7 @@ async function backup() {
     $('#ask').innerHTML = '<div class="note" role="status">백업 파일을 저장했나요? 저장했을 때만 백업한 날로 적어요.<div class="btns"><button class="btn2" id="bkY">저장했어요</button><button class="btn2" id="bkN">안 했어요</button></div></div>';
     $('#bkY').onclick = () => { done(); toast('백업한 날을 적었어요') }; $('#bkN').onclick = () => { $('#ask').textContent = '' }; $('#ask').scrollIntoView({ block: 'center' });
   };
-  const text = JSON.stringify({ app: 'my-body-check', version: 1, data: { ...S, bk: today() } }, null, 1), name = `내몸체크-백업-${day}.json`;
+  const text = JSON.stringify({ app: 'my-body-check', version: 1, data: { ...mine, bk: today() } }, null, 1), name = `내몸체크-백업-${day}.json`;
   // 안드로이드 앱 안에서는 다운로드가 안 되므로 앱에 넘겨 휴대폰의 공유 창으로 저장한다
   if (window.ReactNativeWebView) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'backup', name, text })); toast('저장할 곳을 골라 주세요'); return ask() }
   const r = await saveFile(name, text); if (r) return r === 'ok' && done();
@@ -69,7 +70,7 @@ async function restore(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const box = $('#ask'), d = f.size < 9e6 ? readBackup(await f.text()) : null;
   if (!d) { box.innerHTML = '<p class="err" role="alert">내몸체크 백업 파일이 아니거나 기록이 비어 있어요. 다른 파일을 골라 주세요.</p>'; return }
-  box.innerHTML = `<div class="note" role="alert">파일에 ${summary(d)}가 들어 있어요. ${summary(S) ? '불러오면 지금 기록은 지워지고 이 내용으로 바뀌어요.' : ''}<div class="btns"><button class="btn2" id="yes">불러오기</button><button class="btn2" id="no">취소</button></div></div>`;
+  box.innerHTML = `<div class="note" role="alert">파일에 ${summary(d)}가 들어 있어요. ${summary(real()) ? '불러오면 지금 기록은 지워지고 이 내용으로 바뀌어요.' : ''}<div class="btns"><button class="btn2" id="yes">불러오기</button><button class="btn2" id="no">취소</button></div></div>`;
   $('#no').onclick = () => { box.textContent = '' };
   $('#yes').onclick = () => {
     const old = { ...S }; Object.assign(S, d, { tab: 'info' });

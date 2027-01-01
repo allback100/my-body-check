@@ -14,7 +14,7 @@ export const catOf = i => i.k === 'cardio' ? 'cardio' : i.k === 'pushup' || C.LI
 const CAT = { upper: '상체', lower: '하체', cardio: '심폐' };
 
 // 날짜마다 한 운동. 날짜가 없는 아주 예전 기록은 달력에 넣지 않는다
-export function dayMap(fit) { const M = new Map(); for (const i of [...fit.log, ...fit.items]) if (i.d) M.set(i.d, [...(M.get(i.d) || []), i]); return M }
+export function dayMap(fit) { const M = new Map(); for (const i of [...fit.log, ...fit.items]) if (i.d) { if (!M.has(i.d)) M.set(i.d, []); M.get(i.d).push(i) } return M }
 const dow = d => new Date(d + 'T00:00:00Z').getUTCDay();
 export const monday = d => addDays(d, -((dow(d) + 6) % 7));
 const week = (M, from) => [...Array(7)].map((_, k) => { const d = addDays(from, k); return { d, L: M.get(d) || [] } }), done = W => W.filter(x => x.L.length).length;

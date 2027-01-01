@@ -137,9 +137,9 @@ function undo({ now, was, j }) {
 }
 /* 지난번 그대로 넣기: 해 본 운동을 최근 것부터 늘어놓고, 한 번 눌러 오늘 기록으로 넣는다. 이름을 누르면 숫자를 바꿔 넣는다 */
 function openQuick() {
-  const now = today(), rows = [...S.fit.items].sort((a, b) => (a.d === now) - (b.d === now) || (b.d || '').localeCompare(a.d || '')).map(i => ({ i, put: null }));
+  const t0 = today(), rows = [...S.fit.items].sort((a, b) => (a.d === t0) - (b.d === t0) || (b.d || '').localeCompare(a.d || '')).map(i => ({ i, put: null }));
   sheet('운동 기록 넣기', `<div class="quick"><h3>지난번 그대로 넣기</h3><p class="sub">무게나 횟수가 달라졌으면 운동 이름을 눌러 바꿔요.</p><ul id="qL"></ul><p class="fd-n" role="status" id="qN"></p><div class="stick"><div class="btns two"><button type="button" class="btn2" id="qNew">다른 운동</button><button type="button" class="btn" id="qDone">다 했어요</button></div></div></div>`);
-  const draw = () => {
+  const draw = () => { const now = today(); // 창을 열어 둔 채 자정이 지날 수 있다
     $('#qL').innerHTML = rows.map(({ i, put }, n) => `<li${put ? ' class="on"' : ''}><button type="button" class="qk" data-edit="${n}" aria-label="${nameOf(i)}, ${brief(i)}. 숫자 바꿔 넣기">${ico(PIC(i))}<span><b>${nameOf(i)}</b><small>${brief(i)}</small></span></button>${put ? `<button type="button" class="btn2" data-undo="${n}" aria-label="${nameOf(i)} 넣은 것 되돌리기">되돌리기</button>` : i.d === now ? '<em>오늘 넣음</em>' : `<button type="button" class="btn sm" data-same="${n}" aria-label="${nameOf(i)} 지난번 그대로 넣기">그대로 ＋</button>`}</li>`).join('');
     const n = weekInfo(S.fit, now).M.get(now)?.length; $('#qN').innerHTML = `<small>오늘 넣은 운동</small><b>${n ? n + '개' : '아직 없어요'}</b>`;
   };
@@ -150,7 +150,7 @@ function openQuick() {
     if (same) rows[same].put = put(rows[same].i); else { undo(rows[back].put); rows[back].put = null }
     draw(); $(`[data-${same ? 'undo' : 'same'}="${same || back}"]`).focus({ preventScroll: true });
   };
-  $('#qNew').onclick = openForm; $('#qDone').onclick = () => S.fit.items.some(i => i.d === now) ? sheet('오늘 운동 모음', `${dayBox()}<div class="stick"><div class="btns two"><button type="button" class="btn2" id="fMore">더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div></div>`) && ends() : closeSheet();
+  $('#qNew').onclick = openForm; $('#qDone').onclick = () => S.fit.items.some(i => i.d === today()) ? sheet('오늘 운동 모음', `${dayBox()}<div class="stick"><div class="btns two"><button type="button" class="btn2" id="fMore">더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div></div>`) && ends() : closeSheet();
 }
 const ends = () => { $('#fMore').onclick = openFit; $('#fDone').onclick = closeSheet };
 /* 오늘 한 운동을 모두 모으고, 이번 주 목표를 얼마나 채웠는지 동그라미로 보여 준다 */

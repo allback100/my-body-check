@@ -69,8 +69,8 @@ async function find(c, E, at) {
   }
   return real(all.sort((a, b) => wide(b) - wide(a)).slice(0, 10));
 }
-/* 얼굴 둘레를 잘라 저장할 모양으로 만든다. E: 엔진(없으면 머리카락은 못 찾는다), sure: 사용자가 점을 직접 옮겼는지 */
-async function cut(c, L, E, { style, sure, old } = {}) {
+/* 얼굴 둘레를 잘라 저장할 모양으로 만든다. E: 엔진(없으면 머리카락은 못 찾는다), sure: 사용자가 점을 직접 옮겼는지, alive: 아직 이 얼굴을 기다리는지(아니면 저장하지 않는다). 저장했으면 true */
+async function cut(c, L, E, { style, sure, old, alive }) {
   const xs = L.map(p => p[0]), ys = L.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), s = Math.max(x1 - x0, y1 - y0) * 2.2, X = (x0 + x1) / 2 - s / 2, Y = (y0 + y1) / 2 - s * .6, N = Math.round(Math.min(MAX, Math.max(MIN, s)));
   const [o, g] = canvas(N); g.fillStyle = '#8c959b'; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = 'high'; g.drawImage(c, X, Y, s, s, 0, 0, N, N);
   let P = L.map(p => [(p[0] - X) / s, (p[1] - Y) / s, p[2] / s]), seg = null;
@@ -78,12 +78,12 @@ async function cut(c, L, E, { style, sure, old } = {}) {
     const at = p => [(p[234][0] + p[454][0]) / 2, (p[234][1] + p[454][1]) / 2], m = at(P), r = !sure && E.faces(o).map(f => f.map(p => p.map(v => v / N))).map(f => [Math.hypot(at(f)[0] - m[0], at(f)[1] - m[1]), f]).sort((a, b) => a[0] - b[0])[0];
     if (r && r[0] < wide(P) * .35) P = r[1]; seg = E.parts(o);
   }
-  const edge = [Math.max(0, -X / s), Math.max(0, -Y / s), Math.max(0, (X + s - c.width) / s), Math.max(0, (Y + s - c.height) / s)], out = await first(o, P, seg, edge), big = v => Math.round(v * 1e4);
+  const edge = [Math.max(0, -X / s), Math.max(0, -Y / s), Math.max(0, (X + s - c.width) / s), Math.max(0, (Y + s - c.height) / s)], out = await first(o, P, seg, edge), big = v => Math.round(v * 1e4); if (!alive()) return false;
   // 작은 얼굴 그림(위쪽 단추와 창에 보인다)
   const a = Math.max(x1 - x0, y1 - y0) * 1.5, [q, h] = canvas(160); h.fillStyle = '#8c959b'; h.fillRect(0, 0, 160, 160); h.imageSmoothingQuality = 'high'; h.drawImage(c, (x0 + x1) / 2 - a / 2, (y0 + y1) / 2 - a * .56, a, a, 0, 0, 160, 160);
   let img = o.toDataURL('image/jpeg', .9); if (img.length > 6e5) img = o.toDataURL('image/jpeg', .75);
   const packed = seg ? packSeg(seg) : '', was = S.face; S.face = { v: 2, img, n: N, L: P.flat().map(big), seg: packed, out: edge.map(big), pic: q.toDataURL('image/jpeg', .85), w: Math.round(x1 - x0), old: !!old, skin: out.tone.skin, hair: out.tone.hair, style: style || was?.style || 'auto' };
-  cache = { src: img, seg: packed, out }; save(); keep(S.face, out); finer(S.face);
+  cache = { src: img, seg: packed, out }; save(); keep(S.face, out); finer(S.face); return true;
 }
 // 머리카락·살 자리 두 장을 나란히 붙인 흑백 그림 한 장으로
 function packSeg({ n, hair, skin }) { const [c, g] = canvas(n * 2, n), d = g.createImageData(n * 2, n); for (let i = 0; i < n * n; i++) for (const [m, x] of [[hair, 0], [skin, n]]) { const k = ((i / n | 0) * n * 2 + i % n + x) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = m[i]; d.data[k + 3] = 255 } g.putImageData(d, 0, 0); return c.toDataURL('image/jpeg', .92) }
@@ -129,7 +129,7 @@ export async function upgrade(done) {
   try {
     const i = await open(f.img), k = i.width < 300 ? 384 / i.width : 1, [c, g] = canvas(Math.round(i.width * k), Math.round(i.height * k)); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height);
     const E = await engine(), [L] = await find(c, E); if (S.face !== f) return; if (!L) { f.no = true; save(); unload(); return } // 못 찾는 사진이면 켤 때마다 다시 찾지 않는다
-    await cut(c, L, E, { style: f.style, old: true }); unload(); done(); toast('등록해 둔 얼굴을 새 방식으로 다시 입혔어요. 사진을 다시 고르면 더 선명해져요');
+    const ok = await cut(c, L, E, { style: f.style, old: true, alive: () => S.face === f }); unload(); if (!ok) return; done(); toast('등록해 둔 얼굴을 새 방식으로 다시 입혔어요. 사진을 다시 고르면 더 선명해져요');
   } catch { /* 인터넷이 없으면 다음에 다시 */ }
 }
 /* 더 닮게 할 방법이 있으면 알려 준다. faceOld: 사진을 다시 고르기만 해도 좋아지는 얼굴인지 */
@@ -210,8 +210,8 @@ function adjust(b, src, all, E, why) {
   $('#fpOk').onclick = async () => {
     if (Math.abs((P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1])) < 40) { say('두 눈과 입의 점이 너무 붙어 있어요. 조금 더 벌려 주세요.'); return }
     busy = true; draw(); $('#fpOk').textContent = '입히는 중이에요'; await rest(); await new Promise(ok => requestAnimationFrame(() => setTimeout(ok)));
-    try { await cut(src, now(), E && await engine().catch(() => null), { sure: moved }) } catch { busy = false; draw(); $('#fpOk').textContent = '3D에 입히기'; say('사진을 처리하지 못했어요. 다른 사진으로 해 주세요.'); return }
-    unload(); closeSheet(); onChange(true); toast('내 얼굴을 3D 몸에 입혔어요');
+    let ok; try { ok = await cut(src, now(), E && await engine().catch(() => null), { sure: moved, alive: () => cv.isConnected }) } catch { busy = false; draw(); $('#fpOk').textContent = '3D에 입히기'; say('사진을 처리하지 못했어요. 다른 사진으로 해 주세요.'); return }
+    unload(); if (!ok) return; closeSheet(); onChange(true); toast('내 얼굴을 3D 몸에 입혔어요');
   };
   // 옆얼굴이면 코가 한쪽 볼에 몰린다
   const tellFound = () => { const a = L[234], c = L[454], n = L[1], t = ((n[0] - a[0]) * (c[0] - a[0]) + (n[1] - a[1]) * (c[1] - a[1])) / (wide(L) ** 2 || 1);
