@@ -76,12 +76,12 @@ export function hair(P, headVerts, { crown, eyeY, mouth, style }) {
   // 앞에서 잰 각도 f(0=얼굴 정면, 1=뒤통수)에 따른 머리끝 높이
   const hairline = eyeY + .64 * H;
   const endY = f => bob
-    ? f < .13 ? hairline - .2 * H : f < .4 ? hairline - .2 * H + (chin - hairline + .2 * H) * smooth(.13, .4, f) : chin - .05 * H * smooth(.4, 1, f)
-    : f < .13 ? hairline + .03 * H : f < .6 ? hairline + .03 * H + (eyeY + .02 * H - hairline - .03 * H) * smooth(.13, .36, f) : eyeY + .02 * H + (mouth[1] - .1 * H - eyeY - .02 * H) * smooth(.6, .95, f);
-  const M = 72, K = 30, thH = bob ? -.08 : -.75; // thH: 이 높이 아래로는 곧게 떨어진다
+    ? f < .13 ? hairline + .1 * H - .3 * H * smooth(0, .12, f) /* 앞머리는 가운데를 살짝 갈라 이마가 보인다 */ : f < .4 ? hairline - .2 * H + (chin - hairline + .2 * H) * smooth(.13, .4, f) : chin - .05 * H * smooth(.4, 1, f)
+    : f < .6 ? hairline + .15 * H + (eyeY + .02 * H - hairline - .15 * H) * smooth(.1, .36, f) : eyeY + .02 * H + (mouth[1] - .1 * H - eyeY - .02 * H) * smooth(.6, .95, f);
+  const M = 144, K = 36, thH = bob ? -.08 : -.75; // thH: 이 높이 아래로는 곧게 떨어진다
   const pos = new Float32Array((M + 1) * (K + 1) * 3), uv = new Float32Array((M + 1) * (K + 1) * 2), idx = [];
   for (let j = 0; j <= M; j++) {
-    const phi = j / M * 2 * Math.PI, f = Math.abs(phi - Math.PI) / Math.PI, ye = endY(f) + (bob && f > .3 ? (Math.sin(j * 2.3) + Math.sin(j * 5.1 + 1)) * .012 * H : 0);
+    const phi = j / M * 2 * Math.PI, f = Math.abs(phi - Math.PI) / Math.PI, ye = endY(f) + (bob && f > .3 ? (Math.sin(j * 1.15) + Math.sin(j * 2.55 + 1)) * .012 * H : 0) + (bob ? 0 : (Math.sin(phi * 17) + Math.sin(phi * 29 + 1)) * .009 * H);
     const sx = Math.sin(phi), sz = -Math.cos(phi);
     // 구면 위를 내려가다가(θ), 끝 높이가 그보다 아래면 수직으로 떨어진다
     const ySph = th => c[1] + rad(phi, th) * Math.sin(th);
@@ -93,8 +93,10 @@ export function hair(P, headVerts, { crown, eyeY, mouth, style }) {
       // 짧은 머리는 끝으로 갈수록 두피에 붙는다
       const tip = i / K;
       // 머리 다발: 칸마다 두께를 조금씩 달리해 통짜 헬멧처럼 보이지 않게
-      let x, y, z, t = thick * (1 + (Math.sin(j * 1.7) * .5 + Math.sin(j * 4.3 + 2) * .3) * .28 * Math.min(1, tip * 3));
-      if (!bob) t *= (.12 + .88 * (1 - smooth(.6, 1, tip))) * (.75 + .5 * (1 - tip)); else if (f < .2) t *= .5 + .5 * (1 - smooth(.6, 1, tip));
+      let x, y, z, t = thick * (1 + (Math.sin(j * .85 + tip * 2) * .5 + Math.sin(j * 2.15 + 2) * .3) * .28 * Math.min(1, tip * 3));
+      // 짧은 머리: 앞머리를 한쪽으로 넘겨 세우고, 정수리는 도톰하고 옆은 짧게
+      if (!bob) t = t * (.55 + .9 * smooth(eyeY + .55 * H, eyeY + H, c[1] + rad(phi, Math.PI / 2 - sLen / r0) * Math.sin(Math.PI / 2 - Math.min(sLen, arc1) / r0))) + .2 * H * smooth(.42, .05, f) * smooth(.25, .72, tip) * (1 - .55 * smooth(.9, 1, tip)) * (.8 + .5 * sx + .22 * Math.sin(phi * 23 + tip * 5));
+      if (!bob) t *= (.12 + .88 * (1 - smooth(f < .2 ? .88 : .6, 1, tip))) * (.75 + .5 * (1 - tip)); else if (f < .2) t *= .5 + .5 * (1 - smooth(.6, 1, tip));
       if (sLen <= arc1) { const th = Math.PI / 2 - sLen / r0, r = rad(phi, th) + t, cq = Math.cos(th); x = c[0] + sx * cq * r; y = c[1] + Math.sin(th) * r; z = c[2] + sz * cq * r }
       else { const dd = sLen - arc1, cq = Math.cos(thH), r = (r0 + t) * cq * (1 + .06 * dd / (H * .5)) * (1 - .05 * smooth(.85, 1, tip)); x = c[0] + sx * r; y = c[1] + Math.sin(thH) * (r0 + t) - dd; z = c[2] + sz * r }
       pos.set([x, y, z], o * 3); uv.set([j / M, tip], o * 2);

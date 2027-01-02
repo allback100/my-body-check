@@ -39,7 +39,7 @@ export function renderHist() {
   if (many) {
     const g = guessed(), d = (g ? S.me.kg : last.kg) - first.kg, fat = MET.fat[2], smm = first.smm != null && last.smm != null;
     h += `<h2 class="hero"><small>${span(days(first.d, g ? g.d : last.d))} 동안</small>${Math.abs(d) < .05 ? '<span>체중이 그대로예요</span>' : `<b>${n1(Math.abs(d))}<i>kg</i></b> <span>${d > 0 ? '늘었어요' : '줄었어요'}</span>`}</h2>
-    <ul class="chg3">${row1('fat', '지방', fat(first), fat(last), 'kg', -1)}${smm ? row1('muscle', '골격근', first.smm, last.smm, 'kg', 1) : row1('muscle', '근육', first.kg - fat(first), last.kg - fat(last), 'kg', 1)}${row1('inbody', '체지방률', first.pbf, last.pbf, '%p', -1)}</ul>${g ? `<p class="sub">체중은 ${md(g.d)}, 나머지는 ${md(g.of)}에 잰 값이에요.</p>` : ''}`;
+    <ul class="chg3">${row1('fat', '지방', fat(first), fat(last), 'kg', -1)}${smm ? row1('muscle', '골격근', first.smm, last.smm, 'kg', 1) : row1('muscle', '제지방', first.kg - fat(first), last.kg - fat(last), 'kg', 1)}${row1('inbody', '체지방률', first.pbf, last.pbf, '%p', -1)}</ul>${g ? `<p class="sub">체중은 ${md(g.d)}, 나머지는 ${md(g.of)}에 잰 값이에요.</p>` : ''}`;
     graph = `${choice('hMet', opts, metric, '그래프 항목').replace('class="choice"', `class="choice n${opts.length}"`)}<div class="chart" id="hChart"></div>`;
   } else h += `<h2>변화 기록${ico('folder')}</h2><div class="illrow"><div><p class="sub">기록이 1개예요. 다음에 인바디를 재고 아래에 '잰 날짜'와 함께 넣으면, 지난번보다 얼마나 변했는지 그래프로 보여 드려요.</p></div>${ill('compare')}</div>`;
   if (many && (!S.bk || (Date.parse(today()) - Date.parse(S.bk)) / 864e5 > 30)) h += `<div class="note">${ico('lock')}${S.bk ? '마지막 백업이 30일도 더 지났어요.' : '아직 백업 파일이 없어요.'} 폰을 바꾸거나 앱을 지우면 기록이 사라져요.<div class="btns"><button class="btn2" id="hBk">설정에서 백업하기</button></div></div>`;

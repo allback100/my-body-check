@@ -1,6 +1,6 @@
 // '내 몸' 화면: 3D 무대, 부위별 비교, 인바디 입력
 import b64 from './data/body.b64.js';
-import { loadBody, solveBody } from './mesh.js';
+import { loadBody, solveBody, smooth } from './mesh.js';
 import { Stage } from './stage.js';
 import { faceTone, faceStyle, faceMap, faceSheet, faceOld, facePic, finishing } from './face.js';
 import { sheet, closeSheet } from './ui.js';
@@ -47,7 +47,7 @@ const solved = p => { const k = JSON.stringify(p); let P = memo.get(k); if (!P) 
 // 내 몸과 같은 키 평균 몸(평균은 필요할 때만 계산)
 function shapes(m, r, boost = 1) {
   const minor = m.age < 18, female = m.sex === 'F', top = m.cm / 10, e = r.expect;
-  const me = { P: solved(C.bodyShape(m, r, boost)), minor, female, arms: r.bmi > 30 ? 22 : 31, top, style: faceStyle() };
+  const me = { P: solved(C.bodyShape(m, r, boost)), minor, female, arms: Math.round(33 - 11 * smooth(24, 32, r.bmi)), top, style: faceStyle() };
   return [me, () => ({ P: solved({ sex: m.sex, age: m.age, cm: m.cm, kg: e.kg, fatPct: e.fat / e.kg * 100, muscleZ: 0 }), minor, female, avg: true, arms: 31, top })];
 }
 const shownBody = () => ready() ? S.me : { sex: trySex || S.me.sex, age: 35, ...((trySex || S.me.sex) === 'F' ? { cm: 161, kg: 57, pbf: 29 } : { cm: 174, kg: 72, pbf: 22 }) };
@@ -90,7 +90,7 @@ function facts(cur, m, r, off) {
   const gap = (v, good) => p == null ? '' : Math.abs(v) < .05 ? '<em class="df">그대로</em>' : `<em class="df${good ? v * good > 0 ? ' up' : ' down' : ''}">${v > 0 ? '▲' : '▼'} ${n1(Math.abs(v))}</em>`;
   const card = (t, v, u, more, rank) => `<div><dt>${t}${rank ? ` <i>${rank}등</i>` : ''}</dt><dd><b>${v}<small>${u}</small></b>${more}</dd></div>`, b = [[18.5, 'low'], [23, 'ok'], [25, 'mid'], [1e9, 'high']].find(z => r.bmi < z[0])[1];
   el.innerHTML = card('체중', n1(m.kg), 'kg', p ? gap(m.kg - p.kg) : '') + card('BMI', n1(r.bmi), '', kid ? '' : `<em class="df b-${b}">${bmiText(r.bmi)}</em>`)
-    + card('근육', n1(r.ffm), 'kg', est ? '<em class="df">어림값</em>' : p ? gap(r.ffm - (p.kg - fat(p)), 1) : '', r.lean.rank) + card('지방', n1(r.fat), 'kg', est ? '<em class="df">어림값</em>' : p ? gap(r.fat - fat(p), -1) : '', r.fatty.rank);
+    + card('제지방', n1(r.ffm), 'kg', est ? '<em class="df">어림값</em>' : p ? gap(r.ffm - (p.kg - fat(p)), 1) : '', r.lean.rank) + card('지방', n1(r.fat), 'kg', est ? '<em class="df">어림값</em>' : p ? gap(r.fat - fat(p), -1) : '', r.fatty.rank);
   el.hidden = false; layFacts();
 }
 /* 부위별: 몸 양옆에 다섯 부위의 kg 을 적고 선으로 잇는다. 누르면 그 부위 설명이 바뀐다. 좁은 화면이나 둘을 견줄 때는 3D 아래로 */
@@ -221,7 +221,7 @@ export function renderBody() {
   else goalView(m, r);
 }
 // 화면 맨 위의 큰 제목과 한 줄 설명
-export const bodyTitle = () => ready() ? [headline(C.body(S.me)), `${S.adult ? `${adultName()}님의 몸이에요. ` : ''}${ageBand(S.me.age)} ${SEX[S.me.sex]} 100명과 견줬어요. 등수는 많은 순이에요.`] : ['내 몸을 3D로 만나요', '편한 방법을 하나 골라 주세요.'];
+export const bodyTitle = () => ready() ? [headline(C.body(S.me)), `${S.adult ? `${adultName()}님의 몸이에요. ` : ''}${ageBand(S.me.age)} ${SEX[S.me.sex]} 기준으로 어림했어요. 등수는 많은 순이에요.`] : ['내 몸을 3D로 만나요', '편한 방법을 하나 골라 주세요.'];
 export function menuTo(v) {
   const old = menu; menu = v; if (v === 'part' && old !== v) was = mode; else if (old === 'part' && v !== old) { mode = was || 'look'; showMode() } if (v !== 'goal') preview = null; if (v !== 'hist') at = null; editing = false; if (v === 'goal') { mode = 'look'; showMode(); look(false) }
   renderBody(); if ((v === 'goal') !== (old === 'goal')) requestAnimationFrame(resizeStage); if (v === 'goal' || v === 'part' || ['goal', 'part', 'hist'].includes(old) || at !== null) drawBody(true);
@@ -252,16 +252,16 @@ function lane(name, text, v, [from, lo, hi, to], word, note) {
 }
 function report(m, r) {
   const kid = m.age < 19, [lo, hi] = m.sex === 'M' ? [10, 20] : [18, 28], w = (n, x) => lane(n, n1(x.kg) + 'kg', x.pct, [0, 25, 75, 100], '', `많은 순 ${x.rank}등, 같은 키 평균 ${n1(x.avg)}kg`), mean = m.sex === 'M' ? 43.5 : 38, d = r.smmPct - mean;
-  return `<div class="lanes"><p class="lane-h" aria-hidden="true"><span>적음</span><span>보통</span><span>많음</span></p>${w('근육', r.lean)}${w('지방', r.fatty)}${kid ? '' : lane('체지방률', n1(m.pbf) + '%', m.pbf, [lo - 10, lo, hi, hi + 20], '', `인바디 표준 ${lo}~${hi}%`) + lane('BMI', n1(r.bmi), r.bmi, [15, 18.5, 23 - 1e-9, 35], bmiText(r.bmi), '정상 18.5~23 (대한비만학회)')}
-  ${r.smmPct ? `<div class="lane"><p><b>골격근 비율</b><strong>${n1(r.smmPct)}%</strong></p><small>체중 중 골격근이에요. 18~39세 평균 ${n1(mean)}%${Math.abs(d) < .05 ? '와 같아요' : `보다 ${n1(Math.abs(d))}%p ${d > 0 ? '많아요' : '적어요'}`}</small></div>` : ''}<p class="sub">근육은 체중에서 지방을 뺀 무게(제지방량)예요.</p></div>`;
+  return `<div class="lanes"><p class="lane-h" aria-hidden="true"><span>적음</span><span>보통</span><span>많음</span></p>${w('제지방', r.lean)}${w('지방', r.fatty)}${kid ? '' : lane('체지방률', n1(m.pbf) + '%', m.pbf, [lo - 10, lo, hi, hi + 20], '', `인바디 표준 ${lo}~${hi}%`) + lane('BMI', n1(r.bmi), r.bmi, [15, 18.5, 23 - 1e-9, 35], bmiText(r.bmi), '정상 18.5~23 (대한비만학회)')}
+  ${r.smmPct ? `<div class="lane"><p><b>골격근 비율</b><strong>${n1(r.smmPct)}%</strong></p><small>체중 중 골격근이에요. 18~39세 평균 ${n1(mean)}%${Math.abs(d) < .05 ? '와 같아요' : `보다 ${n1(Math.abs(d))}%p ${d > 0 ? '많아요' : '적어요'}`}</small></div>` : ''}<p class="sub">제지방은 체중에서 지방을 뺀 무게예요. 근육에 뼈와 물까지 들어 있어서 결과지의 골격근량보다 커요.</p></div>`;
 }
 function summary(m, r) {
   const kid = m.age < 19, [lo, hi] = m.sex === 'M' ? [10, 20] : [18, 28];
-  return `<div class="card seat"><h2>100명 중 내 자리${ico('balance')}</h2><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 100명과 비교했어요. 가운데 네모 안이면 보통이에요.</p>${guessNote()}
+  return `<div class="card seat"><h2>100명 중 내 자리${ico('balance')}</h2><p class="sub">한국 ${ageBand(m.age)} ${SEX[m.sex]} 기준 자료로 어림했어요. 가운데 네모 안이면 보통이에요.</p>${guessNote()}
   ${bodyMap(m, r)}
   ${kid ? `<div class="fact"><span>체질량지수(BMI)</span><b>${n1(r.bmi)}</b><small>아이 성장 탭에서 순위를 볼 수 있어요</small></div><div class="fact"><span>체지방률</span><b>${n1(m.pbf)}%</b><small>아이는 성인 표준과 달라요</small></div>`
     : `<div class="meters">${meter('체질량지수(BMI)', r.bmi, n1(r.bmi), 15, [[18.5, 'low'], [23, 'ok'], [25, 'mid'], [35, 'high']], bmiText(r.bmi), '정상 18.5~23 (대한비만학회)')}${meter('체지방률', m.pbf, n1(m.pbf) + '%', lo - 10, [[lo, 'low'], [hi + 1e-9, 'ok'], [hi + 20, 'high']], m.pbf < lo ? '표준보다 적어요' : m.pbf <= hi ? '표준이에요' : '표준보다 많아요', `인바디 표준 ${lo}~${hi}%`)}</div>`}
-  <details class="fold solo" id="bRep"><summary>${ico('ruler')}<span><b>자세한 숫자</b><small>근육·지방 등수, 평균, 기준</small></span>${GO}</summary>${report(m, r)}</details>
+  <details class="fold solo" id="bRep"><summary>${ico('ruler')}<span><b>자세한 숫자</b><small>제지방·지방 등수, 평균, 기준</small></span>${GO}</summary>${report(m, r)}</details>
   ${S.demo ? '<span id="bCard" hidden></span>' : `<button type="button" class="btn2 full" id="bCard">${bi('export')}한 장으로 저장하기</button>`}</div>`;
 }
 // 체중만 새로 쟀을 때: 무엇이 어림값인지 밝힌다
@@ -283,11 +283,11 @@ function talk(m, r) {
   const T = [], est = guessed(), a = est ? null : S.hist.at(-2), grown = m.age >= 19;
   if (S.goal && grown) {
     const p = progress(m), { df, dl } = goalNums(m, S.goal), go = [];
-    if (df < -.15) go.push(['지방을', n1(-df), '줄이']); if (dl >= 1 || (dl > .15 && !go.length)) go.push(['근육을', n1(dl), '늘리']);
+    if (df < -.15) go.push(['지방을', n1(-df), '줄이']); if (dl > .15) go.push(['제지방을', n1(dl), '늘리']);
     T.push([p >= 100 ? '목표에 닿았어요!' : go.length ? go.map(([w, v, d], i) => `${w} ${v}kg ${d}${i < go.length - 1 ? '고' : '면'}`).join(' ') + ' 목표에 닿아요' : `목표까지 ${p}% 왔어요`, p >= 100 ? '새 목표를 정해 볼까요?' : `${n1(m.kg)}kg → ${n1(S.goal.kg)}kg, 체지방률 ${n1(m.pbf)}% → ${n1(S.goal.pbf)}%`, 'goal', p]);
   }
-  if (a) { const f = m.kg * m.pbf / 100 - a.kg * a.pbf / 100, l = (m.kg - a.kg) - f, w = v => `${n1(Math.abs(v))}kg ${v > 0 ? '늘고' : '줄고'}`, e = v => `${n1(Math.abs(v))}kg ${v > 0 ? '늘었어요' : '줄었어요'}`; T.push([f < -.05 && l >= -.05 ? '좋은 변화예요' : f > .05 && l < -.05 ? '근육이 빠지고 지방이 늘었어요' : '지난번과 비교하면', `지방 ${w(f)}, 지방을 뺀 무게 ${e(l)}.`, 'hist']) }
-  if (S.wt.length) { const w = weekWt(S, today()); if (w.diff != null) T.push([Math.abs(w.diff) < .05 ? '이번 주 체중은 지난주와 같아요' : `이번 주 체중이 ${n1(Math.abs(w.diff))}kg ${w.diff > 0 ? '늘었어요' : '줄었어요'}`, `일주일 평균 ${n1(w.avg)}kg이에요. 하루 값보다 평균을 보는 게 정확해요.`, 'hist']) }
+  if (a) { const f = m.kg * m.pbf / 100 - a.kg * a.pbf / 100, l = (m.kg - a.kg) - f, w = v => `${n1(Math.abs(v))}kg ${v > 0 ? '늘고' : '줄고'}`, e = v => `${n1(Math.abs(v))}kg ${v > 0 ? '늘었어요' : '줄었어요'}`; T.push([f < -.05 && l >= -.05 ? '좋은 변화예요' : f > .05 && l < -.05 ? '제지방이 줄고 지방이 늘었어요' : '지난번과 비교하면', `지방 ${w(f)}, 제지방 ${e(l)}.`, 'hist']) }
+  if (S.wt.length) { const w = weekWt(S, today()); if (w.odd) T.push(['최근 체중 기록을 확인해 주세요', `일주일 새 ${n1(w.odd[0])}kg과 ${n1(w.odd[1])}kg이 함께 있어요. 잘못 넣은 값이 있으면 지워 주세요.`, 'hist']); else if (w.diff != null) T.push([Math.abs(w.diff) < .05 ? '이번 주 체중은 지난주와 같아요' : `이번 주 체중이 ${n1(Math.abs(w.diff))}kg ${w.diff > 0 ? '늘었어요' : '줄었어요'}`, `최근 7일 동안 ${w.n}번 잰 평균이 ${n1(w.avg)}kg이에요. 하루 값보다 평균을 보는 게 정확해요.`, 'hist']) }
   const b = r.balance.find(x => x.state === 'clear'); if (b) T.push([`${b.side}${b.part}에 근육이 몰려 있어요`, `좌우 차이가 ${n1(Math.abs(b.diff))}%예요. 부위별 화면에서 확인해 보세요.`, 'part']);
   if (!S.goal && grown) T.push(['목표 몸을 3D로 미리 볼까요?', '체중과 체지방률을 정하면 지금 몸과 나란히 보여 드려요.', 'goal']);
   if (!r.hasLean) T.push(['팔다리 근육도 비교할 수 있어요', '인바디 결과지의 부위별 값을 넣어 보세요.', 'form']);
@@ -330,7 +330,7 @@ function pathView(m, el) {
   const a = g.from, f = x => x.kg * x.pbf / 100, mv = (t, v) => cell(t, Math.abs(v) < .05 ? '그대로' : `${v > 0 ? '▲' : '▼'} ${n1(Math.abs(v))}kg`), done = p >= 100;
   preview = { kg: g.kg, pbf: g.pbf };
   el.innerHTML = `<div class="card way"><p class="way-t">${done ? '<b>도착</b> 목표에 닿았어요!' : `목표까지 <b>${p}<small>%</small></b> 왔어요`}</p><div class="chart" id="gWay"></div>
-  <dl class="tri">${done ? mv('체중', m.kg - a.kg) + mv('지방', f(m) - f(a)) + mv('근육', m.kg - f(m) - a.kg + f(a)) : amt(q.df, '지방', ['뺄 지방', '늘릴 지방']) + amt(q.dl, '근육', ['줄 근육', '늘릴 근육']) + cell('남은 시간', q.time || '다 왔어요')}</dl>
+  <dl class="tri">${done ? mv('체중', m.kg - a.kg) + mv('지방', f(m) - f(a)) + mv('제지방', m.kg - f(m) - a.kg + f(a)) : amt(q.df, '지방', ['뺄 지방', '늘릴 지방']) + amt(q.dl, '제지방', ['줄 제지방', '늘릴 제지방']) + cell('남은 시간', q.time || '다 왔어요')}</dl>
   <p class="sub">${done ? `체중 ${n1(a.kg)} → ${n1(m.kg)}kg, 체지방률 ${n1(a.pbf)} → ${n1(m.pbf)}%. 처음 목표를 정한 날부터 이만큼 바뀌었어요.` : `체중 ${n1(m.kg)} → ${n1(g.kg)}kg, 체지방률 ${n1(m.pbf)} → ${n1(g.pbf)}%. 시간은 어림한 값이라 사람마다 달라요.`}</p>${guessNote()}${(done ? [] : q.warn).map(x => `<p class="note warn">${x}</p>`).join('')}
   <button type="button" class="btn2" id="gEdit">${done ? '새 목표 정하기' : '목표 바꾸기'}</button></div>`;
   drawWay(); $('#gEdit').onclick = () => { editing = true; preview = { kg: g.kg, pbf: g.pbf }; renderBody(); resizeStage(); drawBody(); $('#bMenu').scrollIntoView({ block: 'start' }) };
@@ -349,7 +349,7 @@ function goalNums(m, g) {
 }
 function goalText(m, r, g) {
   const { df, dl, q, bmi, warn, time } = goalNums(m, g), say = (v, n) => Math.abs(v) < .15 ? `${n} 그대로` : `${n} <b>${n1(Math.abs(v))}kg ${v < 0 ? '빼기' : '늘리기'}</b>`, none = Math.abs(df) < .15 && Math.abs(dl) < .15;
-  return none ? '<p class="note">지금 몸과 같아요. 막대를 움직여 보세요.</p>' : `<ul class="gsum"><li>${say(df, '지방')}</li><li>${say(dl, '지방을 뺀 무게')}</li>${time ? `<li>걸리는 시간 <b>${time}</b></li>` : ''}</ul>
+  return none ? '<p class="note">지금 몸과 같아요. 막대를 움직여 보세요.</p>' : `<ul class="gsum"><li>${say(df, '지방')}</li><li>${say(dl, '제지방(지방을 뺀 무게)')}</li>${time ? `<li>걸리는 시간 <b>${time}</b></li>` : ''}</ul>
   <dl class="stats"><div><dt>체지방량 등수</dt><dd><b>${r.fatty.rank} → ${q.fatty.rank}등</b><small>많은 사람부터 센 등수</small></dd></div><div><dt>BMI</dt><dd><b>${n1(r.bmi)} → ${n1(bmi)}</b><small>${bmiText(bmi)}</small></dd></div></dl>${warn.map(x => `<p class="note warn">${x}</p>`).join('')}<p class="sub" style="margin-top:10px">시간은 지방 주 0.45~0.9kg, 근육 달 0.25~0.5kg으로 어림한 값이에요. 사람마다 많이 달라요.</p>`;
 }
 

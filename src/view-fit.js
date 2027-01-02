@@ -62,7 +62,7 @@ function moved(i, now, g) {
 // 화면 맨 위의 큰 제목과 한 줄 설명
 export function fitTitle() {
   const m = S.me, g = S.fit.group, o = fitReady() && C.overall(S.fit.items.map(i => rankFit(i, g)));
-  return o ? [`100명 중 ${o.rank}등이에요`, `${ageBand(m.age)} ${SEX[m.sex]}${g === 'athlete' ? ' 운동선수' : ''} 100명과 견준 내 체력이에요.`] : ['내 체력은 몇 등일까요?', '드는 무게나 달린 시간 하나면 알 수 있어요.'];
+  return o ? [`100명 중 약 ${o.rank}등이에요`, `${ageBand(m.age)} ${SEX[m.sex]}${g === 'athlete' ? ' 운동선수' : ''} 기준 자료로 어림한 등수예요.`] : ['내 체력은 몇 등일까요?', '드는 무게나 달린 시간 하나면 알 수 있어요.'];
 }
 export function renderFit() {
   const el = $('#p-fit'), m = S.me, g = S.fit.group;
@@ -72,11 +72,11 @@ export function renderFit() {
   const grp = `<div class="set flat vs">${ico(g === 'general' ? 'gen' : 'ath', 'big')}<b>누구와 비교할까요?</b>${choice('gSel', [['general', '일반'], ['athlete', '운동선수']], g, '비교할 집단')}<p class="sub">${g === 'general' ? '체력 검사를 받은 일반 성인과 비교해요.' : '파워리프팅 대회 선수, 꾸준히 훈련하는 러너·사이클 선수와 비교해요. 국가대표만 모은 집단은 아니에요.'}</p></div>`;
   let h = '<div>';
   if (o) {
-    h += recapBar() + weekCard();
+    h += recapBar();
     const c = o.rank, other = C.overall(items.map(i => rankFit(i, g === 'general' ? 'athlete' : 'general'))), miss = C.CATS.filter(([k]) => !o.cats.some(x => x.k === k)).map(x => x[1]);
     h += `<div class="card rankc"><h2>내 체력 순위</h2><div class="rk">${ill('trophy')}<div><b class="rk-n">${c}<small>등</small></b><p class="sub">${people} 100명 중</p></div><span class="pill">${c < 100 ? `${100 - c}명보다 앞서요` : '이제 시작이에요'}</span></div>${podium(o.cats)}
     <p class="sub" style="margin-top:10px">${g === 'general' ? '운동선수와' : '일반인과'} 비교하면 ${other.rank}등이에요.</p>${tip(o, miss)}
-    ${m.age < 20 ? '<p class="note">심폐 기준 자료가 20세부터라서 심폐는 20대와 비교했어요. 근력은 10대 기준이에요.</p>' : m.age >= 70 ? '<p class="note">이 나이대는 기준 자료의 사람 수가 적어서 오차가 커요.</p>' : ''}${grp}</div>`;
+    ${m.age < 20 ? '<p class="note">심폐 기준 자료가 20세부터라서 심폐는 20대와 비교했어요. 근력은 10대 기준이에요.</p>' : m.age >= 70 ? '<p class="note">이 나이대는 기준 자료의 사람 수가 적어서 오차가 커요.</p>' : ''}${grp}</div>` + weekCard();
   } else h += `<div class="card"><div class="illrow"><div><h2>아직 기록이 없어요</h2><p class="sub">헬스장에서 드는 무게나 달린 시간을 하나만 넣어도 순위가 나와요.</p></div>${ico('dumbbell', 'huge')}</div><button type="button" class="btn" id="fAdd1">첫 운동 기록 넣기</button>${grp}</div>`;
   h += '</div><div>';
   if (o) {
@@ -114,7 +114,7 @@ function trend(i, g) {
 function tip(o, miss) {
   if (miss.length) return `<p class="note">${miss.join(', ')} 기록을 더하면 전체 순위가 더 정확해져요.</p>`;
   const w = o.cats.reduce((a, b) => b.rank > a.rank ? b : a), b = o.cats.reduce((a, b) => b.rank < a.rank ? b : a); if (w.rank - b.rank < 10) return '<p class="note">상체, 하체, 심폐가 고르게 좋아요. 지금처럼 이어 가세요.</p>';
-  return `<p class="note"><b>${w.name}</b>이 가장 뒤처져 있어요(${w.rank}등). 이쪽을 먼저 올리면 전체 순위가 가장 빨리 올라요.</p>`;
+  return `<p class="note">세 가지 중 <b>${w.name}</b> 순위가 가장 낮아요(${w.rank}등). 다음에는 이쪽도 기록해 보세요.</p>`;
 }
 
 /* 넣기: 해 본 운동이 있으면 '지난번 그대로'부터, 없으면 바로 숫자 넣는 창 */
@@ -197,7 +197,7 @@ const LEFT = { 0: '못 해요', 1: '1~2번', 3: '3~4번', 5: '5번 이상' };
 const lastOf = i => S.fit.items.find(x => sameFit(x, i));
 
 function drawFields() {
-  const el = $('#fFields'); $('#fErr').textContent = ''; spare = '1'; effort = '2';
+  const el = $('#fFields'); $('#fErr').textContent = ''; sure = ''; spare = '1'; effort = '2';
   if (kind === 'lift') {
     el.innerHTML = `<div class="ex-t"><b>${S.fit.items.some(i => i.k === 'lift') ? '자주 하는 운동' : '운동 고르기'}</b><button type="button" class="lnk" id="exMore">전체 보기</button></div><div class="tiles few" id="ex" role="group" aria-label="기구">${exTiles()}</div><p class="sub ex-h" id="exHint"></p><div class="stps">${stepper('lkg', '무게', 'kg', '', 'line')}${stepper('reps', '횟수', '회', '', 'line')}${stepper('sets', '세트', '세트', '3', 'line')}</div>${faces('spare', '몇 번 더 할 수 있었나요?', '', C.SPARE.map(([v]) => [v, LEFT[v]]), spare)}`;
     let own = false; // 남은 횟수를 직접 골랐는지
@@ -225,10 +225,11 @@ function drawFields() {
 // 단추 위에 지금 넣을 내용을 한 줄로 적는다
 function sum() {
   const v = (id, u) => $('#' + id) && val(id) !== '' ? val(id) + u : '', t = kind === 'lift' ? [v('lkg', 'kg'), v('reps', '회'), v('sets', '세트')] : kind === 'pushup' ? [v('reps', '회')] : [v('km', 'km'), v('min', '분')];
-  $('#fSum').textContent = [nameOf({ k: kind, ex: lastEx, type: lastType }), ...t].filter(Boolean).join(' ');
+  $('#fSum').textContent = [nameOf({ k: kind, ex: lastEx, type: lastType }), ...t].filter(Boolean).join(' ') + (kind === 'lift' && +val('reps') > 30 ? '. 등수는 30회까지만 계산해요' : '');
 }
 
 class Invalid extends Error {}
+let sure = ''; // 아주 높은 기록은 한 번 더 확인받는다(숫자를 잘못 눌렀을 때를 막는다)
 function add(e) {
   e.preventDefault();
   document.querySelectorAll('#fFields .bad').forEach(x => x.classList.remove('bad'));
@@ -248,5 +249,6 @@ function add(e) {
       if (v && (v > max || v < 1.5)) fail(v > max ? 'km' : 'min', `시속 ${n1(v)}km로 계산돼요. 거리와 시간을 다시 확인해 주세요.`);
     }
   } catch (x) { if (x instanceof Invalid) return; throw x }
-  done(put(o));
+  const key = JSON.stringify(o); if (sure !== key && rankFit(o, kind === 'pushup' ? 'general' : S.fit.group).z >= 3) { sure = key; $('#fErr').textContent = `${brief(o)}, 아주 높은 기록이에요. 맞으면 한 번 더 눌러 주세요.`; return }
+  sure = ''; done(put(o));
 }

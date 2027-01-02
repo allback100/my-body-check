@@ -1,18 +1,18 @@
 :root{color-scheme:light;
 --ink:#17241f;--ink2:#56695f;--line:#d6e1db;--page:#eaf1ee;--card:#fff;--navy:#1a7a57;--on-navy:#fff;--soft:#e7efeb;--top:#17241f;
 --edge:#c3d2ca;--pick:#fff;--float:#fffffff2;--link:#14694a;--bad:#c2410c;--warn:#a3400f;--warnbg:#ffece1;
---sky:linear-gradient(#f7fbf8,#dfeee6 68%,#cde2d7);--me:#ec6d36;--ahead:#cfddd6;--behind:#1a7a57;--curve:#aec5ba;
+--sky:radial-gradient(90% 55% at 50% 38%,#fff,#fff0),linear-gradient(#f8faf9,#edf2f0 65%,#dfe8e4);--me:#ec6d36;--ahead:#cfddd6;--behind:#1a7a57;--curve:#aec5ba;
 --mate:#4d6fc4;--peer:#a5bdb2;--mom:#b9a3ea;--dad:#7fbbe6;--tint:#e3f2ea;--track:#dbe7e1;--shadow:0 1px 2px #17302608,0 6px 18px #1730260d;--hero:#1a7a57;
 --p-mint:#d5efe2;--p-peach:#ffe0cf;--p-butter:#ffefc0;--p-sky:#d5eaf8;--p-lilac:#e6def8;--p-pink:#ffdcdb;
 --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px); /* 폰의 위아래 막대 자리 */
 --fs:1; /* 글자 크기 설정값. settings.js 가 바꾼다 */
-/* 크기 기준표. rem 은 화면 폭과 글자 크기 설정을 따라간다 */--h-chip:max(2.5rem,40px);--h-btn:max(2.875rem,46px);--h-big:max(3.25rem,52px);--t-s:.8125rem;--t:.9375rem;--t-m:1.125rem;--t-l:1.3125rem;--r:22px}
+/* 크기 기준표. rem 은 화면 폭과 글자 크기 설정을 따라간다 */--h-chip:max(2.5rem,40px);--h-btn:max(2.875rem,46px);--h-big:max(3.25rem,52px);--t-s:.8125rem;--t:.9375rem;--t-m:1.125rem;--t-l:1.3125rem;--r:20px}
 /* 안드로이드 앱은 껍데기가 위아래 막대 자리를 이미 비워 둔다. 여기서 또 비우면 아래 메뉴 밑에 빈칸이 두 배가 된다 */
 :root.inapp{--sat:0px;--sab:0px}
 :root[data-theme=dark]{color-scheme:dark;
 --ink:#e9f1ee;--ink2:#a0b3ab;--line:#2b3a35;--page:#0f1715;--card:#19231f;--navy:#6fd3a8;--on-navy:#06281b;--soft:#24312c;--top:#e9f1ee;
 --edge:#3e5049;--pick:#3a4d45;--float:#202d28f0;--link:#8fdcbc;--bad:#ff8a5c;--warn:#ffb592;--warnbg:#40281c;
---sky:linear-gradient(#17221e,#1f2f29 68%,#2a4037);--me:#f27a44;--ahead:#3a4a44;--behind:#6fd3a8;--curve:#4d635a;
+--sky:radial-gradient(90% 55% at 50% 38%,#2c3936,#2c393600),linear-gradient(#171d1b,#1d2523 65%,#25302c);--me:#f27a44;--ahead:#3a4a44;--behind:#6fd3a8;--curve:#4d635a;
 --mate:#8aa5ee;--peer:#5f776d;--mom:#a48fd6;--dad:#6aa6d0;--tint:#1d332a;--track:#131c19;--shadow:none;--hero:#6fd3a8;
 --p-mint:#25443a;--p-peach:#4a3329;--p-butter:#463c22;--p-sky:#24394a;--p-lilac:#383052;--p-pink:#4a2d2f}
 /* 폭 320px 에서 약 15.4px, 390px 에서 16px, 넓은 화면에서 최대 18px. 여기에 글자 크기 설정을 곱한다 */
@@ -603,7 +603,7 @@ button:disabled{opacity:.45;cursor:default}
 .stage .stage-cap{top:auto;bottom:10px;left:62px;right:62px;transform:none;width:auto;max-width:none;min-height:44px;display:flex;align-items:center;text-align:left}#p-body.empty .stage-cap{top:auto}
 .facts{margin:0;display:grid;pointer-events:none;gap:8px}.facts[hidden]{display:none}
 .facts>div{background:var(--float);border-radius:16px;padding:7px 10px 9px;box-shadow:0 3px 12px #1730261a;width:max-content;justify-self:start}
-.facts dt{font-size:.78rem;color:var(--ink2);line-height:1.5;white-space:nowrap}.facts dt i{font-style:normal;font-weight:800;color:var(--link)}
+.facts dt{font-size:.78rem;color:var(--ink2);line-height:1.5;white-space:nowrap}.facts dt i{font-style:normal;font-weight:800;color:var(--ink)}
 .facts dd b{display:block;font-size:1.3rem;font-weight:800;letter-spacing:-.035em;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}.facts dd small{font-size:.78rem;margin-left:1px;letter-spacing:0}.facts .df{display:inline-block;font-size:.75rem;padding:0 7px}
 .facts .b-low{background:#a9d0ec;color:#17302a}.facts .b-ok{background:#86cdaa;color:#17302a}.facts .b-mid{background:#ffd27d;color:#17302a}.facts .b-high{background:#ffa97b;color:#17302a}
 .facts:is(.side1,.side2){position:absolute;right:8px}

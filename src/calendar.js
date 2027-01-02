@@ -36,10 +36,10 @@ export function balance(n) {
 }
 const stamp = L => `${ico(PIC(L.at(-1)))}${L.length > 1 ? `<i class="more">+${L.length - 1}</i>` : ''}`;
 export function weekCard() {
-  const now = today(), { days, past, n, rest } = weekInfo(S.fit, now), left = WEEK_GOAL - n;
+  const now = today(), { days, past, n, rest } = weekInfo(S.fit, now), left = WEEK_GOAL - n, can = days.filter(x => x.d > now || (x.d === now && !x.L.length)).length; // can: 이번 주에 더 운동할 수 있는 날
   const cell = ({ d, L }, k) => `<span class="${d === now ? 'now' : d > now ? 'nxt' : ''}"><small>${'월화수목금토일'[k]}</small>${L.length ? stamp(L) : '<u></u>'}<b>${+d.slice(8)}</b></span>`;
   const bar = (w, k) => `<div class="${k === 3 ? 'now' : w.n >= WEEK_GOAL ? 'full' : ''}"><small>${k === 3 ? '이번 주' : md(w.from) + '~'}</small><span>${[...Array(7)].map((_, q) => `<i${q < w.n ? ' class="on"' : ''}></i>`).join('')}</span><b>${w.n}일</b></div>`;
-  return `<div class="card wk"><div class="wk-h"><h2>${n ? `이번 주 ${n}일 운동했어요` : '이번 주 운동을 시작해 볼까요?'}</h2><span class="pill">${left > 0 ? ['', '하루', '이틀', '사흘'][left] + ' 더!' : '목표 달성!'}</span></div><p class="sub">목표는 일주일에 ${WEEK_GOAL}일이에요.</p>
+  return `<div class="card wk"><div class="wk-h"><h2>${n ? `이번 주 ${n}일 운동했어요` : '이번 주 운동을 시작해 볼까요?'}</h2><span class="pill">${left > can ? `${n}/${WEEK_GOAL}일` : left > 0 ? ['', '하루', '이틀', '사흘'][left] + ' 더!' : '목표 달성!'}</span></div><p class="sub">목표는 일주일에 ${WEEK_GOAL}일이에요.</p>
   <button type="button" class="wk-b" id="calGo" aria-label="운동 달력 보기. 이번 주 ${n}일 운동했어요"><span class="wk7">${days.map(cell).join('')}</span><span class="wk-g">운동 달력 보기${GO}</span></button>
   <h3>최근 4주</h3><div class="wk4">${past.map(bar).join('')}</div>${rest ? `<p class="note wk-r"><small>요즘 덜 한 운동</small><b>${josa(rest.cat, '을', '를')} ${rest.days}일째 쉬었어요</b></p>` : ''}</div>`;
 }
