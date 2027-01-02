@@ -7,6 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { clearShared } from './clean';
 
 const HOME = 'https://allback100.github.io/my-body-check/';
 const LIGHT = '#eaf1ee'; // 웹의 바탕색과 같게(처음 켤 때)
@@ -30,6 +31,7 @@ function isDark(hex) {
 // 웹에서 받은 내용을 파일로 만들어 공유 창을 연다(백업 파일, 겹쳐 본 사진)
 async function shareFile(name, data, { mimeType, base64, title }) {
   const safe = String(name || 'file').replace(/[\\/:*?"<>|]/g, '_');
+  clearShared(Paths.cache);
   const file = new File(Paths.cache, safe);
   if (file.exists) file.delete();
   file.create();
@@ -46,6 +48,8 @@ function Main() {
   const [failed, setFailed] = useState(false);
   const [key, setKey] = useState(0);
 
+  useEffect(() => clearShared(Paths.cache), []); // 지난번에 공유하고 남은 파일
+
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (back.current && web.current) { web.current.goBack(); return true }
@@ -57,6 +61,7 @@ function Main() {
   const onMessage = useCallback(async e => {
     let m; try { m = JSON.parse(e.nativeEvent.data) } catch { return }
     if (m?.type === 'theme' && typeof m.color === 'string') setColor(m.color);
+    if (m?.type === 'wipe') clearShared(Paths.cache, 0); // 웹에서 '모두 지우기'를 했을 때
     if (m?.type === 'backup') {
       try { await shareFile(m.name || 'backup.json', m.text, { mimeType: 'application/json', title: '백업 파일 저장하기' }) }
       catch { web.current?.injectJavaScript(`window.appToast&&appToast('백업 파일을 저장하지 못했어요');true;`) }
