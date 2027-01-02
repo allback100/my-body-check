@@ -44,15 +44,18 @@ const id = need(await call('POST', EDITS, {}), '편집 시작(앱 권한 확인)
 const now = await call('GET', `${EDITS}/${id}/tracks/${TRACK}`);
 need(now, '비공개 테스트 트랙 읽기');
 console.log('지금 비공개 테스트:', (now.j.releases || []).map(r => `${r.name || '?'} [${(r.versionCodes || []).join(',')}] ${r.status}`).join(' / ') || '없음');
-// 올리면 앞 초안은 사라지므로, 적어 둔 글을 기록에 남긴다
-for (const r of now.j.releases || []) if (r.status === 'draft') console.log('초안에 적힌 글:', (r.releaseNotes || []).map(n => `${n.language}: ${n.text}`).join(' / ') || '없음');
+// 올리면 앞 초안은 사라진다. 실행 기록은 여럿이 볼 수 있어 글 내용은 적지 않는다
+for (const r of now.j.releases || []) if (r.status === 'draft') console.log(`초안(${r.name || '?'}): 적힌 글 ${(r.releaseNotes || []).some(n => n.text) ? '있음. 올리면 이 초안은 사라져요' : '없음'}`);
 if (check) { await call('DELETE', `${EDITS}/${id}`); console.log('✓ 접속과 권한 확인. 아무것도 올리지 않았어요'); process.exit(0); }
 
 const top = Math.max(0, ...(now.j.releases || []).flatMap(r => (r.versionCodes || []).map(Number)));
 if (+code < top) die(`지금 비공개 테스트(${top})보다 낮은 버전(${code})은 올리지 않아요`);
 const have = need(await call('GET', `${EDITS}/${id}/bundles`), '올라가 있는 파일 목록').bundles || [];
-if (have.some(b => b.versionCode === +code)) console.log(`버전 ${code} 파일은 이미 올라가 있어서 다시 올리지 않아요`);
-else {
+const same = have.find(b => b.versionCode === +code);
+if (same) {
+  if (same.sha256 !== crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')) die(`버전 ${code}로 다른 파일이 이미 올라가 있어요. versionCode를 올려 새로 만들어 주세요`);
+  console.log(`버전 ${code} 파일은 이미 올라가 있어서 다시 올리지 않아요`);
+} else {
   const up = need(await call('POST', `/upload${EDITS}/${id}/bundles?uploadType=media`, fs.readFileSync(file), 'application/octet-stream'), '파일 올리기');
   if (up.versionCode !== +code) die(`파일의 버전 번호(${up.versionCode})가 예상(${code})과 달라요`);
 }
