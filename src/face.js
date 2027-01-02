@@ -156,7 +156,7 @@ export function faceSheet() {
   <ul class="tips"><li>정면을 보고, 얼굴이 크게 나온 밝은 사진이 가장 닮아요.</li><li>머리 꼭대기까지 나온 사진이면 머리 모양도 똑같아져요.</li><li>안경, 마스크, 모자는 벗은 사진이 좋아요.</li><li>사진은 이 기기 안에서만 써요. 얼굴을 찾는 프로그램(약 ${MB}MB)만 처음 한 번 받아요.</li></ul>`);
   $('#faceAdd').onclick = () => $('#faceFile').click();
   $('#faceFile').onchange = e => { const x = e.target.files[0]; e.target.value = ''; if (x) pick(x, b) };
-  if (f) { onChoice('faceHair', v => { S.face.style = v; save(); onChange() }); $('#faceDel').onclick = () => { S.face = null; cache = null; forget(); save(); closeSheet(); onChange(); toast('등록한 얼굴을 지웠어요') } }
+  if (f) { onChoice('faceHair', v => { S.face.style = v; save(); onChange() }); let sure = 0; $('#faceDel').onclick = e => { if (!sure) { sure = 1; e.target.textContent = '한 번 더 누르면 지워요'; return } S.face = null; cache = null; forget(); save(); closeSheet(); onChange(); toast('등록한 얼굴을 지웠어요') } }
 }
 
 async function pick(file, b) {

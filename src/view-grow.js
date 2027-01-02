@@ -223,8 +223,8 @@ function askKid() {
   sheet('누구를 쟀나요?', `<div class="ways">${S.kids.map((k, i) => { const l = k.items.at(-1); return `<button type="button" class="way1" data-i="${i}">${ico(l && l.m < 24 ? 'baby' : 'measure')}<span><b>${kidName(k, i)}</b><small>${l ? `지난번 ${l.cm ? n1(l.cm) + 'cm' : n1(l.kg) + 'kg'}` : '아직 기록이 없어요'}</small></span>${GO}</button>` }).join('')}</div>`);
   document.querySelectorAll('.ways [data-i]').forEach(b => { b.onclick = () => { seeKid(+b.dataset.i); renderGrow(); openGrow() } });
 }
-// fix: 고칠 기록의 순서. 없으면 새 기록
-export function openGrow(fix = null) {
+// fix: 고칠 기록의 순서. 없으면 새 기록. typed: 나이 넣는 방식을 바꾸기 전에 써 둔 값
+export function openGrow(fix = null, typed = {}) {
   if (both) return askKid();
   const G = S.grow, old = fix == null ? null : G.items[fix], dated = !!G.birth || G.by === 'date'; let sure = '', del = 0;
   // 1.12 전에 넣은 기록에는 잰 날이 없다. 그 나이가 되는 날을 넣어 두고, 고치지 않으면 저장하지 않는다
@@ -247,7 +247,7 @@ export function openGrow(fix = null) {
   const live = () => { const v = read(); tape(v); const ok = v.m != null && v.m <= 227, r = ok ? C.growth({ sex: G.sex, months: v.m, cm: v.cm, kg: v.kg }) : {}, L = [r.height && `키 <b>${r.height.rank}등</b>`, r.weight && `몸무게 <b>${r.weight.rank}등</b>`].filter(Boolean); $('#gLive').innerHTML = ok ? `${ageText(v.m)} ${L.length ? `100명 중 ${L.join(', ')}` : '아이의 키나 몸무게를 쓰면 등수가 바로 보여요.'}` : v.by === 'date' && !v.b ? '생년월일을 넣으면 나이를 계산해 드려요.' : '나이를 넣으면 등수가 바로 보여요.' };
   for (const id of ['gBirth', 'gDay']) if ($('#' + id)) bindDate(id);
   for (const e of ['input', 'change']) form.addEventListener(e, () => { sure = ''; $('#gOk').textContent = old ? '저장하기' : '기록 넣기'; live() }); live();
-  if ($('#gSex')) onChoice('gSex', v => { G.sex = v; save(); renderGrow(); live() }); if ($('#gBy')) onChoice('gBy', v => { const old = [val('gCm'), val('gKg')]; G.by = v; save(); openGrow(); ['gCm', 'gKg'].forEach((id, i) => { $('#' + id).value = old[i] }); $('#gCm').dispatchEvent(new Event('input', { bubbles: true })) }); $('#gKid')?.addEventListener('click', () => kidSheet(false));
+  if ($('#gSex')) onChoice('gSex', v => { G.sex = v; save(); renderGrow(); live() }); if ($('#gBy')) onChoice('gBy', v => { const now = { ...typed }; for (const id of ['gBirth', 'gM', 'gDay', 'gCm', 'gKg']) if ($('#' + id)) now[id] = val(id); G.by = v; save(); openGrow(null, now); for (const id in now) { const el = $('#' + id); if (el) { el.value = now[id]; for (const t of ['input', 'change']) el.dispatchEvent(new Event(t, { bubbles: true })) } } }); $('#gKid')?.addEventListener('click', () => kidSheet(false));
   $('#gRm')?.addEventListener('click', e => { if (!del) { del = 1; e.target.textContent = '한 번 더 누르면 지워요'; return } G.items.splice(fix, 1); picked = null; save(); closeSheet(); renderGrow(); toast('기록을 지웠어요') });
   form.addEventListener('submit', e => { e.preventDefault(); const t = put(G, read(), { old, guess, sure }); if (t) { sure = t; $('#gOk').textContent = '이대로 저장' } });
 }

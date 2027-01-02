@@ -166,8 +166,8 @@ export function settle(L) {
   if (pbf == null && fat && kg && fat < kg) pbf = Math.round(fat / kg * 1000) / 10; // 체지방률이 없으면 체지방량과 체중으로 구한다
   const smm = pick('smm').find(v => v == null || !kg || (v < kg * .65 && v > kg * .15)), seg = { lean: {}, fat: {} };
   for (const t of ['lean', 'fat']) for (const r of L) for (const k in r.seg[t]) seg[t][k] ??= r.seg[t][k];
-  // 몸통 근육은 팔 하나의 다섯 배가 넘는다. 아니면 지방 줄을 잘못 가져온 것
-  const arm = Math.max(seg.lean.ra || 0, seg.lean.la || 0); if (seg.lean.tr && (seg.lean.tr < arm * 5 || (kg && seg.lean.tr < kg * .18))) delete seg.lean.tr;
+  // 몸통 근육은 팔 근육이 많은 사람도 팔 하나의 네 배가 넘는다. 아니면 지방 줄을 잘못 가져온 것
+  const arm = Math.max(seg.lean.ra || 0, seg.lean.la || 0); if (seg.lean.tr && (seg.lean.tr < arm * 4 || (kg && seg.lean.tr < kg * .18))) delete seg.lean.tr;
   return { ...defined({ age: pick('age')[0], cm, kg, pbf, smm, sex: pick('sex')[0] }), seg };
 }
 export const parseSheet = text => settle([readRaw(text)]);

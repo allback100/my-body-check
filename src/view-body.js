@@ -321,7 +321,7 @@ function goalView(m, r) {
   K.oninput = F.oninput = () => { preview = { kg: +K.value, pbf: +F.value }; show() };
   $('#gPre').onclick = ev => { const v = ev.target.closest('button')?.dataset.v; if (!v) return; const f = m.kg * m.pbf / 100, l = m.kg - f, [a, b] = v === 'fat' ? [l, Math.max(m.kg * plo / 100, f - 3)] : v === 'mus' ? [l + 2, f] : [e.ffm, e.fat]; preview = { kg: Math.round((a + b) * 2) / 2, pbf: Math.round(b / (a + b) * 200) / 2 }; show(true) };
   $('#gSave').onclick = () => { S.goal = { ...preview, from: { d: today(), kg: m.kg, pbf: m.pbf } }; editing = false; save(); renderBody(); drawBody(); toast('목표를 정했어요. 산꼭대기까지 같이 가요'); $('#bMenu').scrollIntoView({ block: 'start' }) };
-  $('#gDel')?.addEventListener('click', () => { S.goal = null; preview = null; at = null; editing = true; save(); renderBody(); drawBody(); toast('목표를 지웠어요') });
+  let sure = 0; $('#gDel')?.addEventListener('click', e => { if (!sure) { sure = 1; e.target.textContent = '한 번 더 누르면 지워요'; return } S.goal = null; preview = null; at = null; editing = true; save(); renderBody(); drawBody(); toast('목표를 지웠어요') });
   show(true);
 }
 /* 목표로 가는 산길. 숫자 고치기는 '목표 바꾸기'를 눌렀을 때만 연다 */
@@ -330,7 +330,7 @@ function pathView(m, el) {
   const a = g.from, f = x => x.kg * x.pbf / 100, mv = (t, v) => cell(t, Math.abs(v) < .05 ? '그대로' : `${v > 0 ? '▲' : '▼'} ${n1(Math.abs(v))}kg`), done = p >= 100;
   preview = { kg: g.kg, pbf: g.pbf };
   el.innerHTML = `<div class="card way"><p class="way-t">${done ? '<b>도착</b> 목표에 닿았어요!' : `목표까지 <b>${p}<small>%</small></b> 왔어요`}</p><div class="chart" id="gWay"></div>
-  <dl class="tri">${done ? mv('체중', m.kg - a.kg) + mv('지방', f(m) - f(a)) + mv('제지방', m.kg - f(m) - a.kg + f(a)) : amt(q.df, '지방', ['뺄 지방', '늘릴 지방']) + amt(q.dl, '제지방', ['줄 제지방', '늘릴 제지방']) + cell('남은 시간', q.time || '다 왔어요')}</dl>
+  <dl class="tri">${done ? mv('체중', m.kg - a.kg) + mv('지방', f(m) - f(a)) + mv('제지방', m.kg - f(m) - a.kg + f(a)) : amt(q.df, '지방', ['뺄 지방', '늘릴 지방']) + amt(q.dl, '제지방', ['줄 제지방', '늘릴 제지방']) + cell('남은 시간', q.time || '어림 못 해요')}</dl>
   <p class="sub">${done ? `체중 ${n1(a.kg)} → ${n1(m.kg)}kg, 체지방률 ${n1(a.pbf)} → ${n1(m.pbf)}%. 처음 목표를 정한 날부터 이만큼 바뀌었어요.` : `체중 ${n1(m.kg)} → ${n1(g.kg)}kg, 체지방률 ${n1(m.pbf)} → ${n1(g.pbf)}%. 시간은 어림한 값이라 사람마다 달라요.`}</p>${guessNote()}${(done ? [] : q.warn).map(x => `<p class="note warn">${x}</p>`).join('')}
   <button type="button" class="btn2" id="gEdit">${done ? '새 목표 정하기' : '목표 바꾸기'}</button></div>`;
   drawWay(); $('#gEdit').onclick = () => { editing = true; preview = { kg: g.kg, pbf: g.pbf }; renderBody(); resizeStage(); drawBody(); $('#bMenu').scrollIntoView({ block: 'start' }) };

@@ -105,8 +105,9 @@ export function bikeWatts(kmh,bw){const v=kmh/3.6,m=bw+10;return(.5*1.2*.4*v**3+
 export function vo2max({type,km,min,incline=0,watts,bw,effort=1}){
   let c,kmh=km/min*60;
   if(type==='bikein'||type==='bikeout'){const w=watts>0?watts:bikeWatts(kmh,bw);c=10.8*w/bw+7;return{vo2:c/(share(Math.max(min,3.5))*effort),kmh,watts:w}}
-  const v=km*1000/min,g=type==='treadmill'||type==='walk'?incline/100:0;
-  c=kmh<7?.1*v+1.8*v*g+3.5:-4.6+.182258*v+.000104*v*v+.9*v*g;
+  const v=km*1000/min,g=type==='treadmill'||type==='walk'?incline/100:0,walk=v=>.1*v+1.8*v*g+3.5,jog=v=>-4.6+.182258*v+.000104*v*v+.9*v*g,top=walk(100);
+  // 걷기 식은 시속 6km 까지, 달리기 식은 8km 부터 맞다. 사이를 곧게 이어서 더 빨리 가면 점수가 내려가는 일이 없게 한다
+  c=kmh<=6?walk(v):kmh>=8?Math.max(top,jog(v)):top+(Math.max(top,jog(400/3))-top)*(kmh-6)/2;
   return{vo2:c/(share(Math.max(min,3.5))*effort),kmh}}
 const DEC=[25,35,45,55,65,75,85];
 export function vo2Row(sex,age,mode){const T=mode==='bike'?VO2_BIKE:VO2_RUN,s=sex==='M'?'m':'f';return rowAt(DEC.map(d=>T[s+(d-5)]),DEC,age)}
