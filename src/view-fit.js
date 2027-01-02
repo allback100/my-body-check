@@ -3,11 +3,11 @@ import * as C from './calc.js';
 import { ico, ill, GO } from './img.js';
 import { detail, ladder } from './fit-detail.js';
 import { PIC, nameOf, brief, catOf, weekCard, weekInfo, openCal, WEEK_GOAL } from './calendar.js';
-import { rankFit, score, past, isBest, changed, fitReady } from './fit-score.js';
+import { rankFit, score, past, isBest, changed, fitReady, addFit, undoFit } from './fit-score.js';
 import { openMonth, recapBar, lastMonth } from './view-recap.js';
 import { sheet, closeSheet } from './ui.js';
 import { stepper, bindSteps, putStep } from './step.js';
-import { $, n1, SEX, S, save, toast, josa, ageBand, num, field, choice, delBtn, onDel, onChoice, val, mark, cleanFit, sameFit, today } from './state.js';
+import { $, n1, SEX, S, save, toast, josa, ageBand, num, field, choice, delBtn, onDel, onChoice, val, mark, sameFit, today, dateField, dateVal, bindDate, DATE } from './state.js';
 
 let kind = 'lift', lastEx = 'bench', lastType = 'treadmill', refresh = () => {};
 export const initFit = f => { refresh = f };
@@ -119,26 +119,19 @@ function tip(o, miss) {
 
 /* 넣기: 해 본 운동이 있으면 '지난번 그대로'부터, 없으면 바로 숫자 넣는 창 */
 export const openFit = () => S.fit.items.length ? openQuick() : openForm();
-function openForm() {
-  allEx = false;
-  sheet('운동 기록 넣기', `<form id="ff" novalidate>${choice('fKind', [['lift', '근력 기구'], ['cardio', '유산소'], ['pushup', '팔굽혀펴기']], kind, '운동 종류')}<div id="fFields"></div><div class="stick"><p class="err" id="fErr" role="alert"></p><small id="fSum"></small><button class="btn">기록 넣기</button></div></form>`);
-  onChoice('fKind', v => { kind = v; drawFields() }); drawFields(); $('#ff').addEventListener('submit', add);
+// day: 처음에 골라 둘 날짜. 지난 날 운동을 이어서 넣을 때 쓴다
+function openForm(day = today()) {
+  allEx = false; opened = today(); const Y = +opened.slice(0, 4);
+  sheet('운동 기록 넣기', `<form id="ff" novalidate>${choice('fKind', [['lift', '근력 기구'], ['cardio', '유산소'], ['pushup', '팔굽혀펴기']], kind, '운동 종류')}<div id="fFields"></div><details class="fold" id="fWhen"${day === opened ? '' : ' open'}><summary><span><small>운동한 날</small><b id="fDayT"></b></span>${GO}</summary><div class="grid">${dateField('fDay', '운동한 날', day, { minY: Y - 10, maxY: Y, x: 'wide' })}</div></details><div class="stick"><p class="err" id="fErr" role="alert"></p><small id="fSum"></small><button class="btn">기록 넣기</button></div></form>`);
+  onChoice('fKind', v => { kind = v; drawFields() }); drawFields(); bindDate('fDay'); for (const t of ['input', 'change', 'focusout']) $('#fWhen').addEventListener(t, () => { if (t !== 'focusout') { opened = sure = ''; $('#fErr').textContent = '' } setTimeout(() => $('#fDay') && sum()) });  $('#ff').addEventListener('submit', add);
 }
 // 기록 하나를 넣는다. 같은 운동은 최신 기록 하나만 순위에 쓰고, 이전 것은 지난 기록으로 옮긴다
-function put(o) {
-  const items = S.fit.items, j = items.findIndex(i => sameFit(i, o)), was = j >= 0 ? items.splice(j, 1)[0] : null, now = cleanFit({ ...o, d: today() });
-  if (was) S.fit.log.push(was);
-  items.unshift(now); const saved = save(); renderFit(); return { now, was, j, saved };
-}
-// 방금 넣은 기록을 빼고 앞 기록을 제자리에 돌려놓는다
-function undo({ now, was, j }) {
-  const items = S.fit.items, k = items.indexOf(now); if (k < 0) return; items.splice(k, 1); items.splice(Math.min(j, items.length), 0, was);
-  const q = S.fit.log.lastIndexOf(was); if (q >= 0) S.fit.log.splice(q, 1); save(); renderFit();
-}
+function put(o, d = today()) { const r = addFit(S.fit, o, d, d < today()), saved = save(); renderFit(); return { ...r, saved } }
+function undo(r) { if (undoFit(S.fit, r)) { save(); renderFit() } }
 /* 지난번 그대로 넣기: 해 본 운동을 최근 것부터 늘어놓고, 한 번 눌러 오늘 기록으로 넣는다. 이름을 누르면 숫자를 바꿔 넣는다 */
 function openQuick() {
   const t0 = today(), rows = [...S.fit.items].sort((a, b) => (a.d === t0) - (b.d === t0) || (b.d || '').localeCompare(a.d || '')).map(i => ({ i, put: null }));
-  sheet('운동 기록 넣기', `<div class="quick"><h3>지난번 그대로 넣기</h3><p class="sub">무게나 횟수가 달라졌으면 운동 이름을 눌러 바꿔요.</p><ul id="qL"></ul><p class="fd-n" role="status" id="qN"></p><div class="stick"><div class="btns two"><button type="button" class="btn2" id="qNew">다른 운동</button><button type="button" class="btn" id="qDone">다 했어요</button></div></div></div>`);
+  sheet('운동 기록 넣기', `<div class="quick"><h3>지난번 그대로 넣기</h3><p class="sub">무게나 횟수, 날짜가 다르면 운동 이름을 눌러 바꿔요.</p><ul id="qL"></ul><p class="fd-n" role="status" id="qN"></p><div class="stick"><div class="btns two"><button type="button" class="btn2" id="qNew">다른 운동</button><button type="button" class="btn" id="qDone">다 했어요</button></div></div></div>`);
   const draw = () => { const now = today(); // 창을 열어 둔 채 자정이 지날 수 있다
     $('#qL').innerHTML = rows.map(({ i, put }, n) => `<li${put ? ' class="on"' : ''}><button type="button" class="qk" data-edit="${n}" aria-label="${nameOf(i)}, ${brief(i)}. 숫자 바꿔 넣기">${ico(PIC(i))}<span><b>${nameOf(i)}</b><small>${brief(i)}</small></span></button>${put ? `<button type="button" class="btn2" data-undo="${n}" aria-label="${nameOf(i)} 넣은 것 되돌리기">되돌리기</button>` : i.d === now ? '<em>오늘 넣음</em>' : `<button type="button" class="btn sm" data-same="${n}" aria-label="${nameOf(i)} 지난번 그대로 넣기">그대로 ＋</button>`}</li>`).join('');
     const n = weekInfo(S.fit, now).M.get(now)?.length; $('#qN').innerHTML = `<small>오늘 넣은 운동</small><b>${n ? n + '개' : '아직 없어요'}</b>`;
@@ -150,7 +143,7 @@ function openQuick() {
     if (same) rows[same].put = put(rows[same].i); else { undo(rows[back].put); rows[back].put = null }
     draw(); $(`[data-${same ? 'undo' : 'same'}="${same || back}"]`).focus({ preventScroll: true });
   };
-  $('#qNew').onclick = openForm; $('#qDone').onclick = () => S.fit.items.some(i => i.d === today()) ? sheet('오늘 운동 모음', `${dayBox()}<div class="stick"><div class="btns two"><button type="button" class="btn2" id="fMore">더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div></div>`) && ends() : closeSheet();
+  $('#qNew').onclick = () => openForm(); $('#qDone').onclick = () => S.fit.items.some(i => i.d === today()) ? sheet('오늘 운동 모음', `${dayBox()}<div class="stick"><div class="btns two"><button type="button" class="btn2" id="fMore">더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div></div>`) && ends() : closeSheet();
 }
 const ends = () => { $('#fMore').onclick = openFit; $('#fDone').onclick = closeSheet };
 /* 오늘 한 운동을 모두 모으고, 이번 주 목표를 얼마나 채웠는지 동그라미로 보여 준다 */
@@ -225,10 +218,14 @@ function drawFields() {
 // 단추 위에 지금 넣을 내용을 한 줄로 적는다
 function sum() {
   const v = (id, u) => $('#' + id) && val(id) !== '' ? val(id) + u : '', t = kind === 'lift' ? [v('lkg', 'kg'), v('reps', '회'), v('sets', '세트')] : kind === 'pushup' ? [v('reps', '회')] : [v('km', 'km'), v('min', '분')];
-  $('#fSum').textContent = [nameOf({ k: kind, ex: lastEx, type: lastType }), ...t].filter(Boolean).join(' ') + (kind === 'lift' && +val('reps') > 30 ? '. 등수는 30회까지만 계산해요' : '');
+  const d = $('#fDay') ? dayOf() : today(); if ($('#fDayT')) $('#fDayT').textContent = !DATE.test(d) ? '날짜를 골라 주세요' : d === today() ? `오늘, ${dayText(d)}` : dayText(d);
+  $('#fSum').textContent = [DATE.test(d) && d !== today() && dayText(d), nameOf({ k: kind, ex: lastEx, type: lastType }), ...t].filter(Boolean).join(' ') + (kind === 'lift' && +val('reps') > 30 ? '. 등수는 30회까지만 계산해요' : '');
 }
 
 class Invalid extends Error {}
+let opened = ''; // 입력 창을 연 날. 날짜를 직접 고르면 비운다. 창을 열어 둔 채 자정이 지나도 손대지 않은 날짜는 '오늘'로 넣는다
+const dayOf = () => { const d = dateVal('fDay'); return d && d === opened ? today() : d };
+const dayText = d => `${d.slice(0, 4) === today().slice(0, 4) ? '' : d.slice(0, 4) + '년 '}${+d.slice(5, 7)}월 ${+d.slice(8)}일 ${'일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()]}요일`;
 let sure = ''; // 아주 높은 기록은 한 번 더 확인받는다(숫자를 잘못 눌렀을 때를 막는다)
 function add(e) {
   e.preventDefault();
@@ -249,6 +246,13 @@ function add(e) {
       if (v && (v > max || v < 1.5)) fail(v > max ? 'km' : 'min', `시속 ${n1(v)}km로 계산돼요. 거리와 시간을 다시 확인해 주세요.`);
     }
   } catch (x) { if (x instanceof Invalid) return; throw x }
+  const day = dayOf(); if (!DATE.test(day) || day > today() || day < '2000-01-01') { $('#fWhen').open = true; mark('fDay', true); $('#fErr').textContent = '운동한 날을 오늘이나 그 전 날짜로 골라 주세요.'; $('#fDay').focus(); return }
   const key = JSON.stringify(o); if (sure !== key && rankFit(o, kind === 'pushup' ? 'general' : S.fit.group).z >= 3) { sure = key; $('#fErr').textContent = `${brief(o)}, 아주 높은 기록이에요. 맞으면 한 번 더 눌러 주세요.`; return }
-  sure = ''; done(put(o));
+  sure = ''; const r = put(o, day); if (day === today()) done(r); else doneLate(r);
+}
+/* 지난 날짜로 넣은 뒤: 어느 날에 들어갔는지 알리고, 잘못 넣었으면 바로 뺄 수 있게 한다 */
+function doneLate(r) {
+  const { now: i, late, saved } = r;
+  sheet(saved ? '지난 날 기록을 넣었어요' : '저장되지 않았어요', `<div class="done"><div class="win">${ico(PIC(i), 'huge')}<b>${dayText(i.d)}</b><strong>${nameOf(i)}</strong><small>${brief(i)}</small></div></div><p class="sub">${late ? '더 최근 기록이 있어서 지금 등수는 그대로예요. ' : ''}운동 달력에서 그날을 누르면 볼 수 있어요.</p><button type="button" class="lnk" id="fBack">잘못 넣었으면 빼기</button><div class="stick"><div class="btns two"><button type="button" class="btn2" id="fMore">이날 더 넣기</button><button type="button" class="btn" id="fDone">확인</button></div></div>`); ends();
+  $('#fMore').onclick = () => openForm(i.d); $('#fBack').onclick = () => { undo(r); closeSheet(); toast('방금 넣은 기록을 뺐어요') };
 }

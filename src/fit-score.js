@@ -1,6 +1,6 @@
 // 운동 기록의 등수와 점수, 지난 기록과 견주기. 체력 화면, 기록 넣은 뒤 화면, 돌아보기가 같이 쓴다
 import * as C from './calc.js';
-import { S, n1, sameFit } from './state.js';
+import { S, n1, sameFit, cleanFit } from './state.js';
 
 export const fitReady = () => S.me.age != null && S.me.kg != null && S.me.age >= 14;
 export function rankFit(i, group) {
@@ -10,6 +10,21 @@ export function rankFit(i, group) {
   return C.cardioRank({ ...b, type: i.type, km: i.km, min: i.min, incline: i.inc, watts: i.watts, effort: C.EFFORT.find(s => s[0] === i.effort)[2] });
 }
 // 같은 운동의 지난 기록(오래된 것부터)
+/* 기록 하나를 d 날짜로 넣는다. 같은 운동은 가장 최근 기록 하나만 순위에 쓰고 나머지는 지난 기록에 둔다.
+   지난 날짜로 넣었는데 더 최근 기록이 있으면 지난 기록으로만 들어간다(late) */
+export function addFit(fit, o, d, late = false) {
+  const now = cleanFit({ ...o, d }), j = fit.items.findIndex(i => sameFit(i, o));
+  if (late && j >= 0 && fit.items[j].d > d) { fit.log.push(now); fit.log.sort((a, b) => (a.d || '').localeCompare(b.d || '')); return { now, was: null, j, late: true } }
+  const was = j >= 0 ? fit.items.splice(j, 1)[0] : null; if (was) fit.log.push(was);
+  fit.items.unshift(now); return { now, was, j };
+}
+// 방금 넣은 기록을 빼고 앞 기록을 제자리에 돌려놓는다. 이미 없으면 false
+export function undoFit(fit, { now, was, j }) {
+  const q = fit.log.indexOf(now); if (q >= 0) { fit.log.splice(q, 1); return true }
+  const { items, log } = fit, k = items.indexOf(now); if (k < 0) return false; items.splice(k, 1);
+  if (was) { items.splice(Math.min(j, items.length), 0, was); const p = log.lastIndexOf(was); if (p >= 0) log.splice(p, 1) }
+  return true;
+}
 export const past = i => S.fit.log.filter(x => sameFit(x, i));
 // 기록 하나를 숫자 하나로: [점수, 단위, 이름]. 클수록 좋다
 export const score = (i, g) => { if (i.k === 'pushup') return [i.reps, '회', '횟수']; const r = rankFit(i, g); return i.k === 'lift' ? [r.rm, 'kg', '1회 최대'] : [r.vo2, '점', '심폐 점수'] };
